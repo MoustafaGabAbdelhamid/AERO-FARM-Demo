@@ -15,7 +15,14 @@ type Props = {
   disabled?: boolean; // e.g. while saving
 };
 
-export function Button({ label, icon, onPress, kind = "primary", hint, disabled }: Props) {
+export function Button({
+  label,
+  icon,
+  onPress,
+  kind = "primary",
+  hint,
+  disabled,
+}: Props) {
   const primary = kind === "primary";
   const fg = primary ? colors.onBrand : colors.brand;
   return (
@@ -36,14 +43,18 @@ export function Button({ label, icon, onPress, kind = "primary", hint, disabled 
         borderRadius: radius.card,
         borderWidth: 2,
         borderColor: colors.brand,
-        backgroundColor: primary ? colors.brand : pressed ? colors.selectedTint : colors.card,
+        backgroundColor: primary
+          ? colors.brand
+          : pressed
+            ? colors.selectedTint
+            : colors.card,
         opacity: disabled ? 0.45 : primary && pressed ? 0.85 : 1,
       })}
     >
-      <Icon name={icon} size={22} color={fg} />
       <AppText variant="bodyStrong" color={fg}>
         {label}
       </AppText>
+      <Icon name={icon} size={22} color={fg} />
     </Pressable>
   );
 }
