@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { Appear } from "@/components/Motion";
 import { CropLabel } from "@/components/CropIcon";
 import { Icon } from "@/components/Icon";
 import { ParcelPicture } from "@/components/ParcelPicture";
@@ -58,16 +59,17 @@ export function ParcelList({ farmId, parcels, role, period, onOpen }: Props) {
       <AppText variant="section" accessibilityRole="header">
         {t("farms.parcelsList")} ({parcels.length})
       </AppText>
-      {[...parcels].sort(byName).map((f) => (
-        <ParcelCard
-          key={f.id}
-          field={f}
-          period={isOwner ? "today" : period}
-          isOwner={isOwner}
-          hasAlert={isOwner && unread.has(f.id)}
-          ownerNames={isOwner ? undefined : (owners.data?.get(f.id) ?? (owners.data ? [] : undefined))}
-          onOpen={() => onOpen(f.id)}
-        />
+      {[...parcels].sort(byName).map((f, i) => (
+        <Appear key={f.id} index={i}>
+          <ParcelCard
+            field={f}
+            period={isOwner ? "today" : period}
+            isOwner={isOwner}
+            hasAlert={isOwner && unread.has(f.id)}
+            ownerNames={isOwner ? undefined : (owners.data?.get(f.id) ?? (owners.data ? [] : undefined))}
+            onOpen={() => onOpen(f.id)}
+          />
+        </Appear>
       ))}
     </View>
   );

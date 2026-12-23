@@ -7,13 +7,14 @@ import { useTranslation } from "react-i18next";
 import { RefreshControl, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { Skeleton } from "@/components/Motion";
 import { Button } from "@/components/Button";
 import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, EnglishNameField, Notice, SwitchRow, TextField } from "@/components/Form";
 import { Icon } from "@/components/Icon";
 import { StateMessage } from "@/components/StateMessage";
 import { STATUS } from "@/constants/labels";
-import { colors, radius, space } from "@/constants/theme";
+import { colors, space } from "@/constants/theme";
 import { listSensors, minutesSince, SENSOR_QUIET_MINUTES, type Sensor } from "@/features/sensors/sensorsRepo";
 import { confirmAction } from "@/lib/confirm";
 import { nameFixesRepo } from "@/lib/nameFixesRepo";
@@ -132,7 +133,7 @@ export function SensorsScreen() {
       )}
 
       {sensors.isPending ? (
-        <View style={{ height: 100, borderRadius: radius.card, backgroundColor: colors.placeholder }} />
+        <Skeleton height={100} />
       ) : (sensors.data ?? []).length === 0 ? (
         <StateMessage icon="sensor" title={t("admin.sensors.emptyTitle")} body={t("admin.sensors.emptyBody")} />
       ) : (

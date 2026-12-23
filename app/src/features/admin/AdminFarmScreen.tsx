@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { LoadingScreen } from "@/components/Motion";
 import { Button } from "@/components/Button";
 import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, EnglishNameField, Notice, TextField } from "@/components/Form";
@@ -51,7 +52,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
     wasReading.current = reading;
   }, [reading, queryClient]);
 
-  if (farms.isPending) return <View style={{ flex: 1, backgroundColor: colors.page }} />;
+  if (farms.isPending) return <LoadingScreen />;
   if (!farm) return <StateMessage icon="notFound" title="" body={t("farms.notFound")} />;
 
   const refresh = async () => {

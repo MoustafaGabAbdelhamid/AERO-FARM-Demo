@@ -6,8 +6,9 @@ import { RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
+import { Skeleton } from "@/components/Motion";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, radius, space } from "@/constants/theme";
+import { colors, space } from "@/constants/theme";
 import { useFields } from "@/features/fields/hooks";
 import { FarmCards } from "./FarmCards";
 import { groupFarms } from "./farms";
@@ -30,7 +31,7 @@ export function ModeratorHomeScreen() {
         </View>
 
         {isPending ? (
-          <View style={{ height: 260, borderRadius: radius.card, backgroundColor: colors.placeholder }} />
+          <Skeleton height={260} />
         ) : isError ? (
           <StateMessage
             icon="offline"

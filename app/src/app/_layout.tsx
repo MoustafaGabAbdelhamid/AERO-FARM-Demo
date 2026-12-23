@@ -13,7 +13,7 @@ import { StatusBar } from "expo-status-bar";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 
@@ -24,7 +24,7 @@ import { onAlertTapped } from "@/lib/push";
 import { SettingsProvider, useSettings } from "@/lib/settings";
 
 // The drag-up panel library (@gorhom/bottom-sheet 5.2.14, the newest) makes Reanimated print the same
-// harmless warning over and over. Our own code doesn't use Reanimated, so show only its errors.
+// harmless warning over and over. Show only its errors.
 configureReanimatedLogger({ level: ReanimatedLogLevel.error });
 
 SplashScreen.preventAutoHideAsync();
@@ -128,6 +128,10 @@ function AppStack({
     <ThemeProvider value={navTheme}>
       <Stack
         screenOptions={{
+          // Until a screen knows its name (a farm, a parcel) its title is empty, never "field/[id]".
+          title: "",
+          // iPhones slide by themselves; Android gets the same slide, from the side the language reads.
+          animation: Platform.OS === "android" ? (rtl ? "slide_from_left" : "slide_from_right") : "default",
           headerTintColor: colors.brand,
           headerTitleStyle: {
             fontFamily: fonts.semibold,
@@ -144,7 +148,7 @@ function AppStack({
         }}
       >
         <Stack.Protected guard={loggedIn}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "AERO-FARM", animation: "fade" }} />
           <Stack.Screen name="farm" />
           <Stack.Screen name="field/[id]" />
           <Stack.Screen name="history" />
@@ -165,10 +169,7 @@ function AppStack({
             name="admin/people"
             options={{ title: t("admin.people.title") }}
           />
-          <Stack.Screen
-            name="admin/person/[id]"
-            options={{ title: t("admin.person.title") }}
-          />
+          <Stack.Screen name="admin/person/[id]" />
           <Stack.Screen
             name="admin/photos"
             options={{ title: t("admin.photos.title") }}
@@ -179,7 +180,7 @@ function AppStack({
           />
         </Stack.Protected>
         <Stack.Protected guard={!loggedIn}>
-          <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="login" options={{ headerShown: false, animation: "fade" }} />
         </Stack.Protected>
       </Stack>
     </ThemeProvider>

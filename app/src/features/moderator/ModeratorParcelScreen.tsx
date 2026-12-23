@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { Appear, LoadingScreen } from "@/components/Motion";
 import { Button } from "@/components/Button";
 import { CropLabel } from "@/components/CropIcon";
 import { Icon } from "@/components/Icon";
@@ -38,7 +39,7 @@ export function ModeratorParcelScreen({ id, week }: { id: string; week?: string 
   const { t } = useTranslation();
   const { data: field, isPending, isError, refetch } = useField(id);
   if (isPending)
-    return <View style={{ flex: 1, backgroundColor: colors.page }} />;
+    return <LoadingScreen map />;
   if (isError)
     return (
       <StateMessage
@@ -110,7 +111,7 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
       </View>
 
       <View style={{ padding: space.lg, gap: space.lg }}>
-        {selected ? <SquareDetails square={selected} past={past} onClose={() => setSelectedKey(null)} /> : <AppText variant="caption">{t("moderator.squaresNote")}</AppText>}
+        {selected ? <Appear><SquareDetails square={selected} past={past} onClose={() => setSelectedKey(null)} /></Appear> : <AppText variant="caption">{t("moderator.squaresNote")}</AppText>}
 
         {past ? (
           <View style={{ gap: space.sm, padding: space.md, borderRadius: radius.card, borderWidth: 1.5, borderColor: colors.brand, backgroundColor: colors.selectedTint }}>

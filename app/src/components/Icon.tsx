@@ -21,6 +21,7 @@ import { CloudSunIcon } from "phosphor-react-native/src/icons/CloudSun";
 import { DropIcon } from "phosphor-react-native/src/icons/Drop";
 import { EyeIcon } from "phosphor-react-native/src/icons/Eye";
 import { GaugeIcon } from "phosphor-react-native/src/icons/Gauge";
+import { GlobeIcon } from "phosphor-react-native/src/icons/Globe";
 import { HandPointingIcon } from "phosphor-react-native/src/icons/HandPointing";
 import { HandTapIcon } from "phosphor-react-native/src/icons/HandTap";
 import { LeafIcon } from "phosphor-react-native/src/icons/Leaf";
@@ -91,6 +92,8 @@ const ICONS = {
   close: XIcon,
   more: CaretUpIcon,
   less: CaretDownIcon,
+  openList: CaretDownIcon,
+  language: GlobeIcon,
   forward: CaretRightIcon,
   back: CaretLeftIcon,
   oldData: ClockIcon,

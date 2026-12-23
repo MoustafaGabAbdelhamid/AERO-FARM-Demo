@@ -33,6 +33,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: "fade",
         // Each tab is its own native container: Arabic lays it out right to left too.
         sceneStyle: { direction: rtl ? "rtl" : "ltr" },
         tabBarActiveTintColor: colors.brand,

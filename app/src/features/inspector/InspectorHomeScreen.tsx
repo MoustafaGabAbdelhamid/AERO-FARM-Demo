@@ -2,12 +2,13 @@
 // how many of his reports are still needed, wait for review, are approved or must be redone.
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { RefreshControl, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
+import { Skeleton } from "@/components/Motion";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, radius, space } from "@/constants/theme";
+import { colors, space } from "@/constants/theme";
 import { useFields } from "@/features/fields/hooks";
 import { FarmCards, type Bar } from "@/features/moderator/FarmCards";
 import { groupFarms, type Farm } from "@/features/moderator/farms";
@@ -50,7 +51,7 @@ export function InspectorHomeScreen() {
           {t("inspect.homeTitle")}
         </AppText>
         {fields.isPending ? (
-          <View style={{ height: 260, borderRadius: radius.card, backgroundColor: colors.placeholder }} />
+          <Skeleton height={260} />
         ) : fields.isError ? (
           <StateMessage icon="offline" title={t("inspect.loadErrorTitle")} body={t("inspect.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void fields.refetch()} />
         ) : farms.length === 0 ? (

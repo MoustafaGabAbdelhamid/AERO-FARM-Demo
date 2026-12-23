@@ -9,6 +9,7 @@ import { RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
+import { Skeleton } from "@/components/Motion";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, fonts, radius, space } from "@/constants/theme";
 import { useFields } from "@/features/fields/hooks";
@@ -35,7 +36,7 @@ export function InspectorFarmScreen({ farmId, embedded = false }: { farmId: stri
 
   let body: React.ReactNode;
   if (fields.isPending || requests.isPending)
-    body = <View style={{ height: MAP_HEIGHT, borderRadius: radius.card, backgroundColor: colors.placeholder }} />;
+    body = <Skeleton height={MAP_HEIGHT} />;
   else if (fields.isError || requests.isError)
     body = (
       <StateMessage

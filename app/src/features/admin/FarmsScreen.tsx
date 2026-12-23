@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { Appear, Skeleton } from "@/components/Motion";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { StateMessage } from "@/components/StateMessage";
@@ -28,38 +29,39 @@ export function FarmsScreen() {
       <AppText variant="secondary">{t("admin.farms.addHint")}</AppText>
 
       {farms.isPending ? (
-        <View style={{ height: 100, borderRadius: radius.card, backgroundColor: colors.placeholder }} />
+        <Skeleton height={100} />
       ) : farms.isError ? (
         <StateMessage icon="offline" title={t("admin.loadError")} body={t("admin.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void farms.refetch()} />
       ) : (farms.data ?? []).length === 0 ? (
         <StateMessage icon="fields" title={t("admin.farms.emptyTitle")} body={t("admin.farms.emptyBody")} />
       ) : (
-        farms.data!.map((f) => (
-          <Pressable
-            key={f.id}
-            onPress={() => router.push({ pathname: "/admin/farm", params: { id: f.id } })}
-            accessibilityRole="button"
-            accessibilityLabel={t("farms.open", { name: f.name })}
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              gap: space.md,
-              padding: space.lg,
-              borderRadius: radius.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: pressed ? colors.pressed : colors.card,
-            })}
-          >
-            <View style={{ flex: 1 }}>
-              <AppText variant="section">{f.name}</AppText>
-              <AppText variant="secondary">
-                {localName(f.governorate, f.governorateAr)} · {t("admin.farms.parcels", { count: f.parcelCount })} ·{" "}
-                {t("admin.farms.feddan", { value: f.areaFeddan.toFixed(1) })}
-              </AppText>
-            </View>
-            <Icon name="forward" size={20} color={colors.textSecondary} />
-          </Pressable>
+        farms.data!.map((f, i) => (
+          <Appear key={f.id} index={i}>
+            <Pressable
+              onPress={() => router.push({ pathname: "/admin/farm", params: { id: f.id } })}
+              accessibilityRole="button"
+              accessibilityLabel={t("farms.open", { name: f.name })}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: space.md,
+                padding: space.lg,
+                borderRadius: radius.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: pressed ? colors.pressed : colors.card,
+              })}
+            >
+              <View style={{ flex: 1 }}>
+                <AppText variant="section">{f.name}</AppText>
+                <AppText variant="secondary">
+                  {localName(f.governorate, f.governorateAr)} · {t("admin.farms.parcels", { count: f.parcelCount })} ·{" "}
+                  {t("admin.farms.feddan", { value: f.areaFeddan.toFixed(1) })}
+                </AppText>
+              </View>
+              <Icon name="forward" size={20} color={colors.textSecondary} />
+            </Pressable>
+          </Appear>
         ))
       )}
     </ScrollView>

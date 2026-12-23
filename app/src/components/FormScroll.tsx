@@ -1,14 +1,18 @@
 // A scrolling page with text boxes. When the keyboard opens (or the text grows), the page moves up
-// so the box being typed in stays above the keyboard. Same on iPhone and Android.
+// so the box being typed in stays above the keyboard, and it can still be scrolled up and down.
+// Swiping down hides the keyboard: on iPhones by pulling it down with the finger; on Android with a
+// quick swipe down, or any swipe down at the top of the page.
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Keyboard, Platform, ScrollView, StyleSheet, TextInput, type ScrollViewProps } from "react-native";
 
+const FLICK = 0.9; // how fast a swipe must be to hide the keyboard (page points per millisecond)
 const ROOM = 24; // space left between the box and the keyboard
 
-export function FormScroll({ contentContainerStyle, onScroll, onContentSizeChange, ...props }: ScrollViewProps) {
+export function FormScroll({ contentContainerStyle, onScroll, onContentSizeChange, onScrollBeginDrag, onScrollEndDrag, ...props }: ScrollViewProps) {
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0); // how far the page is scrolled
   const top = useRef<number | null>(null); // where the keyboard starts on the screen; null = closed
+  const drag = useRef({ y: 0, at: 0 }); // where and when the finger started to scroll
   const [height, setHeight] = useState(0);
 
   const reveal = useCallback(() => {
@@ -50,6 +54,20 @@ export function FormScroll({ contentContainerStyle, onScroll, onContentSizeChang
     <ScrollView
       ref={ref}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
+      onFocus={() => setTimeout(reveal, 80)} // another box, with the keyboard already open
+      onScrollBeginDrag={(e) => {
+        drag.current = { y: e.nativeEvent.contentOffset.y, at: Date.now() };
+        onScrollBeginDrag?.(e);
+      }}
+      onScrollEndDrag={(e) => {
+        onScrollEndDrag?.(e);
+        if (Platform.OS !== "android" || top.current === null) return;
+        const from = drag.current;
+        const y = e.nativeEvent.contentOffset.y;
+        const flick = (from.y - y) / Math.max(Date.now() - from.at, 1) > FLICK && from.y - y > 40;
+        if (flick || (from.y <= 1 && y <= 1)) Keyboard.dismiss();
+      }}
       scrollEventThrottle={16}
       {...props}
       onScroll={(e) => {

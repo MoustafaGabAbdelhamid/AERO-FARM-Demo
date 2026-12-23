@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { LoadingScreen } from "@/components/Motion";
 import { Button } from "@/components/Button";
 import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, Notice, SwitchRow, TextField } from "@/components/Form";
@@ -54,7 +55,7 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
   const request = requests.data?.find((r) => r.id === requestId);
   const { data: field, isPending: fieldPending } = useField(request?.parcelId ?? "");
 
-  if (requests.isPending || (request && fieldPending)) return <View style={{ flex: 1, backgroundColor: colors.page }} />;
+  if (requests.isPending || (request && fieldPending)) return <LoadingScreen map />;
   if (!request || !field) return <StateMessage icon="notFound" title={t("inspect.notFoundTitle")} body={t("inspect.notFoundBody")} />;
 
   const s = REQUEST_STYLE[request.status];

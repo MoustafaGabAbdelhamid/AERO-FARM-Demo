@@ -1,7 +1,6 @@
 import { useLocalSearchParams } from "expo-router";
-import { View } from "react-native";
 
-import { colors } from "@/constants/theme";
+import { LoadingScreen } from "@/components/Motion";
 import { useAuth } from "@/features/auth/authStore";
 import { FieldScreen } from "@/features/fields/FieldScreen";
 import { ModeratorParcelScreen } from "@/features/moderator/ModeratorParcelScreen";
@@ -11,7 +10,7 @@ import { ModeratorParcelScreen } from "@/features/moderator/ModeratorParcelScree
 export default function FieldRoute() {
   const { id, focus, week } = useLocalSearchParams<{ id: string; focus?: string; week?: string }>();
   const { profile } = useAuth();
-  if (!profile) return <View style={{ flex: 1, backgroundColor: colors.page }} />;
+  if (!profile) return <LoadingScreen map />;
   if (profile.role === "moderator" || profile.role === "admin") return <ModeratorParcelScreen id={id} week={week} />;
   return <FieldScreen id={id} focusProblem={focus === "problem"} />;
 }

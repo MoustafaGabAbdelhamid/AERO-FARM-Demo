@@ -1,6 +1,7 @@
 // The score and the four measures as bars, 0 to 100 (higher is better). Moderators only.
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 
 import { AppText } from "@/components/AppText";
 import { Icon, type IconName } from "@/components/Icon";
@@ -17,6 +18,7 @@ const ROWS: [keyof Health, IconName][] = [
 
 export function MeasureBars({ health }: { health: Health }) {
   const { t } = useTranslation();
+  const still = useReducedMotion();
   return (
     <View style={{ gap: space.sm }}>
       {ROWS.map(([key, icon]) => {
@@ -32,7 +34,9 @@ export function MeasureBars({ health }: { health: Health }) {
               <AppText variant="bodyStrong">{`${value}%`}</AppText>
             </View>
             <View style={{ flexDirection: "row", height: main ? 10 : 6, borderRadius: 5, overflow: "hidden", backgroundColor: colors.placeholder }}>
-              <View style={{ width: `${value}%`, borderRadius: 5, backgroundColor: colors.brand }} />
+              <Animated.View
+                style={{ width: `${value}%`, borderRadius: 5, backgroundColor: colors.brand, transitionProperty: "width", transitionDuration: still ? 0 : 300 }}
+              />
             </View>
           </View>
         );

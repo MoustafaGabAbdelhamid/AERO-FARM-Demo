@@ -2,12 +2,13 @@
 // today). Several farms: a card per farm; tapping one opens its screen.
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { RefreshControl, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
+import { Skeleton } from "@/components/Motion";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, radius, space } from "@/constants/theme";
+import { colors, space } from "@/constants/theme";
 import { FarmCards } from "@/features/moderator/FarmCards";
 import { FarmScreen } from "@/features/moderator/FarmScreen";
 import { groupFarms } from "@/features/moderator/farms";
@@ -31,7 +32,7 @@ export function FieldsHomeScreen() {
         </AppText>
 
         {isPending ? (
-          <View style={{ height: 260, borderRadius: radius.card, backgroundColor: colors.placeholder }} />
+          <Skeleton height={260} />
         ) : isError ? (
           <StateMessage
             icon="offline"

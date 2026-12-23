@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { Appear, Skeleton } from "@/components/Motion";
 import { Button } from "@/components/Button";
 import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, Notice, TextField } from "@/components/Form";
@@ -45,13 +46,17 @@ export function PhotosScreen() {
         ]}
       />
       {list.isPending ? (
-        <View style={{ height: 200, borderRadius: radius.card, backgroundColor: colors.placeholder }} />
+        <Skeleton height={200} />
       ) : list.isError ? (
         <StateMessage icon="offline" title={t("admin.loadError")} body={t("admin.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void list.refetch()} />
       ) : shown.length === 0 ? (
         <StateMessage icon="photo" title={t("admin.photos.emptyTitle")} body={t(`admin.photos.empty.${filter}`)} />
       ) : (
-        shown.map((i) => <ReportCard key={i.id} item={i} crops={crops.data ?? []} />)
+        shown.map((i, n) => (
+          <Appear key={i.id} index={n}>
+            <ReportCard item={i} crops={crops.data ?? []} />
+          </Appear>
+        ))
       )}
     </FormScroll>
   );

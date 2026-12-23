@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { Skeleton } from "@/components/Motion";
 import { Button } from "@/components/Button";
 import { Card, ChoiceChips, Notice } from "@/components/Form";
 import { Icon, type IconName } from "@/components/Icon";
@@ -268,7 +269,7 @@ function FarmPicker({ farmId, canAsk, counts, onPick }: { farmId: string; canAsk
   const { t } = useTranslation();
   const fields = useFields();
   if (fields.isError) return <Notice tone="warning" text={t("admin.loadErrorBody")} />;
-  if (!fields.data) return <View style={{ height: MAP_HEIGHT, borderRadius: radius.card, backgroundColor: colors.placeholder }} />;
+  if (!fields.data) return <Skeleton height={MAP_HEIGHT} />;
   return (
     <View style={{ gap: space.sm }}>
       <AppText variant="secondary">{t("admin.requests.tapParcel")}</AppText>
@@ -312,7 +313,7 @@ function SquarePicker({
   const field = useField(parcelId);
   const squares = useFieldSquares(parcelId);
   if (field.isError || squares.isError) return <Notice tone="warning" text={t("admin.loadErrorBody")} />;
-  if (!field.data || !squares.data) return <View style={{ height: MAP_HEIGHT, borderRadius: radius.card, backgroundColor: colors.placeholder }} />;
+  if (!field.data || !squares.data) return <Skeleton height={MAP_HEIGHT} />;
   if (squares.data.length === 0) return <Notice text={t("admin.requests.noSquares")} />;
   const taken = new Set(asked.map((r) => r.squareKey));
   const marks = [

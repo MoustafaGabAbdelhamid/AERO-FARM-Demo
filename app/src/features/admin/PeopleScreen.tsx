@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, RefreshControl, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { Appear } from "@/components/Motion";
 import { Button } from "@/components/Button";
 import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, Notice, TextField } from "@/components/Form";
@@ -124,8 +125,10 @@ export function PeopleScreen() {
             <AppText variant="section" accessibilityRole="header">
               {t(`admin.people.group.${r}`)} ({list.length})
             </AppText>
-            {list.map((p) => (
-              <PersonRow key={p.id} person={p} onPress={() => router.push({ pathname: "/admin/person/[id]", params: { id: p.id } })} />
+            {list.map((p, i) => (
+              <Appear key={p.id} index={i}>
+                <PersonRow person={p} onPress={() => router.push({ pathname: "/admin/person/[id]", params: { id: p.id } })} />
+              </Appear>
             ))}
           </View>
         );

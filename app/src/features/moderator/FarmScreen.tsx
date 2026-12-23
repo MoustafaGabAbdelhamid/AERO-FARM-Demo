@@ -8,6 +8,7 @@ import { RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
+import { Skeleton } from "@/components/Motion";
 import { CropIcon } from "@/components/CropIcon";
 import { Icon } from "@/components/Icon";
 import { StateMessage } from "@/components/StateMessage";
@@ -31,7 +32,7 @@ export function FarmScreen({ farmId, embedded = false }: { farmId: string; embed
   const farm = useMemo(() => groupFarms(fields ?? []).find((f) => f.id === farmId), [fields, farmId]);
 
   let body: React.ReactNode;
-  if (isPending) body = <View style={{ height: MAP_HEIGHT, borderRadius: radius.card, backgroundColor: colors.placeholder }} />;
+  if (isPending) body = <Skeleton height={MAP_HEIGHT} />;
   else if (isError)
     body = (
       <StateMessage icon="offline" title={t("home.errorTitle")} body={t("home.errorBody")} actionLabel={t("common.retry")} onAction={refetch} />

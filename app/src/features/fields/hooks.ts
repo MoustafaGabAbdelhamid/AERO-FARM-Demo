@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { SEVERITY } from "@/constants/labels";
 import { fieldsRepo } from "./fieldsRepo";
@@ -14,8 +14,14 @@ export function useFields() {
   return useQuery({ queryKey: ["fields"], queryFn: fieldsRepo.list, select: bySeverity });
 }
 
+/** One field. If the list already has it, it shows at once and is refreshed behind. */
 export function useField(id: string) {
-  return useQuery({ queryKey: ["fields", id], queryFn: () => fieldsRepo.get(id) });
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: ["fields", id],
+    queryFn: () => fieldsRepo.get(id),
+    placeholderData: () => queryClient.getQueryData<Field[]>(["fields"])?.find((f) => f.id === id),
+  });
 }
 
 /** The field's 10 m squares for the newest week, or for one past week (runId). */

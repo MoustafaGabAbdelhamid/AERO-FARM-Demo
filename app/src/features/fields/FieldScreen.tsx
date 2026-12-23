@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { LoadingScreen } from "@/components/Motion";
 import { Icon, type IconName } from "@/components/Icon";
 import { StateMessage } from "@/components/StateMessage";
 import { StateLegend } from "@/components/StateLegend";
@@ -36,7 +37,7 @@ export function FieldScreen({
   const { data: field, isPending, isError, refetch } = useField(id);
 
   if (isPending)
-    return <View style={{ flex: 1, backgroundColor: colors.page }} />;
+    return <LoadingScreen map />;
   if (isError)
     return (
       <StateMessage

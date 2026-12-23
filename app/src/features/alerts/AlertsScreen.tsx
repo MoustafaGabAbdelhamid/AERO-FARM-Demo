@@ -7,6 +7,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
+import { Appear } from "@/components/Motion";
 import { Button } from "@/components/Button";
 import { Icon, type IconName } from "@/components/Icon";
 import { StateMessage } from "@/components/StateMessage";
@@ -49,8 +50,10 @@ export function AlertsScreen() {
             <AppText variant="section" accessibilityRole="header">
               {t("alerts.new")} ({fresh.length})
             </AppText>
-            {fresh.map((a) => (
-              <AlertCard key={a.id} alert={a} onDone={() => finish(a.id)} />
+            {fresh.map((a, i) => (
+              <Appear key={a.id} index={i}>
+                <AlertCard alert={a} onDone={() => finish(a.id)} />
+              </Appear>
             ))}
           </View>
         ) : done.length > 0 ? (
@@ -63,8 +66,10 @@ export function AlertsScreen() {
               {t("alerts.done")} ({done.length})
             </AppText>
             <AppText variant="secondary">{t("alerts.coloursNote")}</AppText>
-            {done.map(({ alert, doneOn }) => (
-              <DoneRow key={alert.id} alert={alert} doneOn={doneOn} />
+            {done.map(({ alert, doneOn }, i) => (
+              <Appear key={alert.id} index={i}>
+                <DoneRow alert={alert} doneOn={doneOn} />
+              </Appear>
             ))}
           </View>
         ) : null}

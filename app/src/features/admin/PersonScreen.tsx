@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { LoadingScreen } from "@/components/Motion";
 import { Button } from "@/components/Button";
 import { FormScroll } from "@/components/FormScroll";
 import { Card, CheckChips, ChoiceChips, EnglishNameField, Notice, SwitchRow, TextField } from "@/components/Form";
@@ -58,7 +59,7 @@ export function PersonScreen({ id }: { id: string }) {
 
   const person = people.data?.find((p) => p.id === id);
   if (people.isPending)
-    return <View style={{ flex: 1, backgroundColor: colors.page }} />;
+    return <LoadingScreen />;
   if (!person)
     return (
       <StateMessage
