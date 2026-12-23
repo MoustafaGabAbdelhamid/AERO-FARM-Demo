@@ -1,0 +1,26 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Real farm data must never be committed
+*.kml
+*.kmz
+local-data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# Trained models and datasets (too big for Git)
+ml/data/
+ml/models/
+
+# Office, system and editor files
+~$*
+*.tmp
+Thumbs.db
+desktop.ini
+.DS_Store
