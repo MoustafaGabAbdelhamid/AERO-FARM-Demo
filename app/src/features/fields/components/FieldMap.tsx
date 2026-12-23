@@ -1,6 +1,6 @@
 // Satellite map of one field, with every 10 m square coloured by its status.
 // The map stays on the field: dragging or zooming away slides it back.
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet } from "react-native";
 import MapView, { Polygon, type MapPressEvent } from "react-native-maps";
 
@@ -8,6 +8,7 @@ import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import { nearestSquare, type LatLng } from "@/lib/geo";
 import { keepInside } from "@/lib/mapBounds";
+import { newTapFilter } from "@/lib/mapTaps";
 import type { Field, FieldSquare, MapMark } from "../types";
 
 type Props = {
@@ -28,6 +29,7 @@ const withAlpha = (hex: string, alpha: number) => {
 
 export function FieldMap({ field, squares, selected, onSelect, bottomInset, frameOn, marks = [], showMe = false }: Props) {
   const mapRef = useRef<MapView>(null);
+  const [isNewTap] = useState(newTapFilter);
 
   const frameField = () =>
     mapRef.current?.fitToCoordinates(frameOn && frameOn.length > 0 ? frameOn : field.boundary, {
@@ -37,6 +39,7 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
 
   // Tap anywhere: pick the square under the finger (or the nearest one, since fingers are wide).
   const handlePress = (e: MapPressEvent) => {
+    if (!isNewTap(e.nativeEvent.coordinate)) return; // the same finger tap, reported again
     onSelect(nearestSquare(squares, e.nativeEvent.coordinate) ?? null);
   };
 
