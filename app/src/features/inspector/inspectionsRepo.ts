@@ -25,6 +25,7 @@ export type ReportRequest = {
   requestedAt: string;
   lastReviewNote: string | null; // why the latest report was rejected
   square: LatLng[] | null; // the 10 m square to report on; null = the whole parcel (old requests)
+  squareKey: string | null; // its name, the same as FieldSquare.key
 };
 
 export type Inspection = {
@@ -77,6 +78,8 @@ type RequestRow = {
   requested_at: string;
   last_review_note: string | null;
   square: { type: string; coordinates: number[][][] } | null;
+  pixel_x: number | null;
+  pixel_y: number | null;
 };
 
 type ReportRow = {
@@ -114,6 +117,7 @@ const toRequest = (r: RequestRow): ReportRequest => ({
   requestedAt: r.requested_at,
   lastReviewNote: r.last_review_note,
   square: r.square ? outerRing(r.square) : null,
+  squareKey: r.pixel_x != null ? `${r.pixel_x}:${r.pixel_y}` : null,
 });
 
 const toInspection = (r: ReportRow): Inspection => ({
@@ -150,8 +154,8 @@ const randomPart = () => Math.random().toString(36).slice(2, 10);
 
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // the bucket's limit
 
-/** One square the admin picked (its centre in metres, as the database names it). */
-export type PickedSquare = { parcelId: string; x: number; y: number };
+/** One square the admin picked (its centre in metres, as the database names it) = one report. */
+export type PickedSquare = { parcelId: string; x: number; y: number; photos: number };
 
 /** The short code a database function raised ("too_far", "already_sent", …), if any. */
 export function errorCode(e: unknown): string {
@@ -164,7 +168,7 @@ export const inspectionsRepo = {
   async requests(opts: { inspectorId?: string } = {}): Promise<ReportRequest[]> {
     let q = supabase
       .from("report_request_list")
-      .select("id, parcel_id, parcel_name, farm_id, farm_name, inspector_id, inspector_name, photos_needed, status, requested_at, last_review_note, square")
+      .select("id, parcel_id, parcel_name, farm_id, farm_name, inspector_id, inspector_name, photos_needed, status, requested_at, last_review_note, square, pixel_x, pixel_y")
       .order("requested_at", { ascending: false })
       .limit(1000);
     if (opts.inspectorId) q = q.eq("inspector_id", opts.inspectorId);
@@ -252,12 +256,11 @@ export const inspectionsRepo = {
     if (error) throw error;
   },
 
-  /** Admin: ask an inspector for reports, one square in each parcel. Returns how many were made. */
-  async requestReports(inspectorId: string, squares: PickedSquare[], photosNeeded: number): Promise<number> {
+  /** Admin: ask an inspector for reports, one for each square. Returns how many were made. */
+  async requestReports(inspectorId: string, squares: PickedSquare[]): Promise<number> {
     const { data, error } = await supabase.rpc("admin_request_reports", {
       p_inspector: inspectorId,
-      p_squares: squares.map((s) => ({ parcel: s.parcelId, x: s.x, y: s.y })),
-      p_photos: photosNeeded,
+      p_squares: squares.map((s) => ({ parcel: s.parcelId, x: s.x, y: s.y, photos: s.photos })),
     });
     if (error) throw error;
     return data as number;

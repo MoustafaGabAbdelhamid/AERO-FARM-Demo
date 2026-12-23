@@ -6,9 +6,9 @@ import { Pressable, View } from "react-native";
 import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import type { LatLng } from "@/lib/geo";
-import { middleOf, OUTLINE_FILL, paintOf, type FarmMapProps } from "./farmMapShared";
+import { centerOf, middleOf, OUTLINE_FILL, paintOf, type FarmMapProps } from "./farmMapShared";
 import { labelLayout } from "./labelLayout";
-import { FarmTag, ParcelLabel } from "./ParcelLabel";
+import { CountBadge, FarmTag, ParcelLabel } from "./ParcelLabel";
 
 export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "status", farmTag }: FarmMapProps) {
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -74,6 +74,17 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "
                 );
               })
             : null}
+          {parcels.map((p) =>
+            p.badge ? (
+              <View
+                key={`badge-${p.id}`}
+                pointerEvents="none"
+                style={{ position: "absolute", left: xy(centerOf(p.boundary)).x, top: xy(centerOf(p.boundary)).y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }] }}
+              >
+                <CountBadge count={p.badge} />
+              </View>
+            ) : null,
+          )}
           {farmTag ? (
             <View
               pointerEvents="none"

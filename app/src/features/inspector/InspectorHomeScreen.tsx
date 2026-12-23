@@ -1,5 +1,5 @@
 // Inspector home. One farm: that farm's map straight away. Several: a card per farm, with a bar of
-// how many of his parcels need a report, wait for review, are approved or must be redone.
+// how many of his reports are still needed, wait for review, are approved or must be redone.
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { RefreshControl, ScrollView, View } from "react-native";
@@ -14,7 +14,7 @@ import { groupFarms, type Farm } from "@/features/moderator/farms";
 import { InspectorFarmScreen } from "./InspectorFarmScreen";
 import { useMyRequests } from "./hooks";
 import { REQUEST_STATUSES } from "./inspectionsRepo";
-import { REQUEST_STYLE, requestForParcel } from "./requestStyle";
+import { REQUEST_STYLE } from "./requestStyle";
 
 export function InspectorHomeScreen() {
   const { t } = useTranslation();
@@ -27,7 +27,7 @@ export function InspectorHomeScreen() {
   const bar = (farm: Farm): Bar => ({
     caption: t("inspect.reportsBar"),
     parts: REQUEST_STATUSES.map((st) => {
-      const n = farm.parcels.filter((p) => requestForParcel(requests.data ?? [], p.id)?.status === st).length;
+      const n = (requests.data ?? []).filter((r) => r.farmId === farm.id && r.status === st).length;
       return { key: st, color: REQUEST_STYLE[st].solid, value: n, text: `${t(`inspect.state.${st}`)}: ${n}` };
     }).filter((p) => p.value > 0),
   });

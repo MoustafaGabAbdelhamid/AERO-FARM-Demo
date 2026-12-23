@@ -4,10 +4,10 @@
 import { useState } from "react";
 import { View } from "react-native";
 
-import { NEEDS_REPORT, STATUS } from "@/constants/labels";
+import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import type { LatLng } from "@/lib/geo";
-import type { Field, FieldSquare } from "../types";
+import type { Field, FieldSquare, MapMark } from "../types";
 
 type Props = {
   field: Field;
@@ -16,12 +16,12 @@ type Props = {
   onSelect: (square: FieldSquare | null) => void;
   bottomInset: number;
   frameOn?: LatLng[]; // points to zoom to (default: the whole field)
-  mark?: LatLng[];
+  marks?: MapMark[]; // squares that stand out: chosen ones, or where the inspector must go
   showMe?: boolean;
 };
 
 // frameOn and showMe are ignored here: the stand-in always shows the whole field.
-export function FieldMap({ field, squares, selected, onSelect, bottomInset, mark }: Props) {
+export function FieldMap({ field, squares, selected, onSelect, bottomInset, marks = [] }: Props) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const pad = 24;
 
@@ -66,7 +66,9 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, mark
           ))}
           <polygon points={toPoints(field.boundary)} fill="none" stroke={mapStyle.outerOutline} strokeWidth={5} />
           <polygon points={toPoints(field.boundary)} fill="none" stroke="#FFFFFF" strokeWidth={2.5} />
-          {mark ? <polygon points={toPoints(mark)} fill={NEEDS_REPORT.solid} fillOpacity={0.7} stroke="#FFFFFF" strokeWidth={3} /> : null}
+          {marks.map((m) => (
+            <polygon key={`mark-${m.key}`} points={toPoints(m.corners)} fill={m.color} fillOpacity={0.8} stroke="#FFFFFF" strokeWidth={3} pointerEvents="none" />
+          ))}
           {selected ? (
             <polygon points={toPoints(selected.corners)} fill="none" stroke="#FFFFFF" strokeWidth={3} />
           ) : null}

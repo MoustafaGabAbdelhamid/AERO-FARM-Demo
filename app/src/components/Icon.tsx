@@ -8,6 +8,7 @@ import type { Icon as PhosphorIcon } from "phosphor-react-native";
 import { BellRingingIcon } from "phosphor-react-native/src/icons/BellRinging";
 import { CalendarCheckIcon } from "phosphor-react-native/src/icons/CalendarCheck";
 import { CaretDownIcon } from "phosphor-react-native/src/icons/CaretDown";
+import { CaretLeftIcon } from "phosphor-react-native/src/icons/CaretLeft";
 import { CaretRightIcon } from "phosphor-react-native/src/icons/CaretRight";
 import { CaretUpIcon } from "phosphor-react-native/src/icons/CaretUp";
 import { CheckIcon } from "phosphor-react-native/src/icons/Check";
@@ -23,6 +24,7 @@ import { GaugeIcon } from "phosphor-react-native/src/icons/Gauge";
 import { HandPointingIcon } from "phosphor-react-native/src/icons/HandPointing";
 import { HandTapIcon } from "phosphor-react-native/src/icons/HandTap";
 import { LeafIcon } from "phosphor-react-native/src/icons/Leaf";
+import { MinusIcon } from "phosphor-react-native/src/icons/Minus";
 import { MapPinIcon } from "phosphor-react-native/src/icons/MapPin";
 import { MapPinAreaIcon } from "phosphor-react-native/src/icons/MapPinArea";
 import { MapTrifoldIcon } from "phosphor-react-native/src/icons/MapTrifold";
@@ -90,6 +92,7 @@ const ICONS = {
   more: CaretUpIcon,
   less: CaretDownIcon,
   forward: CaretRightIcon,
+  back: CaretLeftIcon,
   oldData: ClockIcon,
   history: ClockCounterClockwiseIcon,
   thisWeek: CalendarCheckIcon,
@@ -104,6 +107,7 @@ const ICONS = {
   sensor: BroadcastIcon,
   upload: FileArrowUpIcon,
   add: PlusIcon,
+  minus: MinusIcon,
   key: KeyIcon,
   copy: CopyIcon,
   refresh: ArrowsClockwiseIcon,
@@ -118,7 +122,7 @@ const ICONS = {
 } satisfies Record<string, PhosphorIcon>;
 
 // Arrows that point "forward" flip in Arabic (right-to-left).
-const MIRRORED = new Set<IconName>(["forward", "openMaps"]);
+const MIRRORED = new Set<IconName>(["forward", "back", "openMaps"]);
 
 export type IconName = keyof typeof ICONS | "salinity";
 

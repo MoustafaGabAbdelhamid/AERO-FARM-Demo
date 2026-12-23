@@ -9,9 +9,9 @@ import MapView, { Marker, Polygon, type Region } from "react-native-maps";
 import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import { keepInside } from "@/lib/mapBounds";
-import { middleOf, OUTLINE_FILL, paintOf, type FarmMapProps } from "./farmMapShared";
+import { centerOf, middleOf, OUTLINE_FILL, paintOf, type FarmMapProps } from "./farmMapShared";
 import { labelLayout } from "./labelLayout";
-import { FarmTag, ParcelLabel } from "./ParcelLabel";
+import { CountBadge, FarmTag, ParcelLabel } from "./ParcelLabel";
 
 const withAlpha = (hex: string, alpha: number) => {
   const n = parseInt(hex.slice(1), 16);
@@ -98,6 +98,19 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "
             );
           })
         : null}
+      {parcels.map((p) =>
+        p.badge ? (
+          <Marker
+            key={`badge-${p.id}-${p.badge}`}
+            coordinate={centerOf(p.boundary)}
+            tracksViewChanges={false}
+            anchor={{ x: 0.5, y: 0.5 }}
+            onPress={() => onPressParcel?.(p.id)}
+          >
+            <CountBadge count={p.badge} />
+          </Marker>
+        ) : null,
+      )}
       {farmTag && all.length > 0 ? (
         <Marker coordinate={middleOf(all)} tracksViewChanges={false} anchor={{ x: 0.5, y: 0.5 }}>
           <FarmTag name={farmTag} />

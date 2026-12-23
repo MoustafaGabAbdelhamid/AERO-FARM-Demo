@@ -18,6 +18,7 @@ import { Card, ChoiceChips, Notice, SwitchRow, TextField } from "@/components/Fo
 import { CropLabel } from "@/components/CropIcon";
 import { Icon } from "@/components/Icon";
 import { StateMessage } from "@/components/StateMessage";
+import { NEEDS_REPORT } from "@/constants/labels";
 import { colors, fonts, radius, space, touch } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { openInMaps } from "@/features/fields/advice";
@@ -29,7 +30,7 @@ import { localName } from "@/lib/i18n";
 import { shown } from "@/lib/names";
 import { useCrops, useMyRequests } from "./hooks";
 import { errorCode, inspectionsRepo, MAX_PHOTO_BYTES, type ReportRequest } from "./inspectionsRepo";
-import { REQUEST_STYLE } from "./requestStyle";
+import { REQUEST_STYLE, squareNumbers } from "./requestStyle";
 
 type Photo = { uri: string; base64: string; mime: string };
 type Spot = { lat: number; lng: number; accuracyM: number; distanceM: number; at: number };
@@ -48,6 +49,7 @@ const SPOT_TOO_OLD_MS = 10 * 60_000; // after 10 minutes, check the location aga
 
 export function InspectionFormScreen({ requestId }: { requestId: string }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const requests = useMyRequests();
   const request = requests.data?.find((r) => r.id === requestId);
   const { data: field, isPending: fieldPending } = useField(request?.parcelId ?? "");
@@ -56,6 +58,11 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
   if (!request || !field) return <StateMessage icon="notFound" title={t("inspect.notFoundTitle")} body={t("inspect.notFoundBody")} />;
 
   const s = REQUEST_STYLE[request.status];
+  // The other squares asked on this parcel: one tap away.
+  const numbers = squareNumbers(requests.data ?? []);
+  const here = (requests.data ?? [])
+    .filter((r) => r.parcelId === request.parcelId && r.square)
+    .sort((a, b) => (numbers.get(a.id) ?? 0) - (numbers.get(b.id) ?? 0));
   const canSend = request.status === "waiting" || request.status === "rejected";
   return (
     <>
@@ -81,11 +88,33 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
             </AppText>
           </View>
         </View>
+        {here.length > 1 ? (
+          <ChoiceChips
+            label={t("inspect.squaresHere", { count: here.length })}
+            value={request.id}
+            onChange={(id) => router.setParams({ id })}
+            choices={here.map((r) => ({
+              value: r.id,
+              label: `${t("inspect.squareN", { n: numbers.get(r.id) })}${r.status === "pending" || r.status === "approved" ? " ✓" : ""}`,
+            }))}
+          />
+        ) : null}
         {/* The square to report on, and where he is. */}
         {request.square ? (
           <View style={{ gap: space.xs }}>
             <View style={{ height: MAP_HEIGHT, borderRadius: radius.card, overflow: "hidden", borderWidth: 1, borderColor: colors.border }}>
-              <FieldMap field={field} squares={[]} selected={null} onSelect={() => {}} bottomInset={0} mark={request.square} showMe />
+              <FieldMap
+                field={field}
+                squares={[]}
+                selected={null}
+                onSelect={() => {}}
+                bottomInset={0}
+                marks={here
+                  .filter((r) => r.id !== request.id)
+                  .map((r) => ({ key: r.id, corners: r.square!, color: "#8A8F94" }))
+                  .concat({ key: request.id, corners: request.square, color: NEEDS_REPORT.solid })}
+                showMe
+              />
             </View>
             <AppText variant="caption">{t("inspect.squareHint")}</AppText>
           </View>
@@ -94,7 +123,7 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
         <View style={{ flexDirection: "row" }}>
           <Button label={t("field.openInMaps")} icon="openMaps" kind="secondary" hint={t("field.openInMapsHint")} onPress={() => void openInMaps(middleOf(request.square ?? field.boundary), field.name)} />
         </View>
-        {canSend ? <ReportForm request={request} /> : null}
+        {canSend ? <ReportForm key={request.id} request={request} /> : null}
       </FormScroll>
     </>
   );

@@ -4,11 +4,11 @@ import { useRef } from "react";
 import { StyleSheet } from "react-native";
 import MapView, { Polygon, type MapPressEvent } from "react-native-maps";
 
-import { NEEDS_REPORT, STATUS } from "@/constants/labels";
+import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import { nearestSquare, type LatLng } from "@/lib/geo";
 import { keepInside } from "@/lib/mapBounds";
-import type { Field, FieldSquare } from "../types";
+import type { Field, FieldSquare, MapMark } from "../types";
 
 type Props = {
   field: Field;
@@ -17,7 +17,7 @@ type Props = {
   onSelect: (square: FieldSquare | null) => void;
   bottomInset: number; // space covered by the details panel, so the field is framed above it
   frameOn?: LatLng[]; // points to zoom to (default: the whole field)
-  mark?: LatLng[]; // one square in blue: where the inspector must go
+  marks?: MapMark[]; // squares that stand out: chosen ones, or where the inspector must go
   showMe?: boolean; // the person's own position as a dot
 };
 
@@ -26,7 +26,7 @@ const withAlpha = (hex: string, alpha: number) => {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 };
 
-export function FieldMap({ field, squares, selected, onSelect, bottomInset, frameOn, mark, showMe = false }: Props) {
+export function FieldMap({ field, squares, selected, onSelect, bottomInset, frameOn, marks = [], showMe = false }: Props) {
   const mapRef = useRef<MapView>(null);
 
   const frameField = () =>
@@ -78,9 +78,9 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
       />
       <Polygon coordinates={field.boundary} fillColor="transparent" strokeColor="#FFFFFF" strokeWidth={2.5} zIndex={3} />
 
-      {mark ? (
-        <Polygon coordinates={mark} fillColor={withAlpha(NEEDS_REPORT.solid, 0.7)} strokeColor="#FFFFFF" strokeWidth={3} zIndex={9} />
-      ) : null}
+      {marks.map((m) => (
+        <Polygon key={`mark-${m.key}-${m.color}`} coordinates={m.corners} fillColor={withAlpha(m.color, 0.8)} strokeColor="#FFFFFF" strokeWidth={3} zIndex={9} />
+      ))}
 
       {selected ? (
         <Polygon

@@ -223,8 +223,8 @@
       "none": "No report asked"
     },
     "stateHint": {
-      "waiting_one": "Go to the parcel and take {{count}} photo.",
-      "waiting_other": "Go to the parcel and take {{count}} photos.",
+      "waiting_one": "Go to the square and take {{count}} photo.",
+      "waiting_other": "Go to the square and take {{count}} photos.",
       "pending": "You sent this report. The admin will review it.",
       "approved": "The admin approved this report. Nothing more to do."
     },
@@ -240,7 +240,10 @@
     "gpsOff": "Location is off. Turn on location (GPS) on your phone, then check again.",
     "locationOld": "Your location was checked more than 10 minutes ago. Checking again…",
     "alreadySent": "This report was already sent.",
-    "squareHint": "Go to the blue square and photograph the crop there. The dot shows where you are."
+    "squareHint": "Go to the blue square and photograph the crop there. The dot shows where you are.",
+    "squareN": "Square {{n}}",
+    "squaresHere_one": "{{count}} report on this parcel",
+    "squaresHere_other": "{{count}} reports on this parcel"
   },
   "sensors": {
     "title": "What the field sensor says",
@@ -458,8 +461,6 @@
       "none": "No reports asked yet.",
       "new": "Ask for reports",
       "noAccess": "Give him parcels first (above), then ask for reports on them.",
-      "parcels": "Parcels",
-      "allAsked": "Every parcel of this farm already has a report asked.",
       "photosNeeded": "Photos needed in each report",
       "ask_one": "Ask for {{count}} report",
       "ask_other": "Ask for {{count}} reports",
@@ -471,11 +472,17 @@
       "cancelConfirm": "Cancel the report asked on {{parcel}}?",
       "delete": "Delete request",
       "deleteConfirm": "Delete the request on {{parcel}} with its reports and photos? This can't be undone.",
-      "pickParcel": "Pick a parcel to see its squares.",
-      "tapSquare": "Tap the square the inspector must report on.",
-      "chosen": "Chosen squares",
       "wholeParcel": "whole parcel",
-      "noSquares": "This parcel has no satellite picture yet. Its squares appear after the first one."
+      "noSquares": "This parcel has no satellite picture yet. Its squares appear after the first one.",
+      "tapParcel": "Tap a parcel to choose its squares.",
+      "tapSquares": "Tap every square you want a report on. Tap it again to undo.",
+      "backToFarm": "Back to the farm map",
+      "asked": "Already asked",
+      "pickedKey": "Chosen now",
+      "reports": "Reports to ask for ({{count}})",
+      "photosHint": "Sets all reports. Change one below with − and +.",
+      "fewer": "Fewer photos",
+      "more": "More photos"
     },
     "save": "Save",
     "saved": "Saved.",

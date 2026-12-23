@@ -1,6 +1,7 @@
-// Inspector farm screen: the farm's map with his parcels coloured by their report: grey needs a
+// Inspector farm screen: the farm's map with his parcels coloured by their report: blue needs a
 // report, amber waiting for review, green approved, red rejected (redo). Parcels with no report
-// asked are just an outline. Tap a coloured parcel to open its report.
+// asked are just an outline. Tap a coloured parcel to open its report; a parcel with
+// several squares opens the one to do first, and the others are one tap away.
 import { Stack, useRouter } from "expo-router";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -50,7 +51,7 @@ export function InspectorFarmScreen({ farmId, embedded = false }: { farmId: stri
     );
   else if (!farm) body = <StateMessage icon="notFound" title="" body={t("farms.notFound")} />;
   else {
-    const counts = REQUEST_STATUSES.map((st) => ({ st, n: [...byParcel.values()].filter((r) => r?.status === st).length }));
+    const counts = REQUEST_STATUSES.map((st) => ({ st, n: (requests.data ?? []).filter((r) => r.farmId === farm.id && r.status === st).length }));
     const none = [...byParcel.values()].filter((r) => !r).length;
     body = (
       <>

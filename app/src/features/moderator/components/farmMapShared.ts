@@ -14,6 +14,7 @@ export type MapParcel = {
   paint?: { solid: string; border: string };
   outlineOnly?: boolean; // just the edge, no colour (no report asked)
   tappable?: boolean; // default true
+  badge?: number; // a number on the parcel (how many squares are chosen in it)
 };
 
 export type FarmMapProps = {

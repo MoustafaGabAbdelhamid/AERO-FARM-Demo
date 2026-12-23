@@ -10,11 +10,30 @@ export const REQUEST_STYLE: Record<RequestStatus, (typeof STATUS)[keyof typeof S
   rejected: STATUS.critical,
 };
 
-/** The request that decides a parcel's colour: the open one, or else the latest approved. */
+type Numbered = { id: string; parcelId: string; squareKey: string | null; requestedAt: string };
+
+/** A parcel's squares in a fixed order, to call them "square 1", "square 2", ... */
+export function squareNumbers<T extends Numbered>(requests: T[]): Map<string, number> {
+  const out = new Map<string, number>();
+  const next = new Map<string, number>();
+  for (const r of [...requests].sort((a, b) => a.requestedAt.localeCompare(b.requestedAt) || a.id.localeCompare(b.id))) {
+    if (!r.squareKey) continue;
+    const n = (next.get(r.parcelId) ?? 0) + 1;
+    next.set(r.parcelId, n);
+    out.set(r.id, n);
+  }
+  return out;
+}
+
+// What he must do first comes first: redo, then new, then what waits for the admin.
+const TODO_ORDER: Record<RequestStatus, number> = { rejected: 0, waiting: 1, pending: 2, approved: 3 };
+
+/** The request that decides a parcel's colour: the one to do first, or else the latest approved. */
 export function requestForParcel<T extends { parcelId: string; status: RequestStatus; requestedAt: string }>(
   requests: T[],
   parcelId: string,
 ): T | undefined {
-  const mine = requests.filter((r) => r.parcelId === parcelId).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
-  return mine.find((r) => r.status !== "approved") ?? mine[0];
+  return requests
+    .filter((r) => r.parcelId === parcelId)
+    .sort((a, b) => TODO_ORDER[a.status] - TODO_ORDER[b.status] || b.requestedAt.localeCompare(a.requestedAt))[0];
 }

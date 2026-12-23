@@ -63,6 +63,9 @@ export type FieldSquare = {
   health?: Health;
 };
 
+/** A square drawn on top of the map in its own colour. */
+export type MapMark = { key: string; corners: LatLng[]; color: string };
+
 // One week in a parcel's history: the parcel's condition that week.
 export type WeekStatus = {
   runId: string; // the published week (weekly run)

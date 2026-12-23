@@ -59,6 +59,15 @@ export function ParcelLabel({ parcel, mode = "full", size = 22 }: { parcel: MapP
   );
 }
 
+/** A number on a parcel: how many squares are chosen in it. */
+export function CountBadge({ count }: { count: number }) {
+  return (
+    <View style={{ minWidth: 26, height: 26, paddingHorizontal: 6, borderRadius: 13, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#FFFFFF", backgroundColor: TAG_BORDER }}>
+      <AppText style={{ fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: "#FFFFFF" }}>{String(count)}</AppText>
+    </View>
+  );
+}
+
 /** The farm's name tag, in the middle of the farm on the small map of a farm card. */
 export function FarmTag({ name }: { name: string }) {
   return (
