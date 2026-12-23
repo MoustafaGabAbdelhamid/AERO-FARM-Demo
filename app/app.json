@@ -47,7 +47,8 @@
           "locationWhenInUsePermission": "AeroFarm checks that an inspection photo is taken inside the parcel."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true,

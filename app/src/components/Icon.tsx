@@ -18,6 +18,7 @@ import { ClockIcon } from "phosphor-react-native/src/icons/Clock";
 import { ClockCounterClockwiseIcon } from "phosphor-react-native/src/icons/ClockCounterClockwise";
 import { CloudIcon } from "phosphor-react-native/src/icons/Cloud";
 import { CloudSunIcon } from "phosphor-react-native/src/icons/CloudSun";
+import { DeviceMobileIcon } from "phosphor-react-native/src/icons/DeviceMobile";
 import { DropIcon } from "phosphor-react-native/src/icons/Drop";
 import { EyeIcon } from "phosphor-react-native/src/icons/Eye";
 import { GaugeIcon } from "phosphor-react-native/src/icons/Gauge";
@@ -29,6 +30,7 @@ import { MinusIcon } from "phosphor-react-native/src/icons/Minus";
 import { MapPinIcon } from "phosphor-react-native/src/icons/MapPin";
 import { MapPinAreaIcon } from "phosphor-react-native/src/icons/MapPinArea";
 import { MapTrifoldIcon } from "phosphor-react-native/src/icons/MapTrifold";
+import { MoonIcon } from "phosphor-react-native/src/icons/Moon";
 import { NavigationArrowIcon } from "phosphor-react-native/src/icons/NavigationArrow";
 import { PlantIcon } from "phosphor-react-native/src/icons/Plant";
 import { SnowflakeIcon } from "phosphor-react-native/src/icons/Snowflake";
@@ -94,6 +96,9 @@ const ICONS = {
   less: CaretDownIcon,
   openList: CaretDownIcon,
   language: GlobeIcon,
+  light: SunIcon,
+  dark: MoonIcon,
+  phone: DeviceMobileIcon,
   forward: CaretRightIcon,
   back: CaretLeftIcon,
   oldData: ClockIcon,

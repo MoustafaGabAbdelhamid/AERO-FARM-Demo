@@ -16,7 +16,7 @@ import i18n, { LANG_KEY, savedLanguage, type Lang } from "@/lib/i18n";
 import "./storageSetup";
 
 export type ThemeChoice = "light" | "dark" | "system";
-const THEME_KEY = "aerofarm.theme";
+const THEME_KEY = "aerofarm.theme.v2"; // no saved choice = the phone's own look
 
 const read = (key: string) => {
   try {

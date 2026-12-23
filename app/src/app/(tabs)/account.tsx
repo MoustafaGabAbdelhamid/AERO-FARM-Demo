@@ -4,18 +4,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
-import { ChoiceChips } from "@/components/Form";
+import { LanguageList, LookList } from "@/components/SettingsLists";
 import { Icon } from "@/components/Icon";
 import { colors, radius, space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
-import { useSettings, type ThemeChoice } from "@/lib/settings";
-import type { Lang } from "@/lib/i18n";
 
 // Who is logged in, the language and the look (light / dark / same as the phone), and logging out.
 export default function AccountScreen() {
   const { t } = useTranslation();
   const { profile, signOut } = useAuth();
-  const { theme, setTheme, language, setLanguage } = useSettings();
 
 
   // Ask first: a wrong tap shouldn't log out someone who may not remember the password.
@@ -78,26 +75,8 @@ export default function AccountScreen() {
             backgroundColor: colors.card,
           }}
         >
-          <ChoiceChips<Lang>
-            label={t("account.language")}
-            value={language}
-            onChange={setLanguage}
-            choices={[
-              // Each language is named in its own words, the same in both languages.
-              { value: "en", label: "English", raw: true },
-              { value: "ar", label: "العربية", raw: true },
-            ]}
-          />
-          <ChoiceChips<ThemeChoice>
-            label={t("account.look")}
-            value={theme}
-            onChange={setTheme}
-            choices={[
-              { value: "light", label: t("account.lookLight") },
-              { value: "dark", label: t("account.lookDark") },
-              { value: "system", label: t("account.lookSystem") },
-            ]}
-          />
+          <LanguageList />
+          <LookList />
         </View>
 
         <View style={{ flexDirection: "row" }}>

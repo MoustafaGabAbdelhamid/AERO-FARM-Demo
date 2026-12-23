@@ -1,6 +1,5 @@
 // Login: the username and password the admin gave you. Works on any phone; you stay logged in.
-// The language can be chosen here, before logging in. Usernames and passwords are in English
-// letters, so the two boxes always read from left to right, also in Arabic.
+// Usernames and passwords are in English letters, so the two boxes always read from left to right, also in Arabic.
 import { useRef, useState, type ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
@@ -10,7 +9,6 @@ import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { FormScroll } from "@/components/FormScroll";
 import { Icon } from "@/components/Icon";
-import { LanguageList } from "@/components/LanguageList";
 import { colors, fonts, radius, space, touch } from "@/constants/theme";
 import { useAuth, type LoginError } from "./authStore";
 
@@ -53,12 +51,7 @@ export function LoginScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.page }}>
       {/* The keyboard moves the page up; it can be scrolled, and a swipe down hides the keyboard. */}
-      <FormScroll contentContainerStyle={{ flexGrow: 1, padding: space.xl, gap: space.xl }}>
-        <View style={{ alignItems: "flex-end" }}>
-          <LanguageList />
-        </View>
-
-        <View style={{ flex: 1, justifyContent: "center", gap: space.xl }}>
+      <FormScroll contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: space.xl, gap: space.xl }}>
         <View style={{ gap: space.sm }}>
           <AppText variant="title" accessibilityRole="header">
             {t("login.title")}
@@ -139,7 +132,6 @@ export function LoginScreen() {
         </View>
 
         <AppText variant="caption">{t("login.forgot")}</AppText>
-        </View>
       </FormScroll>
     </SafeAreaView>
   );

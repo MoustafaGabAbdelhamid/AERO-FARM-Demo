@@ -1,5 +1,7 @@
 // Translations. Every word the user sees comes from en.json / ar.json, never hard-coded in a screen.
-// The language is the one the person chose on this phone (Account tab), Arabic by default.
+// The app starts in the phone's language (Arabic or English; English for any other). The person can
+// choose another one in the Account tab, and that choice is kept on this phone.
+import { getLocales } from "expo-localization";
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 
@@ -8,14 +10,23 @@ import ar from "./ar.json";
 import en from "./en.json";
 
 export type Lang = "en" | "ar";
-export const LANG_KEY = "aerofarm.lang";
+// ".v2": the first version saved its own default here (Arabic), so an old saved value may not be a choice.
+export const LANG_KEY = "aerofarm.lang.v2";
 
+/** The phone's language if the app has it, otherwise English. */
+export function phoneLanguage(): Lang {
+  return getLocales()[0]?.languageCode === "ar" ? "ar" : "en";
+}
+
+/** What the person chose on this phone; until they choose, the phone's language. */
 export function savedLanguage(): Lang {
   try {
-    return globalThis.localStorage?.getItem(LANG_KEY) === "en" ? "en" : "ar"; // Arabic unless English was chosen
+    const saved = globalThis.localStorage?.getItem(LANG_KEY);
+    if (saved === "ar" || saved === "en") return saved;
   } catch {
-    return "ar";
+    // Nothing can be read: follow the phone.
   }
+  return phoneLanguage();
 }
 
 const i18n = createInstance();
