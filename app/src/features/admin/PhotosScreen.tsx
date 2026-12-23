@@ -9,6 +9,7 @@ import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-nati
 
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
+import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, Notice, TextField } from "@/components/Form";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, radius, space } from "@/constants/theme";
@@ -29,7 +30,7 @@ export function PhotosScreen() {
   );
 
   return (
-    <ScrollView
+    <FormScroll
       contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }}
       refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
     >
@@ -52,7 +53,7 @@ export function PhotosScreen() {
       ) : (
         shown.map((i) => <ReportCard key={i.id} item={i} crops={crops.data ?? []} />)
       )}
-    </ScrollView>
+    </FormScroll>
   );
 }
 
@@ -145,8 +146,8 @@ function ReportCard({ item, crops }: { item: Inspection; crops: CropChoice[] }) 
       >
         <AppText variant="caption" color={colors.brand}>
           {item.distanceM && item.distanceM >= 0.5
-            ? t("admin.photos.nearEdge", { m: Math.round(item.distanceM), acc: Math.round(item.gpsAccuracyM) })
-            : t("admin.photos.inside", { acc: Math.round(item.gpsAccuracyM) })}{" "}
+            ? t(item.forSquare ? "admin.photos.nearSquare" : "admin.photos.nearEdge", { m: Math.round(item.distanceM), acc: Math.round(item.gpsAccuracyM) })
+            : t(item.forSquare ? "admin.photos.insideSquare" : "admin.photos.inside", { acc: Math.round(item.gpsAccuracyM) })}{" "}
           · {t("admin.photos.openMap")}
         </AppText>
       </Pressable>

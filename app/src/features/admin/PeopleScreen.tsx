@@ -5,10 +5,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
+import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, Notice, TextField } from "@/components/Form";
 import { Icon } from "@/components/Icon";
 import { colors, radius, space } from "@/constants/theme";
@@ -64,7 +65,7 @@ export function PeopleScreen() {
   };
 
   return (
-    <ScrollView
+    <FormScroll
       contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }}
       refreshControl={<RefreshControl refreshing={people.isRefetching} onRefresh={() => void people.refetch()} />}
     >
@@ -129,7 +130,7 @@ export function PeopleScreen() {
           </View>
         );
       })}
-    </ScrollView>
+    </FormScroll>
   );
 }
 

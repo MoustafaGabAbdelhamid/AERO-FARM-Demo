@@ -1,5 +1,5 @@
-// Admin, on an inspector's page: ask him for reports on one or more parcels at once (only parcels
-// he has access to), with how many photos each report needs; see each request's state; cancel one
+// Admin, on an inspector's page: ask him for reports. For each parcel (only ones he has access to)
+// the admin taps the exact 10 m square on its map. How many photos each report needs; see each request's state; cancel one
 // he hasn't answered yet, or delete an answered one with its reports.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -8,9 +8,14 @@ import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
-import { Card, CheckChips, ChoiceChips, Notice } from "@/components/Form";
+import { Card, ChoiceChips, Notice } from "@/components/Form";
 import { Icon } from "@/components/Icon";
+import { StateLegend } from "@/components/StateLegend";
+import { STATUS, stateOf } from "@/constants/labels";
 import { colors, fonts, radius, space, touch } from "@/constants/theme";
+import { FieldMap } from "@/features/fields/components/FieldMap";
+import { useField, useFieldSquares } from "@/features/fields/hooks";
+import type { FieldSquare } from "@/features/fields/types";
 import { inspectionsRepo, type ReportRequest } from "@/features/inspector/inspectionsRepo";
 import { REQUEST_STYLE } from "@/features/inspector/requestStyle";
 import { confirmAction } from "@/lib/confirm";
@@ -19,6 +24,7 @@ import type { Assignment } from "./adminRepo";
 type Named = { id: string; name: string };
 type ParcelRef = { id: string; farmId: string; name: string };
 
+const MAP_HEIGHT = 300;
 const PHOTO_CHOICES = [1, 2, 3, 4, 5, 6, 8, 10];
 
 export function InspectorRequests({
@@ -39,7 +45,8 @@ export function InspectorRequests({
     queryFn: () => inspectionsRepo.requests({ inspectorId }),
   });
   const [farmId, setFarmId] = useState<string | null>(null);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [parcelId, setParcelId] = useState<string | null>(null); // the parcel whose map is open
+  const [picked, setPicked] = useState<Record<string, FieldSquare>>({}); // parcel -> its chosen square
   const [photos, setPhotos] = useState<number>(3);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "warning" | "success"; text: string } | null>(null);
@@ -55,7 +62,9 @@ export function InspectorRequests({
   const parcelChoices = reachable
     .filter((p) => p.farmId === farmId && !open.has(p.id))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-    .map((p) => ({ value: p.id, label: p.name }));
+    .map((p) => ({ value: p.id, label: picked[p.id] ? `${p.name} ✓` : p.name }));
+  const chosen = parcels.filter((p) => picked[p.id]);
+  const unpick = (id: string) => setPicked(({ [id]: _gone, ...rest }) => rest);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["requests"] });
 
@@ -63,8 +72,13 @@ export function InspectorRequests({
     setBusy(true);
     setMessage(null);
     try {
-      const made = await inspectionsRepo.requestReports(inspectorId, picked, photos);
-      setPicked([]);
+      const made = await inspectionsRepo.requestReports(
+        inspectorId,
+        chosen.map((p) => ({ parcelId: p.id, x: picked[p.id].x, y: picked[p.id].y })),
+        photos,
+      );
+      setPicked({});
+      setParcelId(null);
       setMessage({ tone: "success", text: t("admin.requests.made", { count: made }) });
       await refresh();
     } catch {
@@ -117,6 +131,7 @@ export function InspectorRequests({
                 </AppText>
                 <AppText variant="caption" style={{ fontFamily: fonts.semibold, color: s.text }}>
                   {t(`inspect.state.${r.status}`)} · {t("admin.requests.photos", { count: r.photosNeeded })}
+                  {r.square ? "" : ` · ${t("admin.requests.wholeParcel")}`}
                 </AppText>
               </View>
               <Pressable
@@ -143,23 +158,52 @@ export function InspectorRequests({
               value={farmId}
               onChange={(v) => {
                 setFarmId(v);
-                setPicked([]);
+                setParcelId(null);
               }}
               choices={farmChoices.map((f) => ({ value: f.id, label: f.name }))}
             />
             {farmId ? (
               parcelChoices.length > 0 ? (
-                <CheckChips
-                  label={t("admin.requests.parcels")}
-                  choices={parcelChoices}
-                  values={picked}
-                  onChange={setPicked}
-                  allLabel={t("common.selectAll")}
-                  noneLabel={t("common.clear")}
-                />
+                <>
+                  <ChoiceChips label={t("admin.requests.parcels")} value={parcelId} onChange={setParcelId} choices={parcelChoices} />
+                  {parcelId ? (
+                    <SquarePicker
+                      key={parcelId}
+                      parcelId={parcelId}
+                      value={picked[parcelId] ?? null}
+                      onPick={(sq) => setPicked((all) => ({ ...all, [parcelId]: sq }))}
+                    />
+                  ) : (
+                    <AppText variant="secondary">{t("admin.requests.pickParcel")}</AppText>
+                  )}
+                </>
               ) : (
                 <AppText variant="secondary">{t("admin.requests.allAsked")}</AppText>
               )
+            ) : null}
+            {chosen.length > 0 ? (
+              <View style={{ gap: space.xs }}>
+                <AppText variant="bodyStrong">{t("admin.requests.chosen")}</AppText>
+                {chosen.map((p) => {
+                  const sq = picked[p.id];
+                  return (
+                    <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                      <View style={{ width: 16, height: 16, borderRadius: 4, backgroundColor: STATUS[sq.status].solid }} />
+                      <AppText variant="body" style={{ flex: 1 }}>
+                        {`${p.name} · ${t(`state.${stateOf(sq.status)}`)}`}
+                      </AppText>
+                      <Pressable
+                        onPress={() => unpick(p.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t("admin.person.remove")}: ${p.name}`}
+                        style={{ minWidth: touch.min, minHeight: touch.min, alignItems: "center", justifyContent: "center" }}
+                      >
+                        <Icon name="close" size={20} color={colors.textSecondary} weight="bold" />
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
             ) : null}
             <ChoiceChips
               label={t("admin.requests.photosNeeded")}
@@ -169,15 +213,34 @@ export function InspectorRequests({
             />
             <View style={{ flexDirection: "row" }}>
               <Button
-                label={t("admin.requests.ask", { count: picked.length })}
+                label={t("admin.requests.ask", { count: chosen.length })}
                 icon="camera"
                 onPress={() => void ask()}
-                disabled={picked.length === 0 || busy}
+                disabled={chosen.length === 0 || busy}
               />
             </View>
           </>
         )}
       </View>
     </Card>
+  );
+}
+
+/** The parcel's map with its 10 m squares in their colours: tap the one to report on. */
+function SquarePicker({ parcelId, value, onPick }: { parcelId: string; value: FieldSquare | null; onPick: (sq: FieldSquare) => void }) {
+  const { t } = useTranslation();
+  const field = useField(parcelId);
+  const squares = useFieldSquares(parcelId);
+  if (field.isError || squares.isError) return <Notice tone="warning" text={t("admin.loadErrorBody")} />;
+  if (!field.data || !squares.data) return <View style={{ height: MAP_HEIGHT, borderRadius: radius.card, backgroundColor: colors.placeholder }} />;
+  if (squares.data.length === 0) return <Notice text={t("admin.requests.noSquares")} />;
+  return (
+    <View style={{ gap: space.sm }}>
+      <AppText variant="secondary">{t("admin.requests.tapSquare")}</AppText>
+      <View style={{ height: MAP_HEIGHT, borderRadius: radius.card, overflow: "hidden", borderWidth: 1, borderColor: colors.border }}>
+        <FieldMap field={field.data} squares={squares.data} selected={value} onSelect={(sq) => (sq ? onPick(sq) : undefined)} bottomInset={0} />
+      </View>
+      <StateLegend />
+    </View>
   );
 }

@@ -4,10 +4,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { RefreshControl, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
+import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, EnglishNameField, Notice, SwitchRow, TextField } from "@/components/Form";
 import { Icon } from "@/components/Icon";
 import { StateMessage } from "@/components/StateMessage";
@@ -86,7 +87,7 @@ export function SensorsScreen() {
     );
 
   return (
-    <ScrollView
+    <FormScroll
       contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }}
       refreshControl={<RefreshControl refreshing={sensors.isRefetching} onRefresh={() => void sensors.refetch()} />}
     >
@@ -179,6 +180,6 @@ export function SensorsScreen() {
           );
         })
       )}
-    </ScrollView>
+    </FormScroll>
   );
 }

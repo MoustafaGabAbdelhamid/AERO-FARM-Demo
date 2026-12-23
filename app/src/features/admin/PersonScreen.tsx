@@ -5,10 +5,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
+import { FormScroll } from "@/components/FormScroll";
 import { Card, CheckChips, ChoiceChips, EnglishNameField, Notice, SwitchRow, TextField } from "@/components/Form";
 import { Icon } from "@/components/Icon";
 import { StateMessage } from "@/components/StateMessage";
@@ -184,7 +185,7 @@ export function PersonScreen({ id }: { id: string }) {
   return (
     <>
       <Stack.Screen options={{ title: shown(person.fullName) }} />
-      <ScrollView
+      <FormScroll
         contentContainerStyle={{
           padding: space.lg,
           gap: space.md,
@@ -400,7 +401,7 @@ export function PersonScreen({ id }: { id: string }) {
             </View>
           </Card>
         ) : null}
-      </ScrollView>
+      </FormScroll>
     </>
   );
 }

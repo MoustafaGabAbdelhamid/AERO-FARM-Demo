@@ -181,7 +181,7 @@
     "notFoundTitle": "Parcel not found",
     "notFoundBody": "It may have been removed, or it isn't assigned to you.",
     "step": {
-      "location": "Are you at the parcel?",
+      "location": "Are you at the right place?",
       "report": "What you see",
       "photos_one": "Take {{count}} photo",
       "photos_other": "Take {{count}} photos"
@@ -194,9 +194,15 @@
     "locating": "Finding your location…",
     "locationDenied": "The app isn't allowed to use your location. Allow it in the phone's settings, then check again.",
     "locationFailed": "Your location couldn't be found. Go outside, wait a moment and try again.",
-    "inside": "You are inside the parcel.",
+    "inside": {
+      "parcel": "You are inside the parcel.",
+      "square": "You are in the right square."
+    },
     "nearEdge": "You are {{m}} m from the edge: close enough.",
-    "tooFar": "You are {{m}} m from the parcel. Go to the parcel (within {{allowed}} m) and check again.",
+    "tooFar": {
+      "parcel": "You are {{m}} m from the parcel. Go to the parcel (within {{allowed}} m) and check again.",
+      "square": "You are {{m}} m from the blue square. Walk to it (within {{allowed}} m) and check again."
+    },
     "cropSeen": "Crop you see",
     "note": "Note (optional)",
     "notePlaceholder": "Anything the admin should know",
@@ -205,7 +211,7 @@
     "saving": "Sending…",
     "savedTitle": "Report sent",
     "savedBody": "The admin will check it.",
-    "tooFarSave": "The report was refused: the photo place is too far from the parcel. Check your location again.",
+    "tooFarSave": "The report was refused: the photos were taken too far from the right place. Check your location again.",
     "saveFailed": "The report couldn't be sent. Check the internet and try again.",
     "reportsBar": "Reports",
     "mapHint": "Tap a coloured parcel to open its report.",
@@ -224,7 +230,7 @@
     },
     "rejectedBecause": "The admin said: “{{reason}}”. Go back and do it again.",
     "rejectedNoReason": "The admin rejected it. Go back and do it again.",
-    "photosLocked": "The camera opens once the phone knows you are at the parcel.",
+    "photosLocked": "The camera opens once the phone knows you are at the right place.",
     "photoN": "Photo {{n}}",
     "removePhoto": "Remove photo {{n}}",
     "takePhotoN": "Take photo {{n}} of {{total}}",
@@ -233,7 +239,8 @@
     "secondCrop": "The second crop",
     "gpsOff": "Location is off. Turn on location (GPS) on your phone, then check again.",
     "locationOld": "Your location was checked more than 10 minutes ago. Checking again…",
-    "alreadySent": "This report was already sent."
+    "alreadySent": "This report was already sent.",
+    "squareHint": "Go to the blue square and photograph the crop there. The dot shows where you are."
   },
   "sensors": {
     "title": "What the field sensor says",
@@ -401,7 +408,9 @@
       "sendReject": "Reject the report",
       "rejectedBecause": "Rejected: “{{reason}}”",
       "delete": "Delete this report",
-      "deleteConfirm": "Delete the report on {{parcel}} and its photos? The request is removed too. This can't be undone."
+      "deleteConfirm": "Delete the report on {{parcel}} and its photos? The request is removed too. This can't be undone.",
+      "insideSquare": "Taken inside the asked square (GPS ±{{acc}} m)",
+      "nearSquare": "Taken {{m}} m from the asked square (GPS ±{{acc}} m)"
     },
     "sensors": {
       "title": "Sensors",
@@ -461,7 +470,12 @@
       "cancel": "Cancel request",
       "cancelConfirm": "Cancel the report asked on {{parcel}}?",
       "delete": "Delete request",
-      "deleteConfirm": "Delete the request on {{parcel}} with its reports and photos? This can't be undone."
+      "deleteConfirm": "Delete the request on {{parcel}} with its reports and photos? This can't be undone.",
+      "pickParcel": "Pick a parcel to see its squares.",
+      "tapSquare": "Tap the square the inspector must report on.",
+      "chosen": "Chosen squares",
+      "wholeParcel": "whole parcel",
+      "noSquares": "This parcel has no satellite picture yet. Its squares appear after the first one."
     },
     "save": "Save",
     "saved": "Saved.",

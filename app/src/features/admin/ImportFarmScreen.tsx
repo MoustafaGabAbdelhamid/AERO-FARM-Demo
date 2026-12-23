@@ -8,10 +8,11 @@ import * as DocumentPicker from "expo-document-picker";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
+import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, Notice, TextField } from "@/components/Form";
 import { space } from "@/constants/theme";
 import { showMessage } from "@/lib/confirm";
@@ -139,7 +140,7 @@ export function ImportFarmScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }}>
+    <FormScroll contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }}>
       <Card>
         <AppText variant="section">{t("admin.import.step1")}</AppText>
         <AppText variant="secondary">{t("admin.import.fileHint")}</AppText>
@@ -196,6 +197,6 @@ export function ImportFarmScreen() {
           </View>
         </>
       ) : null}
-    </ScrollView>
+    </FormScroll>
   );
 }

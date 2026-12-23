@@ -4,10 +4,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
+import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, EnglishNameField, Notice, TextField } from "@/components/Form";
 import { CropIcon } from "@/components/CropIcon";
 import { Icon } from "@/components/Icon";
@@ -116,7 +117,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
   return (
     <>
       <Stack.Screen options={{ title: shown(farm.name) }} />
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }}>
         <AppText variant="secondary">
           {localName(farm.governorate, farm.governorateAr)} · {t("admin.farms.parcels", { count: farm.parcelCount })} · {t("admin.farms.feddan", { value: farm.areaFeddan.toFixed(1) })}
         </AppText>
@@ -187,7 +188,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
             </View>
           )}
         </Card>
-      </ScrollView>
+      </FormScroll>
     </>
   );
 }

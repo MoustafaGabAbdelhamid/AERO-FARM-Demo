@@ -44,7 +44,7 @@ const toHealth = (r: Numbers | undefined): Health | undefined =>
 const toLatLng = ([lng, lat]: number[]): LatLng => ({ latitude: lat, longitude: lng });
 
 // The outer ring of the first polygon (our parcels are one piece each).
-function outerRing(geo: { type: string; coordinates: any }): LatLng[] {
+export function outerRing(geo: { type: string; coordinates: any }): LatLng[] {
   const ring: number[][] = geo.type === "MultiPolygon" ? geo.coordinates[0][0] : geo.coordinates[0];
   return ring.slice(0, -1).map(toLatLng); // GeoJSON repeats the first point at the end
 }
@@ -147,6 +147,8 @@ export const fieldsRepo = {
       const status = statusOf(r.now, r.score);
       return {
         key: `${r.pixel_x}:${r.pixel_y}`,
+        x: r.pixel_x,
+        y: r.pixel_y,
         center: { latitude: r.centre_lat, longitude: r.centre_lng },
         corners: r.square.coordinates[0].slice(0, -1).map(toLatLng),
         status,

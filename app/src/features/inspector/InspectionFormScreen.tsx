@@ -1,5 +1,5 @@
-// Inspector: the report for one request. First the phone checks he is at the parcel (inside or
-// within 30 m; location must be on), and only then can he take the photos the admin asked for.
+// Inspector: the report for one request. A map shows the exact square to
+// report on and where he is. First the phone checks he is in that square (location must be on), and only then can he take the photos the admin asked for.
 // Then: which crop he sees, whether two crops are planted (and the second one), and a note.
 // A report waiting for review or approved is shown, not edited; a rejected one says why and is redone.
 import { useQueryClient } from "@tanstack/react-query";
@@ -9,10 +9,11 @@ import * as Location from "expo-location";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
+import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, Notice, SwitchRow, TextField } from "@/components/Form";
 import { CropLabel } from "@/components/CropIcon";
 import { Icon } from "@/components/Icon";
@@ -20,13 +21,14 @@ import { StateMessage } from "@/components/StateMessage";
 import { colors, fonts, radius, space, touch } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { openInMaps } from "@/features/fields/advice";
+import { FieldMap } from "@/features/fields/components/FieldMap";
 import { useField } from "@/features/fields/hooks";
 import { middleOf } from "@/features/moderator/components/farmMapShared";
 import { showMessage } from "@/lib/confirm";
 import { localName } from "@/lib/i18n";
 import { shown } from "@/lib/names";
 import { useCrops, useMyRequests } from "./hooks";
-import { errorCode, inspectionsRepo, MAX_DISTANCE_M, MAX_PHOTO_BYTES, type ReportRequest } from "./inspectionsRepo";
+import { errorCode, inspectionsRepo, MAX_PHOTO_BYTES, type ReportRequest } from "./inspectionsRepo";
 import { REQUEST_STYLE } from "./requestStyle";
 
 type Photo = { uri: string; base64: string; mime: string };
@@ -37,9 +39,10 @@ type SpotState =
   | { kind: "gpsOff" }
   | { kind: "denied" }
   | { kind: "failed" }
-  | { kind: "tooFar"; distanceM: number }
+  | { kind: "tooFar"; distanceM: number; allowedM: number }
   | { kind: "ok"; spot: Spot };
 
+const MAP_HEIGHT = 280;
 const NOTHING = 0; // "nothing planted" in the crop choices
 const SPOT_TOO_OLD_MS = 10 * 60_000; // after 10 minutes, check the location again
 
@@ -57,7 +60,7 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
   return (
     <>
       <Stack.Screen options={{ title: shown(field.name) }} />
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }}>
         <View style={{ gap: 2 }}>
           <AppText variant="title">{field.name}</AppText>
           <AppText variant="secondary">{request.farmName}</AppText>
@@ -78,12 +81,21 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
             </AppText>
           </View>
         </View>
-        {/* The way to the parcel, in the phone's maps app (as on the farm owner's parcel screen). */}
+        {/* The square to report on, and where he is. */}
+        {request.square ? (
+          <View style={{ gap: space.xs }}>
+            <View style={{ height: MAP_HEIGHT, borderRadius: radius.card, overflow: "hidden", borderWidth: 1, borderColor: colors.border }}>
+              <FieldMap field={field} squares={[]} selected={null} onSelect={() => {}} bottomInset={0} mark={request.square} showMe />
+            </View>
+            <AppText variant="caption">{t("inspect.squareHint")}</AppText>
+          </View>
+        ) : null}
+        {/* The way there, in the phone's maps app (as on the farm owner's parcel screen). */}
         <View style={{ flexDirection: "row" }}>
-          <Button label={t("field.openInMaps")} icon="openMaps" kind="secondary" hint={t("field.openInMapsHint")} onPress={() => void openInMaps(middleOf(field.boundary), field.name)} />
+          <Button label={t("field.openInMaps")} icon="openMaps" kind="secondary" hint={t("field.openInMapsHint")} onPress={() => void openInMaps(middleOf(request.square ?? field.boundary), field.name)} />
         </View>
         {canSend ? <ReportForm request={request} /> : null}
-      </ScrollView>
+      </FormScroll>
     </>
   );
 }
@@ -114,9 +126,9 @@ function ReportForm({ request }: { request: ReportRequest }) {
       if (!perm.granted) return setSpot({ kind: "denied" });
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest });
       const accuracyM = pos.coords.accuracy ?? 50;
-      const check = await inspectionsRepo.checkSpot(request.parcelId, pos.coords.latitude, pos.coords.longitude, accuracyM);
+      const check = await inspectionsRepo.checkSpot(request.id, pos.coords.latitude, pos.coords.longitude, accuracyM);
       if (!check) return setSpot({ kind: "failed" });
-      if (!check.ok) return setSpot({ kind: "tooFar", distanceM: check.distanceM });
+      if (!check.ok) return setSpot({ kind: "tooFar", distanceM: check.distanceM, allowedM: check.allowedM });
       setSpot({ kind: "ok", spot: { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracyM, distanceM: check.distanceM, at: Date.now() } });
     } catch (e) {
       // Some phones throw instead of answering "off" when location services are off.
@@ -202,7 +214,7 @@ function ReportForm({ request }: { request: ReportRequest }) {
       {/* 1. Location */}
       <Card>
         <StepTitle n={1} title={t("inspect.step.location")} done={atParcel} />
-        <SpotMessage spot={spot} />
+        <SpotMessage spot={spot} square={!!request.square} />
         {spot.kind !== "ok" && spot.kind !== "checking" ? (
           <View style={{ flexDirection: "row" }}>
             <Button label={t("inspect.checkAgain")} icon="gps" kind="secondary" onPress={() => void checkLocation()} />
@@ -299,8 +311,9 @@ function StepTitle({ n, title, done }: { n: number; title: string; done: boolean
   );
 }
 
-function SpotMessage({ spot }: { spot: SpotState }) {
+function SpotMessage({ spot, square }: { spot: SpotState; square: boolean }) {
   const { t } = useTranslation();
+  const where = square ? "square" : "parcel"; // the words name the place he was asked to go to
   switch (spot.kind) {
     case "idle":
     case "checking":
@@ -317,12 +330,12 @@ function SpotMessage({ spot }: { spot: SpotState }) {
     case "failed":
       return <Notice tone="warning" text={t("inspect.locationFailed")} />;
     case "tooFar":
-      return <Notice tone="warning" text={t("inspect.tooFar", { m: Math.round(spot.distanceM), allowed: MAX_DISTANCE_M })} />;
+      return <Notice tone="warning" text={t(`inspect.tooFar.${where}`, { m: Math.round(spot.distanceM), allowed: Math.round(spot.allowedM) })} />;
     case "ok":
       return (
         <Notice
           tone="success"
-          text={spot.spot.distanceM < 0.5 ? t("inspect.inside") : t("inspect.nearEdge", { m: Math.round(spot.spot.distanceM) })}
+          text={spot.spot.distanceM < 0.5 ? t(`inspect.inside.${where}`) : t("inspect.nearEdge", { m: Math.round(spot.spot.distanceM) })}
         />
       );
   }

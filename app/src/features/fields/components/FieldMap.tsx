@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { StyleSheet } from "react-native";
 import MapView, { Polygon, type MapPressEvent } from "react-native-maps";
 
-import { STATUS } from "@/constants/labels";
+import { NEEDS_REPORT, STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import { nearestSquare, type LatLng } from "@/lib/geo";
 import { keepInside } from "@/lib/mapBounds";
@@ -17,6 +17,8 @@ type Props = {
   onSelect: (square: FieldSquare | null) => void;
   bottomInset: number; // space covered by the details panel, so the field is framed above it
   frameOn?: LatLng[]; // points to zoom to (default: the whole field)
+  mark?: LatLng[]; // one square in blue: where the inspector must go
+  showMe?: boolean; // the person's own position as a dot
 };
 
 const withAlpha = (hex: string, alpha: number) => {
@@ -24,7 +26,7 @@ const withAlpha = (hex: string, alpha: number) => {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 };
 
-export function FieldMap({ field, squares, selected, onSelect, bottomInset, frameOn }: Props) {
+export function FieldMap({ field, squares, selected, onSelect, bottomInset, frameOn, mark, showMe = false }: Props) {
   const mapRef = useRef<MapView>(null);
 
   const frameField = () =>
@@ -49,6 +51,7 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
       rotateEnabled={false}
       pitchEnabled={false}
       toolbarEnabled={false}
+      showsUserLocation={showMe}
     >
       {squares.map((sq) => {
         const alpha = sq.status === "noData" ? mapStyle.noDataFillOpacity : mapStyle.fillOpacity;
@@ -74,6 +77,10 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
         zIndex={2}
       />
       <Polygon coordinates={field.boundary} fillColor="transparent" strokeColor="#FFFFFF" strokeWidth={2.5} zIndex={3} />
+
+      {mark ? (
+        <Polygon coordinates={mark} fillColor={withAlpha(NEEDS_REPORT.solid, 0.7)} strokeColor="#FFFFFF" strokeWidth={3} zIndex={9} />
+      ) : null}
 
       {selected ? (
         <Polygon

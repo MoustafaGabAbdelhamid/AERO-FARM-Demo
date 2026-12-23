@@ -53,6 +53,8 @@ export type Field = {
 // One 10 m satellite square (pixel) of a field, cut to the field's edge, with its condition.
 export type FieldSquare = {
   key: string;
+  x: number; // its centre in metres (UTM), as the database names it
+  y: number;
   center: LatLng;
   corners: LatLng[];
   status: Status; // today
