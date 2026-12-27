@@ -53,6 +53,18 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "moustafa-gs-team",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/093546e7-0d68-4603-83ba-7053bca4df0a"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "093546e7-0d68-4603-83ba-7053bca4df0a"
+      }
     }
   }
 }

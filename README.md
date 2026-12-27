@@ -36,7 +36,24 @@ shows people where to look and what to do.
 | Backend | Supabase: Postgres with PostGIS, login, storage, server functions |
 | Pictures | Sentinel-2 (free and open data) |
 
-## Run the app on your phone
+## Test the app without a computer
+
+Team members can open the latest published version in Expo Go. There is nothing to download or run.
+
+1. Install **Expo Go** from the App Store or Google Play.
+2. Make a free account on [expo.dev](https://expo.dev/signup).
+3. Send the email of that account to the project leader, then accept the invitation you get.
+4. Sign in to Expo Go with that account.
+5. Open the link or scan the QR code from the project leader, and log in to the app with the username
+   and password you were given.
+
+> The app uses the shared database. What you save or delete there changes for everyone.
+
+To get a newer version, close the app fully and open it again.
+
+## Run the app from the code
+
+This is for people who change the code.
 
 ### 1. What you need
 
@@ -81,6 +98,9 @@ A QR code appears in the terminal.
 - **Android:** open Expo Go and tap **Scan QR code**.
 - **iPhone:** open the **Camera** app, point it at the QR code and tap the link.
 
+On an iPhone, the computer and Expo Go must use the same Expo account: run `npx expo login` on the
+computer and sign in to Expo Go with that account.
+
 The first start takes a minute. Then log in with your username and password.
 
 > The app uses the shared database. What you save or delete there changes for everyone.
@@ -92,6 +112,7 @@ To stop, press `Ctrl + C` in the terminal.
 | Problem | Try this |
 |---|---|
 | The phone can't connect | Check that both are on the same Wi-Fi and allow Node.js in the computer's firewall. If it still fails, run `npx expo start --go --tunnel` |
+| Expo Go says you need to be signed in, or the published version doesn't open | Sign in to Expo Go with the account that was invited, and check that you accepted the invitation |
 | Expo Go says the project needs another version | Update Expo Go from the store |
 | The app can't reach the server, or login always fails | Check the two values in `.env.local`, then stop and start again |
 | Something strange after getting new code | Run `npm install`, then `npx expo start --go --clear` |
