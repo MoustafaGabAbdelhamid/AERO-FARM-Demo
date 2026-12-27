@@ -8,6 +8,10 @@
 *.kmz
 local-data/
 
+# Project documents and private notes: kept outside this repository
+/docs/
+*.local.md
+
 # Python
 __pycache__/
 *.pyc
@@ -19,8 +23,11 @@ ml/data/
 ml/models/
 
 # Office, system and editor files
+*.docx
 ~$*
 *.tmp
+.vscode/
+.idea/
 Thumbs.db
 desktop.ini
 .DS_Store
