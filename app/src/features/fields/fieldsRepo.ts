@@ -1,8 +1,8 @@
-// Repository: the ONLY place that knows where field data comes from.
-// It reads from Supabase. Row-level security decides which parcels come back:
-// a farm owner gets only his own parcels, a moderator the ones assigned to him, the admin all.
+// The ONLY place that knows where field data comes from. The backend decides which parcels come back:
+// a farm owner gets only their own parcels, a moderator the ones they follow, the admin all.
+import { api } from "@/lib/api";
 import { HA_PER_FEDDAN, type LatLng } from "@/lib/geo";
-import { supabase } from "@/lib/supabase";
+import { both } from "@/lib/names";
 import { statusOf, type Status } from "@/constants/labels";
 import { CAUSES, type Cause, type Crop, type Field, type FieldSquare, type Health, type Period, type WeekStatus } from "./types";
 
@@ -28,8 +28,7 @@ export const toCause = (c: string | null | undefined): Cause | undefined =>
   CAUSES.includes(c as Cause) ? (c as Cause) : undefined;
 
 type Numbers = { score: number | null } & Record<Cause, number | null>;
-const NUMBERS = "score, vegetation, chlorophyll, water, salinity";
-const toHealth = (r: Numbers | undefined): Health | undefined =>
+const toHealth = (r: Partial<Numbers> | undefined): Health | undefined =>
   r && r.score != null
     ? {
         score: r.score,
@@ -49,139 +48,104 @@ export function outerRing(geo: { type: string; coordinates: any }): LatLng[] {
   return ring.slice(0, -1).map(toLatLng); // GeoJSON repeats the first point at the end
 }
 
-type ShapeRow = {
+// Farm owners get only { when, state, level, cause, picture, source }.
+type StateRow = Partial<Numbers> & { worse?: boolean; when: string; state: string; level?: number; cause: string | null; picture: string; source: string };
+type ParcelAnswer = {
   id: string;
-  farm_id: string;
+  farmId: string;
+  farmName: string;
+  farmNameEn: string | null;
   name: string;
-  crop_en: string | null;
-  area_feddan: number | null;
+  nameEn: string | null;
+  crop: string | null;
+  areaFeddan: number | null;
   boundary: { type: string; coordinates: any };
-};
-// One parcel and period from its newest published week (view parcel_latest_status).
-type StatusRow = Numbers & {
-  parcel_id: string;
-  horizon: string;
-  status: string;
-  main_cause: string | null;
-  picture_date: string | null;
-  week_start: string;
-  source: string;
+  states: StateRow[]; // from the newest clear picture
+  clouds: boolean;
 };
 
-async function load(onlyId?: string): Promise<Field[]> {
-  let shapesQuery = supabase.from("parcel_shapes").select("id, farm_id, name, crop_en, area_feddan, boundary");
-  if (onlyId) shapesQuery = shapesQuery.eq("id", onlyId);
-  let statusQuery = supabase
-    .from("parcel_latest_status")
-    .select(`parcel_id, horizon, status, main_cause, picture_date, week_start, source, ${NUMBERS}`);
-  if (onlyId) statusQuery = statusQuery.eq("parcel_id", onlyId);
-  const [{ data: shapes, error: shapesError }, { data: statuses, error: statusError }, { data: farms, error: farmsError }] =
-    await Promise.all([shapesQuery, statusQuery, supabase.from("farms").select("id, name")]);
-  if (shapesError) throw shapesError;
-  if (statusError) throw statusError;
-  if (farmsError) throw farmsError;
-  const farmName = new Map((farms ?? []).map((f) => [f.id as string, f.name as string]));
-  if (!shapes || shapes.length === 0) return [];
-
-  const byParcel = new Map<string, StatusRow[]>();
-  for (const r of (statuses ?? []) as StatusRow[]) byParcel.set(r.parcel_id, [...(byParcel.get(r.parcel_id) ?? []), r]);
-
-  return (shapes as ShapeRow[]).map((p) => {
-    const mine = byParcel.get(p.id) ?? [];
-    const status: Record<Period, Status> = { today: "noData", nextWeek: "noData", inTwoWeeks: "noData" };
-    const problems: Field["problems"] = { today: undefined, nextWeek: undefined, inTwoWeeks: undefined };
-    for (const s of mine) {
-      const period = PERIOD_OF[s.horizon];
-      if (!period) continue;
-      status[period] = statusOf(s.status, s.score);
-      problems[period] = toCause(s.main_cause);
-    }
-    const now = mine.find((s) => s.horizon === "now");
-    return {
-      id: p.id,
-      farmId: p.farm_id,
-      farmName: farmName.get(p.farm_id) ?? "",
-      name: p.name,
-      crop: toCrop(p.crop_en),
-      cropName: p.crop_en ?? undefined,
-      areaHa: (p.area_feddan ?? 0) * HA_PER_FEDDAN, // rounded only when shown
-      boundary: outerRing(p.boundary),
-      status,
-      problems,
-      health: toHealth(now),
-      updatedAt: now?.picture_date ?? now?.week_start ?? "",
-      isTrialModel: !!now && now.source !== "model",
-    };
-  });
+function toField(p: ParcelAnswer): Field {
+  const status: Record<Period, Status> = { today: "noData", nextWeek: "noData", inTwoWeeks: "noData" };
+  const problems: Field["problems"] = { today: undefined, nextWeek: undefined, inTwoWeeks: undefined };
+  for (const s of p.states) {
+    const period = PERIOD_OF[s.when];
+    if (!period) continue;
+    status[period] = statusOf(s.state, s.score, s.level);
+    problems[period] = toCause(s.cause);
+  }
+  const now = p.states.find((s) => s.when === "now");
+  return {
+    id: p.id,
+    farmId: p.farmId,
+    farmName: both(p.farmName, p.farmNameEn),
+    name: both(p.name, p.nameEn),
+    crop: toCrop(p.crop),
+    cropName: p.crop ?? undefined,
+    worse: now?.worse,
+    areaHa: (p.areaFeddan ?? 0) * HA_PER_FEDDAN, // rounded only when shown
+    boundary: outerRing(p.boundary),
+    status,
+    problems,
+    health: toHealth(now),
+    updatedAt: now?.picture ?? "",
+    clouds: p.clouds,
+    isTrialModel: !!now && now.source !== "model",
+  };
 }
 
-type PixelRow = Numbers & {
-  now: string;
-  week_1: string | null;
-  week_2: string | null;
-  cause: string | null;
-  cause_week_1: string | null;
-  cause_week_2: string | null;
-  pixel_x: number;
-  pixel_y: number;
-  centre_lat: number;
-  centre_lng: number;
+type SquareAnswer = Partial<Numbers> & {
+  x: number;
+  y: number;
+  lat: number;
+  lng: number;
   square: { type: string; coordinates: number[][][] };
+  now: string;
+  level?: number;
+  week1?: string | null;
+  week2?: string | null;
+  cause: string | null;
+  causeWeek1?: string | null;
+  causeWeek2?: string | null;
 };
+type WeekAnswer = { run: string | null; week: string; picture: string | null; state: string; cause: string | null; score: number | null };
 
 export const fieldsRepo = {
-  async list(): Promise<Field[]> {
-    return load();
-  },
+  list: async (): Promise<Field[]> => (await api.get<{ parcels: ParcelAnswer[] }>("/parcels")).parcels.map(toField),
 
   async get(id: string): Promise<Field | null> {
-    const [field] = await load(id);
-    return field ?? null;
+    const { parcel } = await api.get<{ parcel: ParcelAnswer | null }>(`/parcels/${id}`);
+    return parcel && toField(parcel);
   },
 
-  /** The field's 10 m squares, for the newest published week, or for one past week (runId). */
+  /** All 10 m squares of the parcel, for the newest published week, or for one past week (runId). */
   async squares(id: string, runId?: string): Promise<FieldSquare[]> {
-    const { data, error } = await supabase.rpc("parcel_pixel_map", runId ? { p_parcel: id, p_run: runId } : { p_parcel: id });
-    if (error) throw error;
-    return ((data ?? []) as PixelRow[]).map((r) => {
-      const status = statusOf(r.now, r.score);
+    const { squares } = await api.get<{ squares: SquareAnswer[] }>(`/parcels/${id}/squares${runId ? `?week=${runId}` : ""}`);
+    return squares.map((r) => {
+      const status = statusOf(r.now, r.score, r.level);
       return {
-        key: `${r.pixel_x}:${r.pixel_y}`,
-        x: r.pixel_x,
-        y: r.pixel_y,
-        center: { latitude: r.centre_lat, longitude: r.centre_lng },
+        key: `${r.x}:${r.y}`,
+        x: r.x,
+        y: r.y,
+        center: { latitude: r.lat, longitude: r.lng },
         corners: r.square.coordinates[0].slice(0, -1).map(toLatLng),
         status,
-        byPeriod: { today: status, nextWeek: statusOf(r.week_1), inTwoWeeks: statusOf(r.week_2) },
-        causes: { today: toCause(r.cause), nextWeek: toCause(r.cause_week_1), inTwoWeeks: toCause(r.cause_week_2) },
+        byPeriod: { today: status, nextWeek: statusOf(r.week1), inTwoWeeks: statusOf(r.week2) },
+        causes: { today: toCause(r.cause), nextWeek: toCause(r.causeWeek1), inTwoWeeks: toCause(r.causeWeek2) },
         health: toHealth(r),
       };
     });
   },
 
-  /** The parcel's condition (today's view) for every published week, oldest first. */
+  /** The parcel's condition for every published week, oldest first. */
   async history(id: string): Promise<WeekStatus[]> {
-    const [{ data: runs, error: runsError }, { data: rows, error: rowsError }] = await Promise.all([
-      supabase.from("weekly_runs").select("id, week_start, picture_date").eq("is_published", true),
-      supabase.from("parcel_status").select("run_id, status, main_cause, score").eq("parcel_id", id).eq("horizon", "now"),
-    ]);
-    if (runsError) throw runsError;
-    if (rowsError) throw rowsError;
-    const byRun = new Map((rows ?? []).map((r) => [r.run_id as string, r as { status: string; main_cause: string | null; score: number | null }]));
-    // One entry per week (a parcel has at most one run per week).
-    const byWeek = new Map<string, WeekStatus>();
-    for (const r of runs ?? []) {
-      if (!byRun.has(r.id)) continue;
-      const row = byRun.get(r.id)!;
-      byWeek.set(r.week_start, {
-        runId: r.id,
-        weekStart: r.week_start,
-        pictureDate: r.picture_date,
-        status: statusOf(row.status, row.score),
-        problem: toCause(row.main_cause),
-        score: row.score ?? undefined,
-      });
-    }
-    return [...byWeek.values()].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+    const { weeks } = await api.get<{ weeks: WeekAnswer[] }>(`/parcels/${id}/weeks`);
+    return weeks.map((w) => ({
+      runId: w.run,
+      weekStart: w.week,
+      pictureDate: w.picture,
+      status: statusOf(w.state, w.score),
+      problem: toCause(w.cause),
+      score: w.score ?? undefined,
+    }));
   },
 };

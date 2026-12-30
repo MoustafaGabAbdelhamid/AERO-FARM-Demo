@@ -1,66 +1,167 @@
-// Inspector home. One farm: that farm's map straight away. Several: a card per farm, with a bar of
-// how many of his reports are still needed, wait for review, are approved or must be redone.
-import { useMemo } from "react";
+// Inspector home: the requests as a list. What to do comes first (redo, then new), then what was sent.
+import { useRouter } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { RefreshControl, ScrollView } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { Button } from "@/components/Button";
+import { Columns } from "@/components/Columns";
+import { Banner, Tag } from "@/components/Label";
+import { Table } from "@/components/Table";
+import { StatusLabel } from "./StatusLabel";
+import { Lead, List, ListRow } from "@/components/List";
 import { Skeleton } from "@/components/Motion";
+import { RolePage } from "@/components/RolePage";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, space } from "@/constants/theme";
+import { radius, space } from "@/constants/theme";
 import { useFields } from "@/features/fields/hooks";
-import { FarmCards, type Bar } from "@/features/moderator/FarmCards";
-import { groupFarms, type Farm } from "@/features/moderator/farms";
-import { InspectorFarmScreen } from "./InspectorFarmScreen";
+import { FarmMap } from "@/features/moderator/components/FarmMap";
+import { groupFarms } from "@/features/moderator/farms";
+import { shown } from "@/lib/names";
+import { useWide } from "@/lib/useWide";
+import { middleOf } from "@/features/moderator/components/farmMapShared";
+import { shortDate } from "@/lib/dates";
+import { distanceM } from "@/lib/geo";
+import { useLastPosition } from "@/lib/position";
+import { WaitsTag } from "@/components/WaitsTag";
+import { useDrafts } from "./drafts";
 import { useMyRequests } from "./hooks";
-import { REQUEST_STATUSES } from "./inspectionsRepo";
-import { REQUEST_STYLE } from "./requestStyle";
+import type { ReportRequest } from "./inspectionsRepo";
+import { byWhatIsFirst, isToDo, REQUEST_STYLE, requestForParcel, squareNumbers } from "./requestStyle";
 
 export function InspectorHomeScreen() {
   const { t } = useTranslation();
-  const fields = useFields();
-  const requests = useMyRequests();
-  const farms = useMemo(() => groupFarms(fields.data ?? []), [fields.data]);
-
-  if (farms.length === 1) return <InspectorFarmScreen farmId={farms[0].id} embedded />;
-
-  const bar = (farm: Farm): Bar => ({
-    caption: t("inspect.reportsBar"),
-    parts: REQUEST_STATUSES.map((st) => {
-      const n = (requests.data ?? []).filter((r) => r.farmId === farm.id && r.status === st).length;
-      return { key: st, color: REQUEST_STYLE[st].solid, value: n, text: `${t(`inspect.state.${st}`)}: ${n}` };
-    }).filter((p) => p.value > 0),
-  });
+  const wide = useWide();
+  const { data = [], isPending, isError, refetch, isRefetching } = useMyRequests();
+  const requests = [...data].sort(byWhatIsFirst);
+  const numbers = squareNumbers(data);
+  const toDo = requests.filter(isToDo);
+  const sent = requests.filter((r) => !isToDo(r) && !r.waits);
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.page }}>
-      <ScrollView
-        contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1 }}
-        refreshControl={
-          <RefreshControl
-            refreshing={fields.isRefetching || requests.isRefetching}
-            onRefresh={() => {
-              void fields.refetch();
-              void requests.refetch();
-            }}
-          />
-        }
-      >
-        <AppText variant="title" accessibilityRole="header">
-          {t("inspect.homeTitle")}
-        </AppText>
-        {fields.isPending ? (
-          <Skeleton height={260} />
-        ) : fields.isError ? (
-          <StateMessage icon="offline" title={t("inspect.loadErrorTitle")} body={t("inspect.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void fields.refetch()} />
-        ) : farms.length === 0 ? (
-          <StateMessage icon="fields" title={t("inspect.noParcelsTitle")} body={t("inspect.noParcelsBody")} />
-        ) : (
-          <FarmCards farms={farms} bar={bar} />
-        )}
-      </ScrollView>
-    </SafeAreaView>
+    <RolePage
+      over={t("top.inspector.over")}
+      title={isPending ? t("top.loading") : isError ? t("tabs.inspect") : t("top.inspector.visits", { count: toDo.length })}
+      refreshing={isRefetching}
+      onRefresh={() => void refetch()}
+    >
+      {isPending ? (
+        <Skeleton height={260} />
+      ) : isError ? (
+        <StateMessage icon="offline" title={t("inspect.loadErrorTitle")} body={t("inspect.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void refetch()} />
+      ) : requests.length === 0 ? (
+        <StateMessage icon="report" title={t("inspect.noneTitle")} body={t("inspect.noneBody")} />
+      ) : (
+        <>
+          {wide ? (
+            <>
+              <Banner icon="phone" title={t("inspect.onPhone")} body={t("inspect.onPhoneBody")} />
+              <WideRequests requests={requests} numbers={numbers} />
+            </>
+          ) : (
+            <>
+              <Part title={t("queue.notSent")} requests={requests.filter((r) => r.waits)} numbers={numbers} />
+              <Part title={t("inspect.toDo")} requests={toDo} numbers={numbers} />
+              <Part title={t("inspect.doneList")} requests={sent} numbers={numbers} />
+            </>
+          )}
+        </>
+      )}
+    </RolePage>
   );
 }
 
+/** On a computer: all requests in a table, and where they are. The reports themselves are made on the phone. */
+function WideRequests({ requests, numbers }: { requests: ReportRequest[]; numbers: Map<string, number> }) {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const fields = useFields().data ?? [];
+  const [chosen, setChosen] = useState<string>();
+  const at = requests.find((r) => r.id === chosen) ?? requests[0];
+  const farm = groupFarms(fields).find((f) => f.id === at?.farmId);
+  const here = requests.filter((r) => r.farmId === farm?.id);
+  return (
+    <Columns
+      first={
+        <Table
+          rows={requests}
+          keyOf={(r) => r.id}
+          nameOf={(r) => shown(r.parcelName)}
+          selected={chosen}
+          onOpen={(r) => (chosen === r.id ? router.push({ pathname: "/inspect/[id]", params: { id: r.id } }) : setChosen(r.id))}
+          columns={[
+            { key: "parcel", title: t("table.parcel"), width: 1.4, sort: (r) => shown(r.parcelName), cell: (r) => <AppText variant="bodyStrong">{r.parcelName}</AppText> },
+            { key: "square", title: t("table.square"), width: 0.6, sort: (r) => numbers.get(r.id) ?? 0, cell: (r) => numbers.get(r.id) ?? "–" },
+            { key: "asked", title: t("table.asked"), sort: (r) => r.requestedAt, cell: (r) => shortDate(r.requestedAt.slice(0, 10), 0, i18n.language) },
+            { key: "state", title: t("table.state"), width: 1.6, sort: (r) => t(`inspect.state.${r.status}`), cell: (r) => <StatusLabel status={r.status} /> },
+          ]}
+        />
+      }
+      second={
+        farm ? (
+          <>
+            <View style={{ height: 460, borderRadius: radius.card, overflow: "hidden" }}>
+              <FarmMap
+                farmId={farm.id}
+                parcels={farm.parcels.map((p) => ({ id: p.id, name: p.name, boundary: p.boundary, status: "noData", outlineOnly: true, tappable: here.some((r) => r.parcelId === p.id) }))}
+                marks={here.flatMap((r) => (r.square ? [{ key: r.id, corners: r.square, color: REQUEST_STYLE[r.status].solid }] : []))}
+                selected={at?.parcelId}
+                onPressParcel={(id) => setChosen(requestForParcel(here, id)?.id)}
+              />
+            </View>
+            {at ? <Button label={t("inspect.openRequest")} kind="secondary" inline onPress={() => router.push({ pathname: "/inspect/[id]", params: { id: at.id } })} /> : null}
+          </>
+        ) : null
+      }
+    />
+  );
+}
+
+/** "320 m away" or "2.4 km away", if the phone may know where it is. */
+function useDistance() {
+  const { t } = useTranslation();
+  const me = useLastPosition();
+  return (r: ReportRequest) => {
+    if (!me || !r.square) return null;
+    const m = distanceM(me, middleOf(r.square));
+    return m < 950 ? t("inspect.awayM", { m: Math.round(m / 10) * 10 }) : t("inspect.away", { km: m < 9950 ? (m / 1000).toFixed(1) : Math.round(m / 1000) });
+  };
+}
+
+function Part({ title, requests, numbers }: { title: string; requests: ReportRequest[]; numbers: Map<string, number> }) {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const distance = useDistance();
+  const kept = useDrafts();
+  const draftOf = (r: ReportRequest) => (isToDo(r) ? kept.find((d) => d.request === r.id) : undefined);
+  if (requests.length === 0) return null;
+  return (
+    <View style={{ gap: space.md }}>
+      <AppText variant="section" accessibilityRole="header">
+        {title}
+      </AppText>
+      <List>
+        {requests.map((r) => (
+          <ListRow
+            key={r.id}
+            title={r.parcelName}
+            sub={[
+              r.square ? t("inspect.squareN", { n: numbers.get(r.id) }) : t("inspect.wholeParcel"),
+              r.farmName,
+              isToDo(r) ? distance(r) : null,
+              t("inspect.askedOn", { date: shortDate(r.requestedAt.slice(0, 10), 0, i18n.language) }),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            lead={
+              r.status === "rejected" ? <Lead icon="redo" tone="danger" size={48} /> : r.status === "waiting" ? <Lead icon="notFound" size={48} /> : <Lead icon={r.status === "cancelled" ? "close" : "report"} tone="plain" size={48} />
+            }
+            labels={r.waits ? <WaitsTag /> : draftOf(r) ? <Tag tone="warning" icon="camera" text={t("inspect.draft", { n: draftOf(r)!.photos.length, all: r.photosNeeded })} /> : <StatusLabel status={r.status} />}
+            onPress={() => router.push({ pathname: "/inspect/[id]", params: { id: r.id } })}
+          />
+        ))}
+      </List>
+    </View>
+  );
+}

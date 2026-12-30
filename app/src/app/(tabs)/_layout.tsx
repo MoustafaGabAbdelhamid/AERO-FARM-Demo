@@ -1,36 +1,48 @@
 import { Tabs } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon } from "@/components/Icon";
+import { AppText } from "@/components/AppText";
+import { Icon, type IconName } from "@/components/Icon";
 import { colors, fonts } from "@/constants/theme";
-import { useAlerts } from "@/features/alerts/alertsStore";
 import { useAuth } from "@/features/auth/authStore";
-import { useFields } from "@/features/fields/hooks";
+import { usePlaces } from "@/features/places";
 import { useSettings } from "@/lib/settings";
+import { useWide } from "@/lib/useWide";
+import { shown } from "@/lib/names";
 
+// Each role sees only its own places. The admin has four, so Account is a button at the top of them.
 export default function TabsLayout() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const newAlerts = useAlerts().fresh.length;
-  const role = useAuth().profile?.role;
   const { rtl } = useSettings();
-  // Farm owners with one farm see "My farm"; with several, "My farms".
-  const farmCount = new Set((useFields().data ?? []).map((f) => f.farmId)).size;
-  // Each role sees only its own tabs: alerts are for farm owners; the admin's home is the dashboard.
-  const homeTitle =
-    role === "farm_owner"
-      ? farmCount > 1
-        ? t("tabs.myFarms")
-        : t("tabs.myFarm")
-      : role === "inspector"
-        ? t("tabs.inspect")
-        : role === "admin"
-          ? t("tabs.dashboard")
-          : t("tabs.farms");
-  const homeIcon = role === "admin" ? "dashboard" : "fields";
+  const labelSize = useWindowDimensions().width < 350 ? 13 : 14; // four names on a very small phone
+  const role = useAuth().profile?.role;
+  const isAdmin = role === "admin";
+  const wide = useWide();
+  const places = new Map(usePlaces(false).map((p) => [p.href, p]));
+  const at = (href: string, icon: IconName = "fields") => {
+    const p = places.get(href);
+    return look(p?.title ?? "", p?.icon ?? icon, p?.count);
+  };
+  const look = (title: string, icon: IconName, count = 0) => ({
+    title,
+    tabBarBadge: count > 0 ? shown(String(count)) : undefined,
+    tabBarLabel: ({ color }: { color: unknown }) => (
+      <AppText variant="small" color={color as string} numberOfLines={1} allowFontScaling={false} style={{ fontFamily: fonts.semibold, fontSize: labelSize, lineHeight: 22, marginTop: 2, textAlign: "center" }}>
+        {title}
+      </AppText>
+    ),
+    tabBarIcon: ({ color, focused }: { color: unknown; focused: boolean }) => (
+      <View style={{ paddingHorizontal: 16, paddingVertical: 3, borderRadius: 9, backgroundColor: focused ? colors.selectedTint : "transparent" }}>
+        <Icon name={icon} color={color as string} size={24} weight={focused ? "fill" : "regular"} />
+      </View>
+    ),
+  });
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         animation: "fade",
@@ -38,43 +50,34 @@ export default function TabsLayout() {
         sceneStyle: { direction: rtl ? "rtl" : "ltr" },
         tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: colors.textSecondary,
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 22 },
+        tabBarIconStyle: { width: 60, height: 30 },
+        tabBarBadgeStyle: { backgroundColor: colors.danger, color: colors.onDanger, fontFamily: fonts.semibold, fontSize: 13 },
         tabBarStyle: {
+          display: wide ? "none" : "flex", // the side menu has these places
           backgroundColor: colors.card,
           borderTopColor: colors.border,
-          height: 72 + insets.bottom,
+          height: 80 + insets.bottom,
           paddingTop: 8,
           paddingBottom: 8 + insets.bottom,
         },
-        tabBarAllowFontScaling: false,
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: homeTitle,
-          tabBarIcon: ({ color, focused }) => <Icon name={homeIcon} color={color as string} size={26} weight={focused ? "fill" : "regular"} />,
-        }}
-      />
-      <Tabs.Screen
-        name="alerts"
-        options={{
-          title: t("tabs.alerts"),
-          href: role === "farm_owner" ? undefined : null,
-          // The number of new alerts, so the farm owner sees there is something to read.
-          tabBarBadge: newAlerts > 0 ? newAlerts : undefined,
-          tabBarIcon: ({ color, focused }) => <Icon name="alerts" color={color as string} size={26} weight={focused ? "fill" : "regular"} />,
-        }}
-      />
-      <Tabs.Screen
-        name="account"
-        options={{
-          title: t("tabs.account"),
-          tabBarIcon: ({ color, focused }) => (
-            <Icon name="account" color={color as string} size={26} weight={focused ? "fill" : "regular"} />
-          ),
-        }}
-      />
+      <Tabs.Screen name="index" options={at("/")} />
+      <Tabs.Protected guard={isAdmin}>
+        <Tabs.Screen name="reports" options={at("/reports")} />
+        <Tabs.Screen name="farms" options={at("/farms")} />
+        <Tabs.Screen name="people" options={at("/people")} />
+      </Tabs.Protected>
+      <Tabs.Protected guard={role === "moderator"}>
+        <Tabs.Screen name="suggestions" options={at("/suggestions")} />
+      </Tabs.Protected>
+      <Tabs.Protected guard={role === "inspector"}>
+        <Tabs.Screen name="map" options={at("/map")} />
+      </Tabs.Protected>
+      <Tabs.Protected guard={role === "farm_owner"}>
+        <Tabs.Screen name="alerts" options={at("/alerts")} />
+      </Tabs.Protected>
+      <Tabs.Screen name="account" options={{ ...look(t("tabs.account"), "account"), href: isAdmin ? null : undefined }} />
     </Tabs>
   );
 }

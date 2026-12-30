@@ -43,7 +43,7 @@ export function CropLabel({ crop, label, size = 18 }: { crop: Crop; label: strin
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
       <CropIcon crop={crop} size={size} />
-      <AppText variant="secondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+      <AppText variant="secondary" style={{ flex: 1 }}>
         {label}
       </AppText>
     </View>

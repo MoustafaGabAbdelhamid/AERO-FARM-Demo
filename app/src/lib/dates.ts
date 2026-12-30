@@ -22,14 +22,21 @@ export function shortDate(isoDay: string, addDays: number, locale: string): stri
   return d.toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short" });
 }
 
-/** The day and the month apart, to write one under the other: { day: "14", month: "Dec" }. */
-export function dayAndMonth(isoDay: string, locale: string): { day: string; month: string } {
-  const d = parseDay(isoDay);
-  const loc = locale === "ar" ? "ar-EG" : "en-GB";
-  return { day: d.toLocaleDateString(loc, { day: "numeric" }), month: d.toLocaleDateString(loc, { month: "short" }) };
-}
+/** "30 Dec, 9:45": when something was done. */
+export const dayAndTime = (iso: string, locale: string) =>
+  new Date(iso).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 /** True if the image date plus addDays is before today (a forecast that has already passed). */
 export function isPast(isoDay: string, addDays: number, now = new Date()): boolean {
   return daysSince(isoDay, now) > addDays;
+}
+
+/** "9:45". */
+export const clock = (iso: string, locale: string) => new Date(iso).toLocaleTimeString(locale === "ar" ? "ar-EG" : "en-GB", { hour: "numeric", minute: "2-digit" });
+
+/** "Today", "Yesterday" or "28 December". */
+export function dayName(iso: string, locale: string, today: string, yesterday: string, now = new Date()): string {
+  const d = new Date(iso);
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / DAY_MS);
+  return days <= 0 ? today : days === 1 ? yesterday : d.toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "long" });
 }

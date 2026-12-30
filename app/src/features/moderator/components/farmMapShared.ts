@@ -1,13 +1,12 @@
 // Shared by the phone and web versions of the farm map.
 import type { Status } from "@/constants/labels";
-import type { Crop } from "@/features/fields/types";
+import { mapStyle } from "@/constants/theme";
+import type { MapMark } from "@/features/fields/types";
 import type { LatLng } from "@/lib/geo";
 
 export type MapParcel = {
   id: string;
   name: string;
-  crop: Crop;
-  cropLabel: string; // translated crop name
   boundary: LatLng[];
   status: Status;
   // Inspector map: colour by report state instead of crop condition.
@@ -20,11 +19,13 @@ export type MapParcel = {
 export type FarmMapProps = {
   parcels: MapParcel[];
   onPressParcel?: (id: string) => void;
-  showLabels?: boolean; // crop tag on each parcel (moderator and inspector); off for farm owners and a single parcel
-  // "outline": the farm as one shape, parcels not told apart (farm cards). "status": each parcel in its colour.
-  variant?: "status" | "outline";
-  farmTag?: string; // the farm's name in its middle (farm cards)
-  interactive?: boolean; // false: a still picture, no zoom or drag (farm cards); default true
+  showLabels?: boolean; // the name on each parcel
+  marks?: MapMark[]; // squares on top of the parcels, e.g. the ones to visit
+  showMe?: boolean; // the person's own position as a dot
+  bottomInset?: number; // space covered by a panel, so the farm is framed above it
+  endInset?: number; // the same for a panel at the side, on a wide screen
+  farmId?: string; // for its own small picture, without internet
+  selected?: string; // the parcel chosen in the list beside the map
 };
 
 /** A point inside the parcel for its label: the middle of its corners. */
@@ -46,12 +47,9 @@ export function middleOf(points: LatLng[]): LatLng {
   };
 }
 
-// The farm shape on farm cards: plain white so it shows on the satellite picture.
-export const OUTLINE_FILL = "rgba(255,255,255,0.45)";
-
 /** Fill colour, label border and opacity of a parcel on the map. */
 export function paintOf(p: MapParcel, statusSolid: string, statusBorder: string, fillOpacity: number, noDataOpacity: number) {
-  if (p.outlineOnly) return { solid: "#FFFFFF", border: "#FFFFFF", opacity: 0.08 };
+  if (p.outlineOnly) return { solid: mapStyle.line, border: mapStyle.line, opacity: 0.08 };
   if (p.paint) return { solid: p.paint.solid, border: p.paint.border, opacity: fillOpacity };
   return { solid: statusSolid, border: statusBorder, opacity: p.status === "noData" ? noDataOpacity : fillOpacity };
 }

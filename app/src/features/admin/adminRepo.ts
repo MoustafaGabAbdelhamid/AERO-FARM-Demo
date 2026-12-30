@@ -1,54 +1,23 @@
-// Everything the admin screens read and change. The database lets only an active admin
-// do these things (row-level security and admin checks inside the functions).
-import { supabase } from "@/lib/supabase";
+// Everything the admin screens read and change. The backend lets only an active admin do these things, and
+// the access rules in the database check it again.
 import type { Role } from "@/features/auth/authStore";
+import { api } from "@/lib/api";
+import { lists, type NamedRow } from "@/lib/lists";
+import { both, guessEnglish } from "@/lib/names";
+import { make } from "@/lib/offline/outbox";
 import type { KmlParcel } from "./kml";
 
-export type NamedRow = { id: number; nameEn: string; nameAr: string };
-export type FarmRow = { id: string; name: string; governorate: string; governorateAr: string; parcelCount: number; areaFeddan: number };
-export type ParcelRow = { id: string; farmId: string; name: string; cropEn: string | null; cropId: number | null; areaFeddan: number };
-export type Person = { id: string; fullName: string; username: string; role: Role; phone: string | null; isActive: boolean; createdAt: string };
+export type { NamedRow };
+// name: with its English, for showing. nameAr: as it was typed, for changing. nameEn: null = the app writes it itself.
+type Names = { name: string; nameAr: string; nameEn: string | null };
+export type FarmRow = Names & { id: string; archivedAt: string | null; createdAt: string; governorate: string; governorateAr: string; parcelCount: number; areaFeddan: number };
+export type ParcelRow = Names & { id: string; farmId: string; cropEn: string | null; cropId: number | null; areaFeddan: number };
+export type Person = { id: string; fullName: string; nameAr: string; nameEn: string | null; username: string; role: Role; phone: string | null; isActive: boolean; createdAt: string; lastLogin: string | null; mustChoosePassword: boolean };
 export type Assignment = { id: string; farmId: string; parcelId: string | null };
 /** A login made or reset by the admin. The password is shown once. */
 export type NewLogin = { profileId: string; username: string; password: string };
 
-/** The error a server function answered with ({ error: "..." }), or "offline". */
-async function functionError(error: unknown): Promise<string> {
-  const ctx = (error as { context?: Response }).context;
-  if (ctx && typeof ctx.json === "function") {
-    try {
-      const body = await ctx.json();
-      return typeof body?.error === "string" ? body.error : "server_error";
-    } catch {
-      return "server_error";
-    }
-  }
-  return "offline";
-}
-
-export type ImportProgress = { step: "shapes" | "squares" | "done"; done: number; total: number };
-
-async function rpcOk(fn: string, params: Record<string, unknown>): Promise<unknown> {
-  const { data, error } = await supabase.rpc(fn, params);
-  if (error) throw error;
-  return data;
-}
-
-/** Try again up to 2 more times (a slow moment or a short network drop shouldn't stop a big import). */
-async function withRetry<T>(work: () => Promise<T>): Promise<T> {
-  let last: unknown;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      return await work();
-    } catch (e) {
-      last = e;
-      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
-    }
-  }
-  throw last;
-}
-
-/** Where the cloud is with a farm's satellite pictures. */
+/** Where the backend is with a farm's satellite pictures. */
 export type PictureJob = {
   state: "waiting" | "reading" | "done" | "failed";
   done: number; // weeks read so far
@@ -56,292 +25,143 @@ export type PictureJob = {
   newWeeks: number | null; // what the last finished round added
   finishedAt: string | null;
 };
+/** What needs the admin's care: a farm without its pictures, a missing backup. */
+export type Warnings = { farmsWithoutPictures: { id: string; name: string }[]; backup: { missing: boolean; last: string | null } };
+export type ArchiveInfo = { people: number; reports: number; openRequests: number; archivedAt: string | null; nameTaken: boolean };
+export type CropResult = "now" | "next";
+export type CropChange = { id: string; from: number | null; to: number | null; madeAt: string; madeBy: string | null; canUndo: boolean };
 export const jobActive = (job: PictureJob | null | undefined) => job?.state === "waiting" || job?.state === "reading";
 
 
-/** Removes a farm that could not be finished (its parcels and squares go with it) and its KML file. */
-async function undoFarm(farmId: string, kmlPath: string) {
-  await supabase.from("farms").delete().eq("id", farmId);
-  await supabase.storage.from("farm-kml").remove([kmlPath]);
-}
+/** The admin's English for a name, or null when it is the same as the app's own. */
+const ownEnglish = (arabic: string, english: string) => (english.trim() && english.trim() !== guessEnglish(arabic) ? english.trim() : null);
 
 export const adminRepo = {
-  async governorates(): Promise<NamedRow[]> {
-    const { data, error } = await supabase.from("governorates").select("id, name_en, name_ar").order("name_en");
-    if (error) throw error;
-    return (data ?? []).map((r) => ({ id: r.id, nameEn: r.name_en, nameAr: r.name_ar }));
-  },
-
-  async crops(): Promise<NamedRow[]> {
-    const { data, error } = await supabase.from("crops").select("id, name_en, name_ar").order("name_en");
-    if (error) throw error;
-    return (data ?? []).map((r) => ({ id: r.id, nameEn: r.name_en, nameAr: r.name_ar }));
-  },
-
-  async parcels(): Promise<ParcelRow[]> {
-    const { data, error } = await supabase.from("parcel_shapes").select("id, farm_id, name, crop_id, crop_en, area_feddan").order("name");
-    if (error) throw error;
-    return (data ?? []).map((r) => ({
-      id: r.id,
-      farmId: r.farm_id,
-      name: r.name,
-      cropEn: r.crop_en,
-      cropId: r.crop_id ?? null,
-      areaFeddan: Number(r.area_feddan ?? 0),
-    }));
-  },
+  governorates: async (): Promise<NamedRow[]> => (await lists()).governorates,
+  crops: async (): Promise<NamedRow[]> => (await lists()).crops,
+  parcels: async (): Promise<ParcelRow[]> => (await api.get<{ parcels: Omit<ParcelRow, "nameAr">[] }>("/admin/parcels")).parcels.map((p) => ({ ...p, nameAr: p.name, name: both(p.name, p.nameEn) })),
 
   async farms(): Promise<FarmRow[]> {
-    const [{ data: farms, error }, parcels] = await Promise.all([
-      supabase.from("farms").select("id, name, governorates(name_en, name_ar)").order("name"),
-      adminRepo.parcels(),
-    ]);
-    if (error) throw error;
-    return (farms ?? []).map((f) => {
-      const mine = parcels.filter((p) => p.farmId === f.id);
-      return {
-        id: f.id,
-        name: f.name,
-        governorate: (f.governorates as unknown as { name_en: string } | null)?.name_en ?? "",
-        governorateAr: (f.governorates as unknown as { name_ar: string } | null)?.name_ar ?? "",
-        parcelCount: mine.length,
-        areaFeddan: mine.reduce((s, p) => s + p.areaFeddan, 0),
-      };
-    });
+    const { farms } = await api.get<{ farms: { id: string; name: string; nameEn: string | null; archivedAt: string | null; createdAt: string; governorateEn: string | null; governorateAr: string | null; parcels: number; areaFeddan: number }[] }>("/farms");
+    return farms.map((f) => ({ id: f.id, name: both(f.name, f.nameEn), nameAr: f.name, nameEn: f.nameEn, archivedAt: f.archivedAt, createdAt: f.createdAt, governorate: f.governorateEn ?? "", governorateAr: f.governorateAr ?? "", parcelCount: f.parcels, areaFeddan: f.areaFeddan }));
   },
 
-  /**
-   * Adds a farm in short steps (the cloud stops any one request after 8 seconds):
-   *   1. keep the original KML in Storage, then save the farm and its parcel shapes;
-   *   2. build each parcel's 10 m squares, one parcel per request;
-   *   3. ask the cloud for the real satellite pictures of the last 13 weeks (see askForPictures).
-   * onProgress tells the screen how far it is. If step 1 or 2 fails, nothing is kept.
-   * If step 3 fails, the farm is kept; the pictures can be asked for on its screen.
-   */
-  async importFarm(args: {
-    kmlText: string;
-    farmName: string;
-    governorateId: number;
-    parcels: (KmlParcel & { cropId: number | null })[];
-    onProgress?: (p: ImportProgress) => void;
-  }): Promise<string> {
-    const progress = args.onProgress ?? (() => {});
-    const safe = args.farmName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "farm";
-    const path = `${Date.now()}-${safe}.kml`;
+  /** Adds a farm with its parcels and their 10 m squares, all or nothing. Its satellite pictures then come by themselves. */
+  importFarm: async (args: { kmlText: string; farmName: string; governorateId: number; parcels: (KmlParcel & { cropId: number | null })[] }): Promise<string> =>
+    (
+      await api.post<{ farm: string }>(
+        "/admin/farms",
+        { name: args.farmName.trim(), governorate: args.governorateId, kml: args.kmlText, parcels: args.parcels.map((p) => ({ name: p.name, crop_id: p.cropId, geometry: p.geometry })) },
+        true,
+      )
+    ).farm,
 
-    progress({ step: "shapes", done: 0, total: 1 });
-    const { error: uploadError } = await supabase.storage
-      .from("farm-kml")
-      .upload(path, new TextEncoder().encode(args.kmlText), { contentType: "application/vnd.google-earth.kml+xml" });
-    if (uploadError) throw uploadError;
-    const { data, error } = await supabase.rpc("admin_import_farm", {
-      p_governorate: args.governorateId,
-      p_farm_name: args.farmName.trim(),
-      p_kml_path: path,
-      p_parcels: args.parcels.map((p) => ({ name: p.name, crop_id: p.cropId, geometry: p.geometry })),
-    });
-    if (error) {
-      await supabase.storage.from("farm-kml").remove([path]); // don't keep a file for a farm that wasn't made
-      throw error;
-    }
-    const farmId = (data as { farm: string }).farm;
+  /** The backend gets the farm's new satellite pictures by itself; the app can be closed. */
+  askForPictures: (farmId: string) => api.post(`/admin/farms/${farmId}/pictures`),
+  pictureJob: async (farmId: string): Promise<PictureJob | null> => (await api.get<{ job: PictureJob | null }>(`/admin/farms/${farmId}/pictures`)).job,
 
-    const { data: saved, error: savedError } = await supabase
-      .from("parcels")
-      .select("id")
-      .eq("farm_id", farmId)
-      .order("name");
-    if (savedError || !saved) {
-      await undoFarm(farmId, path);
-      throw savedError ?? new Error("parcels not found");
-    }
-
-    // 2. Squares, one parcel at a time.
-    try {
-      for (let i = 0; i < saved.length; i++) {
-        progress({ step: "squares", done: i, total: saved.length });
-        await withRetry(() => rpcOk("admin_build_pixels", { p_parcel: saved[i].id }));
-      }
-    } catch (e) {
-      await undoFarm(farmId, path);
-      throw e;
-    }
-
-    // 3. The real satellite pictures: the cloud gets them by itself from here.
-    await withRetry(() => adminRepo.askForPictures(farmId)).catch(() => {});
-    progress({ step: "done", done: 1, total: 1 });
-    return farmId;
+  warnings: async (): Promise<Warnings> => {
+    const { warnings } = await api.get<{ warnings: Omit<Warnings, "farmsWithoutPictures"> & { farmsWithoutPictures: { id: string; name: string; nameEn: string | null }[] } }>("/admin/warnings");
+    return { ...warnings, farmsWithoutPictures: warnings.farmsWithoutPictures.map((f) => ({ id: f.id, name: both(f.name, f.nameEn) })) };
   },
 
-  /** The cloud gets the farm's new satellite pictures by itself; the app can be closed. */
-  async askForPictures(farmId: string): Promise<void> {
-    await rpcOk("admin_get_pictures", { p_farm: farmId });
-  },
+  people: async (): Promise<Person[]> => (await api.get<{ people: Omit<Person, "nameAr">[] }>("/people")).people.map((p) => ({ ...p, nameAr: p.fullName, fullName: both(p.fullName, p.nameEn) })),
 
-  async pictureJob(farmId: string): Promise<PictureJob | null> {
-    const { data, error } = await supabase
-      .from("sat_jobs")
-      .select("state, todo, weeks_total, new_weeks, finished_at")
-      .eq("farm_id", farmId)
-      .maybeSingle();
-    if (error) throw error;
-    return data
-      ? { state: data.state, done: data.weeks_total - data.todo.length, total: data.weeks_total, newWeeks: data.new_weeks, finishedAt: data.finished_at }
-      : null;
-  },
-
-  async people(): Promise<Person[]> {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id, full_name, username, role, phone, is_active, created_at")
-      .order("full_name");
-    if (error) throw error;
-    return (data ?? []).map((p) => ({
-      id: p.id,
-      fullName: p.full_name,
-      username: p.username,
-      role: p.role,
-      phone: p.phone,
-      isActive: p.is_active,
-      createdAt: p.created_at,
-    }));
-  },
-
-  /** A new person with a username and a starting password made by the server (shown once). */
-  async createPerson(person: { fullName: string; role: Role; username: string; phone?: string }): Promise<NewLogin> {
-    const { data, error } = await supabase.functions.invoke("manage-person", {
-      body: {
-        action: "create",
-        person: {
-          fullName: person.fullName.trim(),
-          role: person.role,
-          username: person.username.trim().toLowerCase(),
-          phone: person.phone?.trim() || undefined,
-        },
-      },
-    });
-    if (error) throw new Error(await functionError(error));
-    return data as NewLogin;
-  },
+  /** A new person with a username and a starting password made by the backend (shown once). */
+  createPerson: (person: { fullName: string; role: Role; username: string; phone?: string }) =>
+    api.post<NewLogin>("/admin/people", { fullName: person.fullName.trim(), role: person.role, username: person.username.trim().toLowerCase(), phone: person.phone?.trim() || null }),
 
   /** A new password for someone who forgot it. The old one stops working and they are logged out. */
-  async newPassword(profileId: string): Promise<NewLogin> {
-    const { data, error } = await supabase.functions.invoke("manage-person", { body: { action: "reset", profileId } });
-    if (error) throw new Error(await functionError(error));
-    return data as NewLogin;
-  },
+  newPassword: (profileId: string) => api.post<NewLogin>(`/admin/people/${profileId}/password`),
+  setActive: (profileId: string, isActive: boolean) => api.patch(`/admin/people/${profileId}`, { active: isActive }),
 
-  async setActive(profileId: string, isActive: boolean): Promise<void> {
-    const { error } = await supabase.from("profiles").update({ is_active: isActive }).eq("id", profileId);
-    if (error) throw error;
-  },
+  /** Name and phone only: the role and username stay as they were made. */
+  updatePerson: (profileId: string, details: { fullName: string; english: string; phone: string }) =>
+    api.patch(`/admin/people/${profileId}`, { fullName: details.fullName.trim(), nameEn: ownEnglish(details.fullName, details.english), phone: details.phone.trim() || null }),
 
-  async assignments(profileId: string): Promise<Assignment[]> {
-    const { data, error } = await supabase.from("assignments").select("id, farm_id, parcel_id").eq("profile_id", profileId);
-    if (error) throw error;
-    return (data ?? []).map((a) => ({ id: a.id, farmId: a.farm_id, parcelId: a.parcel_id }));
-  },
 
-  /** parcelId null = the whole farm (not allowed for farm owners; the database refuses it). */
-  async assign(profileId: string, farmId: string, parcelId: string | null): Promise<void> {
-    const { data: me } = await supabase.auth.getUser();
-    const { error } = await supabase
-      .from("assignments")
-      .insert({ profile_id: profileId, farm_id: farmId, parcel_id: parcelId, assigned_by: me.user?.id });
-    if (error) throw error;
+  assignments: async (profileId: string): Promise<Assignment[]> =>
+    (await api.get<{ access: { id: string; farm: string; parcel: string | null }[] }>(`/access?person=${profileId}`)).access.map((a) => ({ id: a.id, farmId: a.farm, parcelId: a.parcel })),
+  /** How much each person can see: whole farms and single parcels. Who isn't in it sees nothing. */
+  allAccess: async (): Promise<Map<string, { farms: number; parcels: number }>> => {
+    const { access } = await api.get<{ access: { person: string; parcel: string | null }[] }>("/access");
+    const out = new Map<string, { farms: number; parcels: number }>();
+    for (const a of access) {
+      const has = out.get(a.person) ?? { farms: 0, parcels: 0 };
+      out.set(a.person, a.parcel ? { ...has, parcels: has.parcels + 1 } : { ...has, farms: has.farms + 1 });
+    }
+    return out;
   },
-
-  async unassign(assignmentId: string): Promise<void> {
-    const { error } = await supabase.from("assignments").delete().eq("id", assignmentId);
-    if (error) throw error;
+  /** Gives several parcels of one farm at once; parcelIds null = the whole farm (never to a farm owner). */
+  assignMany: (profileId: string, farmId: string, parcelIds: string[] | null) => api.post(`/admin/people/${profileId}/access`, { farm: farmId, parcels: parcelIds }),
+  /** The open requests an inspector would lose with this access, and who else could take them. */
+  openRequestsOf: async (assignmentId: string): Promise<{ open: number; others: { id: string; name: string }[] }> => {
+    const a = await api.get<{ open: number; others: { id: string; fullName: string; nameEn: string | null }[] }>(`/admin/access/${assignmentId}/requests`);
+    return { open: a.open, others: a.others.map((o) => ({ id: o.id, name: both(o.fullName, o.nameEn) })) };
   },
+  /** The inspectors who may go to this parcel. */
+  whoCanVisit: async (parcelId: string): Promise<{ id: string; name: string }[]> =>
+    (await api.get<{ inspectors: { id: string; fullName: string; nameEn: string | null }[] }>(`/admin/parcels/${parcelId}/inspectors`)).inspectors.map((p) => ({ id: p.id, name: both(p.fullName, p.nameEn) })),
+  /** requests: what happens to the open ones: "cancel", or the inspector who takes them. */
+  unassign: (assignmentId: string, requests?: string) => api.remove(`/admin/access/${assignmentId}`, requests ? { requests } : {}),
 
   /** A new sensor box on a parcel. The key is shown ONCE; only its hash is stored. */
   async createSensor(parcelId: string, name: string): Promise<{ deviceId: string; deviceKey: string }> {
-    const { data, error } = await supabase.rpc("admin_create_device", { p_parcel: parcelId, p_name: name.trim() });
-    if (error) throw error;
-    const row = (data as { device_id: string; device_key: string }[])[0];
-    return { deviceId: row.device_id, deviceKey: row.device_key };
+    const made = await api.post<{ id: string; key: string }>("/admin/sensors", { parcel: parcelId, name: name.trim() });
+    return { deviceId: made.id, deviceKey: made.key };
   },
+  newSensorKey: async (deviceId: string) => (await api.post<{ key: string }>(`/admin/sensors/${deviceId}/key`)).key,
+  setSensorActive: (deviceId: string, isActive: boolean) => api.patch(`/admin/sensors/${deviceId}`, { active: isActive }),
+  renameSensor: (deviceId: string, name: string, english: string) => api.patch(`/admin/sensors/${deviceId}`, { name: name.trim(), nameEn: ownEnglish(name, english) }),
 
-  async newSensorKey(deviceId: string): Promise<string> {
-    const { data, error } = await supabase.rpc("admin_new_device_key", { p_device: deviceId });
-    if (error) throw error;
-    return data as string;
-  },
-
-  async setSensorActive(deviceId: string, isActive: boolean): Promise<void> {
-    const { error } = await supabase.from("devices").update({ is_active: isActive }).eq("id", deviceId);
-    if (error) throw error;
-  },
-
-  async renameSensor(deviceId: string, name: string): Promise<void> {
-    const { error } = await supabase.from("devices").update({ name: name.trim() }).eq("id", deviceId);
-    if (error) throw error;
-  },
-
-  /** Removes a sensor box and everything it sent. */
-  async deleteSensor(deviceId: string): Promise<void> {
-    const { error } = await supabase.from("devices").delete().eq("id", deviceId);
-    if (error) throw error;
-  },
-
-  /** Name and phone only: the role and username stay as they were made (the database refuses). */
-  async updatePerson(profileId: string, details: { fullName: string; phone: string }): Promise<void> {
-    const { error } = await supabase
-      .from("profiles")
-      .update({ full_name: details.fullName.trim(), phone: details.phone.trim() || null })
-      .eq("id", profileId);
-    if (error) throw error;
-  },
-
-  /** Removes a person and their login. Refused ("has_history") for someone who sent reports. */
-  async deletePerson(profileId: string): Promise<void> {
-    const { error } = await supabase.functions.invoke("manage-person", { body: { action: "delete", profileId } });
-    if (error) throw new Error(await functionError(error));
-  },
-
-  /** Gives several parcels of one farm at once; parcelIds null = the whole farm. */
-  async assignMany(profileId: string, farmId: string, parcelIds: string[] | null): Promise<void> {
-    const { data: me } = await supabase.auth.getUser();
-    const rows = (parcelIds ?? [null]).map((parcelId) => ({
-      profile_id: profileId,
-      farm_id: farmId,
-      parcel_id: parcelId,
-      assigned_by: me.user?.id,
-    }));
-    const { error } = await supabase.from("assignments").insert(rows);
-    if (error) throw error;
-  },
-
-  async renameFarm(farmId: string, name: string): Promise<void> {
-    const { error } = await supabase.from("farms").update({ name: name.trim() }).eq("id", farmId);
-    if (error) throw error;
-  },
-
-  /** A parcel's name and crop (cropId null = nothing planted). Its shape comes from the KML file. */
-  async updateParcel(parcelId: string, details: { name: string; cropId: number | null }): Promise<void> {
-    const { error } = await supabase.from("parcels").update({ name: details.name.trim(), crop_id: details.cropId }).eq("id", parcelId);
-    if (error) throw error;
-  },
-
+  renameFarm: (farm: FarmRow, name: string, english: string) =>
+    make({ kind: "farm", about: farm.name, method: "PATCH", path: `/admin/farms/${farm.id}`, body: { name: name.trim(), nameEn: ownEnglish(name, english), seen: { name: farm.nameAr } } }),
   /**
-   * Deletes a farm with everything on it, in short steps (a big farm has too many rows for one
-   * request), then its KML file and its report photos. onProgress counts the steps.
+   * A parcel's name and crop (cropId null = nothing planted). Its shape comes from the KML file. Answers "now"
+   * (the newest result was worked out again), "next" (it counts from the next picture) or null (the same crop).
    */
-  async deleteFarm(farmId: string, onProgress?: (steps: number) => void): Promise<void> {
-    const [{ data: farm }, { data: reports }] = await Promise.all([
-      supabase.from("farms").select("kml_path").eq("id", farmId).maybeSingle(),
-      supabase.from("inspection_list").select("photo_paths").eq("farm_id", farmId),
-    ]);
-    const photos = (reports ?? []).flatMap((r: { photo_paths: string[] | null }) => r.photo_paths ?? []);
-    for (let steps = 1; steps < 500; steps++) {
-      const result = await withRetry(() => rpcOk("admin_delete_farm_step", { p_farm: farmId }));
-      onProgress?.(steps);
-      if (result === "done") break;
+  updateParcel: async (parcel: ParcelRow, details: { name: string; english: string; cropId: number | null }): Promise<{ result: CropResult | null; how: "sent" | "queued" }> => {
+    const path = `/admin/parcels/${parcel.id}`;
+    const nameEn = ownEnglish(details.name, details.english);
+    let how: "sent" | "queued" = "sent";
+    let result: CropResult | null = null;
+    // Two things, two changes: when somebody else changed only one of them, the other one is still saved.
+    if (details.name.trim() !== parcel.nameAr || nameEn !== parcel.nameEn)
+      how = (await make({ kind: "parcel", about: parcel.name, method: "PATCH", path, body: { name: details.name.trim(), nameEn, seen: { name: parcel.nameAr } } })).how;
+    if (details.cropId !== parcel.cropId) {
+      const made = await make({ kind: "crop", about: parcel.name, method: "PATCH", path, body: { crop: details.cropId, seen: { crop: parcel.cropId } } });
+      how = made.how;
+      result = (made.answer as { result: CropResult } | undefined)?.result ?? null;
     }
-    // The files are only removed once the farm is gone; a file left behind is harmless.
-    if (farm?.kml_path) await supabase.storage.from("farm-kml").remove([farm.kml_path]);
-    if (photos.length > 0) await supabase.storage.from("inspection-photos").remove(photos);
+    return { result, how };
   },
+  /** Everybody who can see the farm; parcels null = all of it. */
+  farmPeople: async (farmId: string): Promise<{ id: string; name: string; role: Role; parcels: number | null }[]> =>
+    (await api.get<{ people: { id: string; name: string; nameEn: string | null; role: Role; parcels: number | null }[] }>(`/admin/farms/${farmId}/people`)).people.map(({ nameEn, ...p }) => ({ ...p, name: both(p.name, nameEn) })),
+  farmFile: (farmId: string) => api.text(`/admin/farms/${farmId}/kml`),
+
+  /** What archiving would mean, and whether its name is used by another farm now. */
+  archiveInfo: (farmId: string) => api.get<ArchiveInfo>(`/admin/farms/${farmId}/archive`),
+  archiveFarm: (farmId: string) => api.post(`/admin/farms/${farmId}/archive`),
+  restoreFarm: (farmId: string, name?: string) => api.post(`/admin/farms/${farmId}/restore`, name ? { name: name.trim() } : {}),
+  problems: (farmId: string) => api.get<{ parcels: { id: string; why: "too_small" | "clouds" | "waiting" }[]; silent: boolean }>(`/admin/farms/${farmId}/problems`),
+  /** The places in the list of the shapes that can't hold a single 10 m square. Nothing is saved. */
+  checkShapes: async (parcels: KmlParcel[]): Promise<number[]> =>
+    // By number: two shapes in a file may have the same name.
+    (await api.post<{ tooSmall: string[] }>("/admin/farms/check", { parcels: parcels.map((p, i) => ({ name: String(i), crop_id: null, geometry: p.geometry })) }, true)).tooSmall.map(Number),
+
+  /** What a border from a file would mean: other parcels it covers, open requests outside it. parcelId null: a new parcel. */
+  checkBorder: (farmId: string, parcelId: string | null, geometry: KmlParcel["geometry"]) =>
+    api.post<{ areaFeddan: number; covers: string[]; farAway: boolean; cancelled: number }>(`/admin/farms/${farmId}/border-check`, { ...(parcelId ? { parcel: parcelId } : null), geometry }),
+  changeBorder: (parcelId: string, geometry: KmlParcel["geometry"]) => api.put(`/admin/parcels/${parcelId}/border`, { geometry }),
+  addParcel: (farmId: string, name: string, cropId: number | null, geometry: KmlParcel["geometry"]) => api.post(`/admin/farms/${farmId}/parcels`, { name: name.trim(), crop: cropId, geometry }),
+
+  /** After approving: the seen crop becomes the parcel's (null = nothing planted). */
+  takeCrop: async (reportId: string, about: string, cropId: number | null) =>
+    ((await make({ kind: "crop", about, method: "POST", path: `/admin/reports/${reportId}/crop`, body: { crop: cropId } })).answer as { result: CropResult } | undefined)?.result ?? "queued",
+  cropChangeOf: async (reportId: string): Promise<CropChange | null> => {
+    const { change } = await api.get<{ change: (CropChange & { madeByEn: string | null }) | null }>(`/admin/reports/${reportId}/crop`);
+    return change && { ...change, madeBy: change.madeBy && both(change.madeBy, change.madeByEn) };
+  },
+  undoCrop: async (changeId: string, about: string) => ((await make({ kind: "cropUndo", about, method: "POST", path: `/admin/crop-changes/${changeId}/undo`, body: {} })).answer as { result: CropResult } | undefined)?.result ?? "queued",
 };

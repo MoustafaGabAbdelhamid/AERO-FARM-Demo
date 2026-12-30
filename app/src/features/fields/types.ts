@@ -47,6 +47,8 @@ export type Field = {
   problems: Record<Period, Cause | undefined>; // main reason of the problem; absent when healthy or unknown
   health?: Health; // the numbers of the latest picture
   updatedAt: string; // date of the satellite image the status comes from (YYYY-MM-DD)
+  worse?: boolean; // worse than on the clear picture before this one (moderators and the admin)
+  clouds?: boolean; // a newer picture exists, but clouds covered the parcel: the state is the last clear one
   isTrialModel?: boolean; // a real picture, judged by the stand-in model (not the final one)
 };
 
@@ -68,7 +70,7 @@ export type MapMark = { key: string; corners: LatLng[]; color: string };
 
 // One week in a parcel's history: the parcel's condition that week.
 export type WeekStatus = {
-  runId: string; // the published week (weekly run)
+  runId: string | null; // the published week; null = clouds covered the whole farm, there is nothing to open
   weekStart: string;
   pictureDate: string | null;
   status: Status;

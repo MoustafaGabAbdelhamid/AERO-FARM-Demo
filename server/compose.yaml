@@ -1,0 +1,31 @@
+# The same parts as on a server: the database (never reachable from outside), the backend with its worker, and
+# the private folder. Settings come from .env (see .env.example).
+#   docker compose up -d --build      docker compose down
+services:
+  database:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_DB: farm
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U postgres -d farm
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+  backend:
+    build: .
+    depends_on:
+      database: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://postgres:${DATABASE_PASSWORD:?}@database:5432/farm
+      LOGIN_SECRET: ${LOGIN_SECRET:?}
+      BACKUP_PASSWORD: ${BACKUP_PASSWORD:-}
+      BACKUP_KEY: ${BACKUP_KEY:-}
+      HTTPS: ${HTTPS:-on}
+    volumes: [files:/data]
+    ports: ["${PORT:-8787}:8787"]
+    restart: unless-stopped
+volumes:
+  database:
+  files:

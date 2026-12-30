@@ -30,3 +30,29 @@ jobs:
       - run: echo '/// <reference types="expo/types" />' > expo-env.d.ts
       - run: npx tsc --noEmit
       - run: npx expo lint
+      - run: npm run check:colours
+      - run: npm run check:texts
+      - run: npm run check:maps
+
+  # Starts a throwaway copy of the server with made-up farms, and logs in as each kind of person.
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            tests/package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci && npm run check
+        working-directory: server
+      - run: npm run test:server

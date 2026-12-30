@@ -8,6 +8,7 @@ import { initReactI18next } from "react-i18next";
 import "../storageSetup";
 import ar from "./ar.json";
 import en from "./en.json";
+import { teachCounting } from "./plurals";
 
 export type Lang = "en" | "ar";
 // ".v2": the first version saved its own default here (Arabic), so an old saved value may not be a choice.
@@ -29,6 +30,7 @@ export function savedLanguage(): Lang {
   return phoneLanguage();
 }
 
+teachCounting();
 const i18n = createInstance();
 
 i18n.use(initReactI18next).init({

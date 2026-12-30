@@ -1,4 +1,4 @@
-// A status shown the safe way: tinted background + border + icon + word.
+// A state shown the safe way: a colour, an icon and a word together, never colour alone.
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
@@ -7,9 +7,9 @@ import { fonts, radius, space } from "@/constants/theme";
 import { AppText } from "./AppText";
 import { Icon } from "./Icon";
 
-type Props = { status: Status; size?: "md" | "sm" };
+type Props = { status: Status; size?: "md" | "sm"; text?: string }; // text: other words for the state
 
-export function StatusChip({ status, size = "md" }: Props) {
+export function StatusChip({ status, size = "md", text }: Props) {
   const { t } = useTranslation();
   const s = STATUS[status];
   const small = size === "sm";
@@ -20,19 +20,16 @@ export function StatusChip({ status, size = "md" }: Props) {
         flexDirection: "row",
         alignItems: "center",
         alignSelf: "flex-start",
-        gap: space.xs,
-        paddingHorizontal: small ? space.sm : space.md,
-        paddingVertical: small ? 2 : space.xs,
-        borderRadius: radius.pill,
-        borderWidth: 1.5,
-        borderStyle: s.dashed ? "dashed" : "solid",
-        borderColor: s.border,
+        gap: 6,
+        paddingHorizontal: small ? 9 : space.md,
+        paddingVertical: small ? 3 : 6,
+        borderRadius: radius.chip,
         backgroundColor: s.tint,
       }}
     >
-      <Icon name={s.icon} size={small ? 16 : 18} color={s.text} />
-      <AppText variant={small ? "caption" : "secondary"} color={s.text} style={{ fontFamily: fonts.semibold }}>
-        {t(`state.${stateOf(status)}`)}
+      <Icon name={s.icon} size={small ? 17 : 21} color={s.text} />
+      <AppText variant={small ? "caption" : "bodyStrong"} color={s.text} style={{ fontFamily: fonts.semibold }}>
+        {text ?? t(`state.${stateOf(status)}`)}
       </AppText>
     </View>
   );

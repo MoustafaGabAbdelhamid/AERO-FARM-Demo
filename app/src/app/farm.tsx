@@ -1,13 +1,13 @@
-import { useLocalSearchParams } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 
 import { useAuth } from "@/features/auth/authStore";
-import { InspectorFarmScreen } from "@/features/inspector/InspectorFarmScreen";
 import { FarmScreen } from "@/features/moderator/FarmScreen";
 
-// /farm?id=… — one farm's map and details. Inspectors see their report states instead.
+// /farm?id=… : one farm for moderators. Farm owners and inspectors have their own pages for that.
 export default function FarmRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const role = useAuth().profile?.role;
-  if (role === "inspector") return <InspectorFarmScreen farmId={id} />;
+  if (role === "inspector") return <Redirect href={{ pathname: "/map", params: { farm: id } }} />;
+  if (role === "farm_owner") return <Redirect href="/" />;
   return <FarmScreen farmId={id} />;
 }

@@ -1,273 +1,156 @@
-// Admin dashboard: the admin manages the app for its users. Counts at a glance (farms,
-// parcels, people, photos waiting; sensor boxes are hidden for now), quick actions, and the four
-// management screens. No crop or sensor data here: that is for moderators and farm owners.
+// Admin dashboard: what waits for the admin first, then the numbers and quick actions. No crop results
+// here: those are for moderators and farm owners.
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
-import { Button } from "@/components/Button";
+import { Button, ButtonRow } from "@/components/Button";
 import { Icon, type IconName } from "@/components/Icon";
+import { Banner } from "@/components/Label";
+import { Lead, List, ListRow } from "@/components/List";
 import { colors, fonts, radius, space } from "@/constants/theme";
+import { useAuth } from "@/features/auth/authStore";
 import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
+import { useSuggestions } from "@/features/moderator/suggestionsRepo";
+import { dayAndTime, shortDate } from "@/lib/dates";
+import { useActivity, useChangeText } from "./activity";
+import { AdminPage } from "./AdminPage";
 import { adminRepo } from "./adminRepo";
 
 export function AdminHomeScreen() {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const { profile } = useAuth();
+  const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms });
+  const people = useQuery({ queryKey: ["admin", "people"], queryFn: adminRepo.people });
+  const waiting = useQuery({ queryKey: ["inspections", "waiting"], queryFn: () => inspectionsRepo.list({ waitingOnly: true }) });
+  const suggestions = useSuggestions();
+  const suggested = (suggestions.data ?? []).filter((s) => s.state === "waiting").length;
+  const changes = useActivity().data?.slice(0, 3) ?? [];
+  const text = useChangeText();
+  const warnings = useQuery({ queryKey: ["admin", "warnings"], queryFn: adminRepo.warnings }).data;
+  // The people the admin manages: the admin account itself isn't counted, nor who is switched off.
+  const managed = people.data?.filter((p) => p.role !== "admin" && p.isActive);
+
+  const openFarms = farms.data?.filter((f) => !f.archivedAt);
+  const empty = !!openFarms && !!managed && (openFarms.length === 0 || managed.length === 0);
+
+  return (
+    <AdminPage
+      over={profile?.full_name}
+      title={waiting.isPending ? t("top.loading") : waiting.isError ? t("admin.dashboard.title") : t("top.admin.things", { count: waiting.data.length + suggested })}
+      refreshing={farms.isRefetching}
+      onRefresh={() => {
+        void farms.refetch();
+        void people.refetch();
+        void waiting.refetch();
+        void suggestions.refetch();
+      }}
+    >
+      {warnings?.backup.missing ? (
+        <Banner tone="danger" title={t("warn.backup")} body={warnings.backup.last ? t("warn.backupLast", { date: shortDate(warnings.backup.last.slice(0, 10), 0, i18n.language) }) : t("warn.backupNever")} />
+      ) : null}
+      {warnings?.farmsWithoutPictures.map((f) => (
+        <Banner key={f.id} tone="warning" title={t("warn.pictures", { name: f.name })} body={t("warn.picturesBody")}>
+          <Button label={t("warn.openFarm")} kind="secondary" small inline onPress={() => router.push({ pathname: "/admin/farm", params: { id: f.id } })} />
+        </Banner>
+      ))}
+      {empty ? <FirstThree farm={!!openFarms?.length} person={!!managed?.length} /> : null}
+      <View style={{ gap: space.md }}>
+        <View style={{ flexDirection: "row", gap: space.md }}>
+          <Tile icon="report" value={waiting.data?.length} label={t("admin.dashboard.toCheck")} attention={!!waiting.data?.length} href="/reports?part=check" />
+          <Tile icon="note" value={suggestions.data && suggested} label={t("admin.reports.suggestions")} attention={suggested > 0} href="/reports?part=suggestions" />
+        </View>
+        <View style={{ flexDirection: "row", gap: space.md }}>
+          <Tile icon="fields" value={openFarms?.length} label={t("admin.dashboard.farms")} href="/farms" />
+          <Tile icon="people" value={managed?.length} label={t("admin.dashboard.people")} href="/people" />
+        </View>
+      </View>
+
+      <AppText variant="section" accessibilityRole="header">
+        {t("admin.dashboard.quick")}
+      </AppText>
+      <ButtonRow>
+        <Button label={t("admin.dashboard.addPerson")} icon="addPerson" kind="soft" onPress={() => router.push("/admin/person/new")} />
+        <Button label={t("admin.dashboard.addFarm")} icon="addFarm" kind="soft" onPress={() => router.push("/admin/import")} />
+      </ButtonRow>
+      <ButtonRow>
+        <Button label={t("admin.requests.askFor")} icon="camera" kind="soft" onPress={() => router.push("/admin/ask")} />
+        <Button label={t("admin.sensors.title")} icon="sensor" kind="soft" onPress={() => router.push("/admin/sensors")} />
+      </ButtonRow>
+      {changes.length > 0 ? (
+        <>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <AppText variant="section" accessibilityRole="header">
+              {t("activity.last")}
+            </AppText>
+            <Button label={t("activity.seeAll")} kind="quiet" small inline onPress={() => router.push("/admin/activity")} />
+          </View>
+          <List>
+            {changes.map((c) => (
+              <ListRow key={c.id} title={text(c)} sub={[c.who, ...c.about, dayAndTime(c.at, i18n.language)].filter(Boolean).join(" · ")} lead={<Lead icon={c.icon} tone={c.tone} />} />
+            ))}
+          </List>
+        </>
+      ) : null}
+    </AdminPage>
+  );
+}
+
+/** An empty system: what to do first, second and third. */
+function FirstThree({ farm, person }: { farm: boolean; person: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const farms = useQuery({
-    queryKey: ["admin", "farms"],
-    queryFn: adminRepo.farms,
-  });
-  const people = useQuery({
-    queryKey: ["admin", "people"],
-    queryFn: adminRepo.people,
-  });
-  const waiting = useQuery({
-    queryKey: ["inspections", "waiting"],
-    queryFn: () => inspectionsRepo.list({ waitingOnly: true }),
-  });
-
-  const refresh = () => {
-    void farms.refetch();
-    void people.refetch();
-    void waiting.refetch();
-  };
-
-  const parcelCount = (farms.data ?? []).reduce((s, f) => s + f.parcelCount, 0);
-  const feddan = (farms.data ?? []).reduce((s, f) => s + f.areaFeddan, 0);
-  // The people the admin manages: the admin account itself isn't counted.
-  const managed = (people.data ?? []).filter((p) => p.role !== "admin");
-  const offPeople = managed.filter((p) => !p.isActive).length;
-  const byRole = (role: string) =>
-    (people.data ?? []).filter((p) => p.role === role && p.isActive).length;
-  const n = (v: number | undefined) => (v === undefined ? "…" : String(v));
-
+  const steps = [
+    { key: "farm", done: farm, href: "/admin/import" },
+    { key: "person", done: person, href: "/admin/person/new" },
+    { key: "give", done: false, href: "/people" },
+  ] as const;
   return (
-    <SafeAreaView
-      edges={["top"]}
-      style={{ flex: 1, backgroundColor: colors.page }}
-    >
-      <ScrollView
-        contentContainerStyle={{
-          padding: space.lg,
-          gap: space.md,
-          paddingBottom: space.xxl,
-        }}
-        refreshControl={
-          <RefreshControl refreshing={farms.isRefetching} onRefresh={refresh} />
-        }
-      >
-        <AppText variant="title" accessibilityRole="header">
-          {t("admin.dashboard.title")}
-        </AppText>
-
-        {/* Numbers at a glance; each tile opens its screen */}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-          <Tile
-            icon="fields"
-            value={n(farms.data?.length)}
-            label={t("admin.dashboard.farms")}
-            href="/admin/farms"
-          />
-          <Tile
-            icon="fields"
-            value={n(farms.data ? parcelCount : undefined)}
-            label={t("admin.dashboard.parcels", { feddan: Math.round(feddan) })}
-            href="/admin/farms"
-          />
-          <Tile
-            icon="people"
-            value={n(people.data ? managed.length - offPeople : undefined)}
-            label={t("admin.dashboard.people")}
-            line={
-              people.data
-                ? t("admin.dashboard.roles", {
-                    f: byRole("farm_owner"),
-                    m: byRole("moderator"),
-                    i: byRole("inspector"),
-                  })
-                : undefined
-            }
-            href="/admin/people"
-          />
-          <Tile
-            icon="photo"
-            value={n(waiting.data?.length)}
-            label={t("admin.dashboard.photosWaiting")}
-            attention={(waiting.data?.length ?? 0) > 0}
-            href="/admin/photos"
-          />
-        </View>
-
-        {/* Quick actions */}
-        <AppText
-          variant="section"
-          accessibilityRole="header"
-          style={{ marginTop: space.sm }}
-        >
-          {t("admin.dashboard.quick")}
-        </AppText>
-        <View style={{ flexDirection: "row", gap: space.sm }}>
-          <Button
-            label={t("admin.dashboard.addPerson")}
-            icon="addPerson"
-            onPress={() => router.push("/admin/people")}
-          />
-          <Button
-            label={t("admin.dashboard.addFarm")}
-            icon="upload"
-            kind="secondary"
-            onPress={() => router.push("/admin/import")}
-          />
-        </View>
-
-        {/* The management screens */}
-        <AppText
-          variant="section"
-          accessibilityRole="header"
-          style={{ marginTop: space.sm }}
-        >
-          {t("admin.dashboard.manage")}
-        </AppText>
-        <LinkCard
-          icon="fields"
-          title={t("admin.farms.title")}
-          href="/admin/farms"
-        />
-        <LinkCard
-          icon="people"
-          title={t("admin.people.title")}
-          href="/admin/people"
-        />
-        <LinkCard
-          icon="photo"
-          title={t("admin.photos.title")}
-          href="/admin/photos"
-          badge={waiting.data?.length}
-        />
-      </ScrollView>
-    </SafeAreaView>
-  );
-}
-
-function Tile({
-  icon,
-  value,
-  label,
-  line,
-  href,
-  attention = false,
-}: {
-  icon: IconName;
-  value: string;
-  label: string;
-  line?: string;
-  href: Href;
-  attention?: boolean;
-}) {
-  const router = useRouter();
-  return (
-    <Pressable
-      onPress={() => router.push(href)}
-      accessibilityRole="button"
-      accessibilityLabel={`${value} ${label}`}
-      style={({ pressed }) => ({
-        flexBasis: "47%",
-        flexGrow: 1,
-        gap: 2,
-        padding: space.md,
-        borderRadius: radius.card,
-        borderWidth: attention ? 2 : 1,
-        borderColor: attention ? colors.attention : colors.border,
-        backgroundColor: pressed ? colors.pressed : colors.card,
-      })}
-    >
-      <Icon
-        name={icon}
-        size={22}
-        color={attention ? colors.attention : colors.brand}
-      />
-      <AppText
-        style={{
-          fontFamily: fonts.semibold,
-          fontSize: 30,
-          lineHeight: 38,
-          color: attention ? colors.attention : colors.text,
-        }}
-      >
-        {value}
+    <View style={{ gap: space.md }}>
+      <AppText variant="section" accessibilityRole="header">
+        {t("admin.start.title")}
       </AppText>
-      <AppText variant="secondary">{label}</AppText>
-      {line ? <AppText variant="caption">{line}</AppText> : null}
-    </Pressable>
+      <List>
+        {steps.map((s, i) => (
+          <ListRow key={s.key} title={`${i + 1}. ${t(`admin.start.${s.key}`)}`} sub={t(`admin.start.${s.key}Body`)} lead={<Lead icon={s.done ? "gotIt" : s.key === "farm" ? "addFarm" : s.key === "person" ? "addPerson" : "fields"} tone={s.done ? "success" : "info"} />} onPress={() => router.push(s.href)} />
+        ))}
+      </List>
+    </View>
   );
 }
 
-function LinkCard({
-  icon,
-  title,
-  href,
-  badge,
-}: {
-  icon: IconName;
-  title: string;
-  href: Href;
-  badge?: number;
-}) {
+function Tile({ icon, value, label, href, attention = false }: { icon: IconName; value: number | undefined; label: string; href: Href; attention?: boolean }) {
   const router = useRouter();
+  const words = attention ? colors.warningText : colors.text;
+  const number = value === undefined ? "…" : String(value);
   return (
     <Pressable
       onPress={() => router.push(href)}
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={`${number} ${label}`}
       style={({ pressed }) => ({
+        flex: 1,
         flexDirection: "row",
-        alignItems: "center",
-        gap: space.md,
-        minHeight: 60,
-        paddingHorizontal: space.md,
+        padding: space.lg,
         borderRadius: radius.card,
         borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: pressed ? colors.pressed : colors.card,
+        borderColor: attention ? colors.warningTint : colors.border,
+        backgroundColor: attention ? colors.warningTint : pressed ? colors.pressed : colors.card,
+        opacity: attention && pressed ? 0.8 : 1,
       })}
     >
-      <View
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: 10,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.selectedTint,
-        }}
-      >
-        <Icon name={icon} size={24} color={colors.brand} />
+      <View style={{ flex: 1 }}>
+        <AppText color={words} style={{ fontFamily: fonts.semibold, fontSize: 30 }}>
+          {number}
+        </AppText>
+        <AppText variant="secondary" color={words} style={{ fontFamily: fonts.semibold }}>
+          {label}
+        </AppText>
       </View>
-      <AppText variant="bodyStrong" style={{ flex: 1 }}>
-        {title}
-      </AppText>
-      {badge ? (
-        <View
-          style={{
-            minWidth: 28,
-            height: 28,
-            borderRadius: 14,
-            paddingHorizontal: 8,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: colors.attention,
-          }}
-        >
-          <AppText variant="bodyStrong" color={colors.onBrand}>
-            {String(badge)}
-          </AppText>
-        </View>
-      ) : null}
-      <Icon name="forward" size={22} color={colors.textSecondary} />
+      <Icon name={icon} size={24} color={words} />
     </Pressable>
   );
 }

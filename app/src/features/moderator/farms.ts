@@ -1,6 +1,6 @@
-// Helpers for the farm views: group parcels into farms and add up areas by status and by crop.
-import { stateOf, type HealthState, type Status } from "@/constants/labels";
-import type { Crop, Field, Period } from "@/features/fields/types";
+// Helpers for the farm views: group parcels into farms and add up areas by colour.
+import { needsAttention, type Status } from "@/constants/labels";
+import type { Field, Period } from "@/features/fields/types";
 import { HA_PER_FEDDAN } from "@/lib/geo";
 
 export type Farm = { id: string; name: string; parcels: Field[]; areaHa: number };
@@ -19,26 +19,23 @@ export function groupFarms(fields: Field[]): Farm[] {
 
 export const feddan = (ha: number) => Math.round((ha / HA_PER_FEDDAN) * 10) / 10;
 
-// Worst first, so the bar and its legend start with what needs attention.
-const STATE_ORDER: { state: HealthState; color: Status }[] = [
-  { state: "notHealthy", color: "stressed" },
-  { state: "healthy", color: "healthy" },
-  { state: "transition", color: "transition" },
-  { state: "noData", color: "noData" },
-];
+// Worst first, so the bar starts with what needs attention.
+const COLOURS: Status[] = ["critical", "stressed", "watch", "healthy", "transition", "noData"];
 
-/** Area in each state for the chosen week, worst first, empty ones left out. */
-export function areaByState(parcels: Field[], period: Period) {
-  return STATE_ORDER.map(({ state, color }) => ({
-    state,
+/** Area in each colour for the chosen week, worst first, empty ones left out. */
+export function areaByColour(parcels: Field[], period: Period) {
+  return COLOURS.map((color) => ({
     color,
-    areaHa: parcels.filter((f) => stateOf(f.status[period]) === state).reduce((s, f) => s + f.areaHa, 0),
+    areaHa: parcels.filter((f) => f.status[period] === color).reduce((s, f) => s + f.areaHa, 0),
   })).filter((x) => x.areaHa > 0);
 }
 
-/** Area of each crop, biggest first. */
-export function cropMix(parcels: Field[]) {
-  const by = new Map<Crop, number>();
-  for (const f of parcels) by.set(f.crop, (by.get(f.crop) ?? 0) + f.areaHa);
-  return [...by.entries()].map(([crop, areaHa]) => ({ crop, areaHa })).sort((a, b) => b.areaHa - a.areaHa);
-}
+export const badParcels = (parcels: Field[], period: Period) => parcels.filter((f) => needsAttention(f.status[period]));
+
+/** The day of the newest picture of a farm; undefined when there is none yet. */
+export const newestPicture = (parcels: Field[]) =>
+  parcels
+    .map((f) => f.updatedAt)
+    .filter(Boolean)
+    .sort()
+    .at(-1);

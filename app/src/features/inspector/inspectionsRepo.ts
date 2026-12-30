@@ -2,15 +2,17 @@
 // The admin asks an inspector for a report on one 10 m square of a parcel, with a number of photos. The
 // inspector goes there, the app checks he is in it, he takes the photos and says which crop
 // he sees; the admin approves or rejects it (with a reason), and a rejected one is redone.
-// Photos go to the private bucket inspection-photos/<inspector id>/...; every write goes through
-// a database function that checks who is calling.
+// Photos are private: the backend checks who is asking before it sends one.
 import { outerRing, toCrop } from "@/features/fields/fieldsRepo";
 import type { Crop } from "@/features/fields/types";
+import { api } from "@/lib/api";
 import type { LatLng } from "@/lib/geo";
-import { supabase } from "@/lib/supabase";
+import { lists } from "@/lib/lists";
+import { both } from "@/lib/names";
+import { make } from "@/lib/offline/outbox";
 
-export type RequestStatus = "waiting" | "pending" | "approved" | "rejected";
-export const REQUEST_STATUSES: RequestStatus[] = ["waiting", "pending", "rejected", "approved"];
+export type RequestStatus = "waiting" | "pending" | "approved" | "rejected" | "cancelled";
+export const REQUEST_STATUSES: RequestStatus[] = ["waiting", "pending", "rejected", "approved", "cancelled"];
 
 export type ReportRequest = {
   id: string;
@@ -24,6 +26,7 @@ export type ReportRequest = {
   status: RequestStatus;
   requestedAt: string;
   lastReviewNote: string | null; // why the latest report was rejected
+  waits?: boolean; // changed on this phone, not sent yet
   square: LatLng[] | null; // the 10 m square to report on; null = the whole parcel (old requests)
   squareKey: string | null; // its name, the same as FieldSquare.key
 };
@@ -36,6 +39,11 @@ export type Inspection = {
   farmName: string;
   inspectorName: string | null;
   photoDate: string;
+  afterCancelling: boolean;
+  afterSwitchingOff: boolean;
+  positionNotReal: boolean;
+  receivedAt: string; // later than photoDate when there was no signal
+  reviewedAt: string | null;
   gpsAccuracyM: number;
   distanceM: number | null; // from the asked square, or from the parcel
   forSquare: boolean;
@@ -56,234 +64,93 @@ export type SpotCheck = { distanceM: number; allowedM: number; ok: boolean };
 
 export type NewReport = {
   requestId: string;
+  number: string; // the same for every try, so that a report sent twice counts once
   lat: number;
   lng: number;
   accuracyM: number;
   cropId: number | null;
   secondCropId: number | null;
   note: string;
-  photoPaths: string[];
+  photos: { number: string; name: string }[]; // name: in the safe store
+  inspectorId: string;
+  about: string; // the parcel's name
+  madeAt: string;
+  notReal: boolean; // an app on the phone made the position up
 };
 
-type RequestRow = {
-  id: string;
-  parcel_id: string;
-  parcel_name: string;
-  farm_id: string;
-  farm_name: string;
-  inspector_id: string;
-  inspector_name: string | null;
-  photos_needed: number;
-  status: RequestStatus;
-  requested_at: string;
-  last_review_note: string | null;
-  square: { type: string; coordinates: number[][][] } | null;
-  pixel_x: number | null;
-  pixel_y: number | null;
-};
-
-type ReportRow = {
-  id: string;
-  request_id: string | null;
-  parcel_id: string;
-  parcel_name: string;
-  farm_name: string;
-  inspector_name: string | null;
-  photo_date: string;
-  gps_accuracy_m: number;
-  distance_to_parcel_m: number | null;
-  lat: number;
-  lng: number;
-  crop_id: number | null;
-  second_crop_id: number | null;
-  is_mixed_parcel: boolean;
-  note: string | null;
-  review: "approved" | "rejected" | null;
-  review_note: string | null;
-  photo_paths: string[] | null;
-  for_square: boolean | null;
-};
-
-const toRequest = (r: RequestRow): ReportRequest => ({
-  id: r.id,
-  parcelId: r.parcel_id,
-  parcelName: r.parcel_name,
-  farmId: r.farm_id,
-  farmName: r.farm_name,
-  inspectorId: r.inspector_id,
-  inspectorName: r.inspector_name,
-  photosNeeded: r.photos_needed,
-  status: r.status,
-  requestedAt: r.requested_at,
-  lastReviewNote: r.last_review_note,
-  square: r.square ? outerRing(r.square) : null,
-  squareKey: r.pixel_x != null ? `${r.pixel_x}:${r.pixel_y}` : null,
+type English = { parcelNameEn: string | null; farmNameEn: string | null; inspectorNameEn: string | null };
+/** The names with their own English. */
+const named = <T extends { parcelName: string; farmName: string; inspectorName: string | null }>({ parcelNameEn, farmNameEn, inspectorNameEn, ...r }: T & English) => ({
+  ...r,
+  parcelName: both(r.parcelName, parcelNameEn),
+  farmName: both(r.farmName, farmNameEn),
+  inspectorName: r.inspectorName && both(r.inspectorName, inspectorNameEn),
 });
 
-const toInspection = (r: ReportRow): Inspection => ({
-  id: r.id,
-  requestId: r.request_id,
-  parcelId: r.parcel_id,
-  parcelName: r.parcel_name,
-  farmName: r.farm_name,
-  inspectorName: r.inspector_name,
-  photoDate: r.photo_date,
-  gpsAccuracyM: r.gps_accuracy_m,
-  distanceM: r.distance_to_parcel_m,
-  forSquare: r.for_square ?? false,
-  lat: r.lat,
-  lng: r.lng,
-  cropId: r.crop_id,
-  secondCropId: r.second_crop_id,
-  isMixed: r.is_mixed_parcel,
-  note: r.note,
-  review: r.review,
-  reviewNote: r.review_note,
-  photoPaths: r.photo_paths ?? [],
-});
-
-function base64ToBytes(b64: string): Uint8Array {
-  const clean = b64.replace(/^data:[^,]+,/, "");
-  const bin = atob(clean);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
-}
-
-const randomPart = () => Math.random().toString(36).slice(2, 10);
-
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // the bucket's limit
+type RequestAnswer = Omit<ReportRequest, "square" | "squareKey"> & English & { square: { type: string; coordinates: number[][][] } | null; x: number | null; y: number | null };
+const toRequest = ({ square, x, y, ...r }: RequestAnswer): ReportRequest => ({ ...named(r), square: square ? outerRing(square) : null, squareKey: x != null ? `${x}:${y}` : null });
 
 /** One square the admin picked (its centre in metres, as the database names it) = one report. */
 export type PickedSquare = { parcelId: string; x: number; y: number; photos: number };
 
-/** The short code a database function raised ("too_far", "already_sent", …), if any. */
-export function errorCode(e: unknown): string {
-  const msg = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);
-  return msg.trim();
-}
+/** What the backend answered, in one word ("too_far", "already_sent", …). */
+export const errorCode = (e: unknown): string => (e instanceof Error ? e.message : String(e)).trim();
 
 export const inspectionsRepo = {
-  /** Requests the caller may see (the database decides): inspector = his own, admin = all. */
-  async requests(opts: { inspectorId?: string } = {}): Promise<ReportRequest[]> {
-    let q = supabase
-      .from("report_request_list")
-      .select("id, parcel_id, parcel_name, farm_id, farm_name, inspector_id, inspector_name, photos_needed, status, requested_at, last_review_note, square, pixel_x, pixel_y")
-      .order("requested_at", { ascending: false })
-      .limit(1000);
-    if (opts.inspectorId) q = q.eq("inspector_id", opts.inspectorId);
-    const { data, error } = await q;
-    if (error) throw error;
-    return ((data ?? []) as RequestRow[]).map(toRequest);
-  },
+  /** Requests the caller may see: an inspector gets their own, the admin all. */
+  requests: async (opts: { inspectorId?: string } = {}): Promise<ReportRequest[]> =>
+    (await api.get<{ requests: RequestAnswer[] }>(`/requests${opts.inspectorId ? `?inspector=${opts.inspectorId}` : ""}`)).requests.map(toRequest),
 
-  /** Reports the caller may see. waitingOnly: sent but not reviewed yet. */
-  async list(opts: { inspectorId?: string; waitingOnly?: boolean } = {}): Promise<Inspection[]> {
-    let q = supabase
-      .from("inspection_list")
-      .select(
-        "id, request_id, parcel_id, parcel_name, farm_name, inspector_name, photo_date, gps_accuracy_m, distance_to_parcel_m, lat, lng, crop_id, second_crop_id, is_mixed_parcel, note, review, review_note, photo_paths, for_square",
-      )
-      .order("photo_date", { ascending: false })
-      .limit(200);
-    if (opts.inspectorId) q = q.eq("inspector_id", opts.inspectorId);
-    if (opts.waitingOnly) q = q.is("review", null).not("request_id", "is", null);
-    const { data, error } = await q;
-    if (error) throw error;
-    return ((data ?? []) as ReportRow[]).map(toInspection);
+  /** Every report the caller may see. waitingOnly: sent but not reviewed yet. */
+  async list(opts: { waitingOnly?: boolean } = {}): Promise<Inspection[]> {
+    const reports = (await api.get<{ reports: (Inspection & English)[] }>("/reports")).reports.map((r) => named(r) as Inspection);
+    return opts.waitingOnly ? reports.filter((r) => !r.review && r.requestId) : reports;
   },
 
   /** The crop list, for "which crop do you see". */
-  async crops(): Promise<CropChoice[]> {
-    const { data, error } = await supabase.from("crops").select("id, name_en, name_ar").order("name_en");
-    if (error) throw error;
-    return (data ?? []).map((c: { id: number; name_en: string; name_ar: string }) => ({
-      id: c.id,
-      nameEn: c.name_en,
-      nameAr: c.name_ar,
-      crop: toCrop(c.name_en),
-    }));
-  },
+  crops: async (): Promise<CropChoice[]> => (await lists()).crops.map((c) => ({ ...c, crop: toCrop(c.nameEn) })),
 
-  /** A link to the photo that works for one hour (the bucket is private). */
-  async photoUrl(path: string): Promise<string> {
-    const { data, error } = await supabase.storage.from("inspection-photos").createSignedUrl(path, 3600);
-    if (error) throw error;
-    return data.signedUrl;
-  },
+  /** A private photo, for <Image>. */
+  photo: (path: string) => api.file(`/photos/${path}`),
+
+  /** The parcel's owners and their numbers, while the request is open. */
+  owners: async (requestId: string): Promise<{ name: string; phone: string | null }[]> =>
+    (await api.get<{ owners: { name: string; nameEn: string | null; phone: string | null }[] }>(`/requests/${requestId}/owners`)).owners.map((o) => ({ name: both(o.name, o.nameEn), phone: o.phone })),
 
   async checkSpot(requestId: string, lat: number, lng: number, accuracyM: number): Promise<SpotCheck | null> {
-    const { data, error } = await supabase.rpc("check_inspection_spot", {
-      p_request: requestId,
-      p_lat: lat,
-      p_lng: lng,
-      p_accuracy_m: accuracyM,
-    });
-    if (error) throw error;
-    const row = (data as { distance_m: number; allowed_m: number; ok: boolean }[] | null)?.[0];
-    return row ? { distanceM: row.distance_m, allowedM: row.allowed_m, ok: row.ok } : null;
+    const { place } = await api.post<{ place: { distance: number; allowed: number; ok: boolean } | null }>(`/requests/${requestId}/place`, { lat, lng, accuracy: accuracyM });
+    return place && { distanceM: place.distance, allowedM: place.allowed, ok: place.ok };
   },
 
-  /** Uploads one photo to the inspector's own folder; returns its path. */
-  async uploadPhoto(userId: string, base64: string, mime: string): Promise<string> {
-    const bytes = base64ToBytes(base64);
-    if (bytes.length > MAX_PHOTO_BYTES) throw new Error("photo_too_big");
-    const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
-    const path = `${userId}/${Date.now()}-${randomPart()}.${ext}`;
-    const { error } = await supabase.storage.from("inspection-photos").upload(path, bytes, { contentType: mime, upsert: false });
-    if (error) throw error;
-    return path;
-  },
-
-  async submitReport(n: NewReport): Promise<string> {
-    const { data, error } = await supabase.rpc("submit_report", {
-      p_request: n.requestId,
-      p_lat: n.lat,
-      p_lng: n.lng,
-      p_accuracy_m: Math.round(n.accuracyM * 10) / 10,
-      p_crop: n.cropId,
-      p_second_crop: n.secondCropId,
-      p_note: n.note,
-      p_photos: n.photoPaths,
-    });
-    if (error) throw error;
-    return data as string;
-  },
+  /** Sent at once, or kept in the send queue until there is a signal. The photos are in the phone's safe store. */
+  submitReport: async (n: NewReport): Promise<"sent" | "queued"> =>
+    (
+      await make({ kind: "report", about: n.about, method: "POST", path: `/requests/${n.requestId}/report`, photos: n.photos, body: {
+        number: n.number,
+        madeAt: n.madeAt,
+        notReal: n.notReal,
+        lat: n.lat,
+        lng: n.lng,
+        accuracy: Math.round(n.accuracyM * 10) / 10,
+        crop: n.cropId,
+        secondCrop: n.secondCropId,
+        note: n.note,
+        photos: n.photos.map((p) => `${n.inspectorId}/${p.number}.jpg`),
+      } })
+    ).how,
 
   /** Admin: approve, or reject with an optional reason the inspector sees. */
-  async review(reportId: string, approve: boolean, reason?: string): Promise<void> {
-    const { error } = await supabase.rpc("admin_review_report", { p_report: reportId, p_approve: approve, p_reason: reason ?? null });
-    if (error) throw error;
-  },
+  review: (reportId: string, about: string, approve: boolean, reason?: string) => make({ kind: "review", about, method: "POST", path: `/admin/reports/${reportId}/review`, body: { approve, reason: reason ?? null } }),
 
   /** Admin: ask an inspector for reports, one for each square. Returns how many were made. */
-  async requestReports(inspectorId: string, squares: PickedSquare[]): Promise<number> {
-    const { data, error } = await supabase.rpc("admin_request_reports", {
-      p_inspector: inspectorId,
-      p_squares: squares.map((s) => ({ parcel: s.parcelId, x: s.x, y: s.y, photos: s.photos })),
-    });
-    if (error) throw error;
-    return data as number;
+  requestReports: async (inspectorId: string, about: string, squares: PickedSquare[]): Promise<number> => {
+    const { answer } = await make({ kind: "ask", about, method: "POST", path: "/admin/requests", body: { inspector: inspectorId, squares: squares.map((s) => ({ parcel: s.parcelId, x: s.x, y: s.y, photos: s.photos })) } });
+    return (answer as { made: number } | undefined)?.made ?? squares.length;
   },
 
-  /** Admin: delete a request in any state, with its reports and their photo files. */
-  async deleteRequest(requestId: string): Promise<void> {
-    const { data, error } = await supabase.rpc("admin_delete_request", { p_request: requestId });
-    if (error) throw error;
-    const paths = (data as string[] | null) ?? [];
-    if (paths.length > 0) await supabase.storage.from("inspection-photos").remove(paths);
-  },
+  /** Admin: the number of photos, while nothing has been sent. */
+  setPhotos: (requestId: string, about: string, photos: number) => make({ kind: "photos", about, method: "PATCH", path: `/admin/requests/${requestId}`, body: { photos } }),
 
-  /** Admin: delete an old report made before requests existed, with its photo files. */
-  async deleteOldReport(report: Inspection): Promise<void> {
-    const { error } = await supabase.from("inspections").delete().eq("id", report.id);
-    if (error) throw error;
-    if (report.photoPaths.length > 0) await supabase.storage.from("inspection-photos").remove(report.photoPaths);
-  },
-
-  /** Admin: cancel a request nothing has been sent for. */
-  async cancelRequest(requestId: string): Promise<void> {
-    const { error } = await supabase.rpc("admin_cancel_request", { p_request: requestId });
-    if (error) throw error;
-  },
+  /** Admin: cancel an open request. It stays in the lists as cancelled. */
+  cancelRequest: (requestId: string, about: string) => make({ kind: "cancel", about, method: "POST", path: `/admin/requests/${requestId}/cancel`, body: {} }),
 };

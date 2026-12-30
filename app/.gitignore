@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Vercel (the web app): the link to the project and the finished build
+.vercel

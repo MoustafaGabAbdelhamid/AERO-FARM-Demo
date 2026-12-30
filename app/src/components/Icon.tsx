@@ -46,6 +46,17 @@ import { GearSixIcon } from "phosphor-react-native/src/icons/GearSix";
 import { CameraIcon } from "phosphor-react-native/src/icons/Camera";
 import { UsersIcon } from "phosphor-react-native/src/icons/Users";
 import { UserPlusIcon } from "phosphor-react-native/src/icons/UserPlus";
+import { SignOutIcon } from "phosphor-react-native/src/icons/SignOut";
+import { ClipboardTextIcon } from "phosphor-react-native/src/icons/ClipboardText";
+import { QuestionIcon } from "phosphor-react-native/src/icons/Question";
+import { ArrowCounterClockwiseIcon } from "phosphor-react-native/src/icons/ArrowCounterClockwise";
+import { PaperPlaneTiltIcon } from "phosphor-react-native/src/icons/PaperPlaneTilt";
+import { ArrowsLeftRightIcon } from "phosphor-react-native/src/icons/ArrowsLeftRight";
+import { NoteIcon } from "phosphor-react-native/src/icons/Note";
+import { PolygonIcon } from "phosphor-react-native/src/icons/Polygon";
+import { PhoneIcon } from "phosphor-react-native/src/icons/Phone";
+import { ProhibitIcon } from "phosphor-react-native/src/icons/Prohibit";
+import { InfoIcon } from "phosphor-react-native/src/icons/Info";
 import { ImageIcon } from "phosphor-react-native/src/icons/Image";
 import { BroadcastIcon } from "phosphor-react-native/src/icons/Broadcast";
 import { FileArrowUpIcon } from "phosphor-react-native/src/icons/FileArrowUp";
@@ -57,7 +68,7 @@ import { ThermometerIcon } from "phosphor-react-native/src/icons/Thermometer";
 import { DropHalfIcon } from "phosphor-react-native/src/icons/DropHalf";
 import { CrosshairIcon } from "phosphor-react-native/src/icons/Crosshair";
 import { ShieldCheckIcon } from "phosphor-react-native/src/icons/ShieldCheck";
-import { TrashIcon } from "phosphor-react-native/src/icons/Trash";
+import { ArchiveIcon } from "phosphor-react-native/src/icons/Archive";
 import { EyeSlashIcon } from "phosphor-react-native/src/icons/EyeSlash";
 import { SquaresFourIcon } from "phosphor-react-native/src/icons/SquaresFour";
 
@@ -123,14 +134,28 @@ const ICONS = {
   moisture: DropHalfIcon,
   gps: CrosshairIcon,
   verified: ShieldCheckIcon,
-  remove: TrashIcon,
+  archive: ArchiveIcon,
   eye: EyeIcon,
   eyeOff: EyeSlashIcon,
   dashboard: SquaresFourIcon,
+  info: InfoIcon,
+  logOut: SignOutIcon,
+  report: ClipboardTextIcon,
+  help: QuestionIcon,
+  redo: ArrowCounterClockwiseIcon,
+  send: PaperPlaneTiltIcon,
+  different: ArrowsLeftRightIcon, // the crop seen isn't the recorded one
+  note: NoteIcon,
+  off: ProhibitIcon, // switched off
+  call: PhoneIcon,
+  addFarm: PolygonIcon,
 } satisfies Record<string, PhosphorIcon>;
 
 // Arrows that point "forward" flip in Arabic (right-to-left).
-const MIRRORED = new Set<IconName>(["forward", "back", "openMaps"]);
+const MIRRORED = new Set<IconName>(["forward", "back", "openMaps", "logOut", "redo", "send"]);
+
+// Filled, these are a white sign in a box. A thick line is clearer.
+const LINES = new Set<IconName>(["gotIt", "add", "minus", "close", "forward", "back", "more", "less", "openList"]);
 
 export type IconName = keyof typeof ICONS | "salinity";
 
@@ -141,7 +166,7 @@ type Props = {
   weight?: "fill" | "regular" | "bold";
 };
 
-export function Icon({ name, size = 24, color, weight = "fill" }: Props) {
+export function Icon({ name, size = 24, color, weight = LINES.has(name) ? "bold" : "fill" }: Props) {
   const { i18n } = useTranslation();
   if (name === "salinity") {
     // No salt picture in Phosphor: a filled salt shaker from Material Community Icons.

@@ -1,7 +1,6 @@
-// Inspector: the report for one request. A map shows the exact square to
-// report on and where he is. First the phone checks he is in that square (location must be on), and only then can he take the photos the admin asked for.
-// Then: which crop he sees, whether two crops are planted (and the second one), and a note.
-// A report waiting for review or approved is shown, not edited; a rejected one says why and is redone.
+// Inspector: the report for one request, in three steps. First the phone checks that the inspector is
+// in the asked square (location must be on); only then can the photos be taken; then the crop seen and
+// a note. A report that waits or is approved is shown, not edited; a rejected one says why and is redone.
 import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
@@ -9,34 +8,47 @@ import * as Location from "expo-location";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
-import { LoadingScreen } from "@/components/Motion";
-import { Button } from "@/components/Button";
+import { Button, ButtonRow, IconButton } from "@/components/Button";
+import { CropField, CropSheet, NOTHING_PLANTED } from "@/components/CropSheet";
+import { ChoiceChips, SwitchRow, TextField } from "@/components/Form";
 import { FormScroll } from "@/components/FormScroll";
-import { Card, ChoiceChips, Notice, SwitchRow, TextField } from "@/components/Form";
-import { CropLabel } from "@/components/CropIcon";
-import { Icon } from "@/components/Icon";
+import { Banner } from "@/components/Label";
+import { Lead } from "@/components/List";
+import { LoadingScreen } from "@/components/Motion";
+import { askFirst } from "@/components/Popup";
+import { WaitsTag } from "@/components/WaitsTag";
 import { StateMessage } from "@/components/StateMessage";
+import { Step } from "@/components/Step";
 import { NEEDS_REPORT } from "@/constants/labels";
-import { colors, fonts, radius, space, touch } from "@/constants/theme";
+import { colors, fonts, mapStyle, space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { openInMaps } from "@/features/fields/advice";
 import { FieldMap } from "@/features/fields/components/FieldMap";
 import { useField } from "@/features/fields/hooks";
+import type { Field } from "@/features/fields/types";
 import { middleOf } from "@/features/moderator/components/farmMapShared";
-import { showMessage } from "@/lib/confirm";
-import { localName } from "@/lib/i18n";
+import { isOffline } from "@/lib/api";
+import { metresFrom } from "@/lib/geo";
 import { shown } from "@/lib/names";
+import { newNumber } from "@/lib/number";
+import { DRAFTS, OFFLINE } from "@/lib/offline/mode";
+import { photoStore } from "@/lib/offline/photoStore";
+import { useWide } from "@/lib/useWide";
+import { drafts, photoName, type Visit } from "./drafts";
 import { useCrops, useMyRequests } from "./hooks";
-import { errorCode, inspectionsRepo, MAX_PHOTO_BYTES, type ReportRequest } from "./inspectionsRepo";
-import { REQUEST_STYLE, squareNumbers } from "./requestStyle";
+import { errorCode, inspectionsRepo, type ReportRequest } from "./inspectionsRepo";
+import { byWhatIsFirst, isToDo, squareNumbers } from "./requestStyle";
+import { OwnersToCall } from "./OwnersToCall";
+import { smallPhoto } from "./smallPhoto";
+import { SentReport } from "./SentReport";
+import { StatusLabel } from "./StatusLabel";
 
-type Photo = { uri: string; base64: string; mime: string };
-type Spot = { lat: number; lng: number; accuracyM: number; distanceM: number; at: number };
+type Photo = { number: string; uri: string };
+type Spot = Visit;
 type SpotState =
-  | { kind: "idle" }
   | { kind: "checking" }
   | { kind: "gpsOff" }
   | { kind: "denied" }
@@ -45,7 +57,7 @@ type SpotState =
   | { kind: "ok"; spot: Spot };
 
 const MAP_HEIGHT = 280;
-const NOTHING = 0; // "nothing planted" in the crop choices
+const LONGEST_SEARCH_MS = 20_000; // without a GPS signal the phone would search for ever
 const SPOT_TOO_OLD_MS = 10 * 60_000; // after 10 minutes, check the location again
 
 export function InspectionFormScreen({ requestId }: { requestId: string }) {
@@ -53,116 +65,186 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
   const router = useRouter();
   const requests = useMyRequests();
   const request = requests.data?.find((r) => r.id === requestId);
-  const { data: field, isPending: fieldPending } = useField(request?.parcelId ?? "");
+  const { data: field, isPending: fieldPending, isError: fieldFailed, refetch: loadField } = useField(request?.parcelId ?? "");
+  const [sent, setSent] = useState<"sent" | "queued" | null>(null);
+  const wide = useWide();
 
   if (requests.isPending || (request && fieldPending)) return <LoadingScreen map />;
+  if (requests.isError)
+    return <StateMessage icon="offline" title={t("inspect.loadErrorTitle")} body={t("inspect.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void requests.refetch()} />;
+  // "Not found" is only said when the backend really answered that.
+  if (request && fieldFailed && !field) return <StateMessage icon="offline" title={t("offline.none")} body={t("inspect.openOnce")} actionLabel={t("common.retry")} onAction={() => void loadField()} />;
   if (!request || !field) return <StateMessage icon="notFound" title={t("inspect.notFoundTitle")} body={t("inspect.notFoundBody")} />;
+  if (sent) return <Sent how={sent} next={[...requests.data].sort(byWhatIsFirst).find((r) => isToDo(r) && r.id !== request.id)} />;
 
-  const s = REQUEST_STYLE[request.status];
-  // The other squares asked on this parcel: one tap away.
-  const numbers = squareNumbers(requests.data ?? []);
-  const here = (requests.data ?? [])
-    .filter((r) => r.parcelId === request.parcelId && r.square)
-    .sort((a, b) => (numbers.get(a.id) ?? 0) - (numbers.get(b.id) ?? 0));
-  const canSend = request.status === "waiting" || request.status === "rejected";
+  const waits = !!request.waits;
+  // The other squares still to visit on this parcel: one tap away.
+  const numbers = squareNumbers(requests.data);
+  const here = requests.data.filter((r) => r.parcelId === request.parcelId && r.square && (isToDo(r) || r.id === request.id)).sort((a, b) => (numbers.get(a.id) ?? 0) - (numbers.get(b.id) ?? 0));
+  const place = request.square ?? field.boundary;
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: colors.page }}>
       <Stack.Screen options={{ title: shown(field.name) }} />
-      <FormScroll contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }}>
-        <View style={{ gap: 2 }}>
-          <AppText variant="title">{field.name}</AppText>
-          <AppText variant="secondary">{request.farmName}</AppText>
-          <CropLabel crop={field.crop} label={t(`crop.${field.crop}`)} />
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md, borderRadius: radius.card, borderWidth: 2, borderColor: s.border, backgroundColor: s.tint }}>
-          <Icon name={s.icon} size={24} color={s.text} />
-          <View style={{ flex: 1 }}>
-            <AppText variant="bodyStrong" color={s.text}>
-              {t(`inspect.state.${request.status}`)}
-            </AppText>
-            <AppText variant="secondary" color={s.text}>
-              {request.status === "rejected"
-                ? request.lastReviewNote
-                  ? t("inspect.rejectedBecause", { reason: request.lastReviewNote })
-                  : t("inspect.rejectedNoReason")
-                : t(`inspect.stateHint.${request.status}`, { count: request.photosNeeded })}
-            </AppText>
-          </View>
-        </View>
-        {here.length > 1 ? (
-          <ChoiceChips
-            label={t("inspect.squaresHere", { count: here.length })}
-            value={request.id}
-            onChange={(id) => router.setParams({ id })}
-            choices={here.map((r) => ({
-              value: r.id,
-              label: `${t("inspect.squareN", { n: numbers.get(r.id) })}${r.status === "pending" || r.status === "approved" ? " ✓" : ""}`,
-            }))}
+      <FormScroll contentContainerStyle={{ paddingBottom: 48 }}>
+        <View style={{ height: MAP_HEIGHT }}>
+          <FieldMap
+            field={field}
+            squares={[]}
+            selected={null}
+            onSelect={() => {}}
+            bottomInset={0}
+            marks={[
+              ...here.filter((r) => r.id !== request.id).map((r) => ({ key: r.id, corners: r.square!, color: mapStyle.asked })),
+              ...(request.square ? [{ key: request.id, corners: request.square, color: NEEDS_REPORT.solid }] : []),
+            ]}
+            showMe
           />
-        ) : null}
-        {/* The square to report on, and where he is. */}
-        {request.square ? (
-          <View style={{ gap: space.xs }}>
-            <View style={{ height: MAP_HEIGHT, borderRadius: radius.card, overflow: "hidden", borderWidth: 1, borderColor: colors.border }}>
-              <FieldMap
-                field={field}
-                squares={[]}
-                selected={null}
-                onSelect={() => {}}
-                bottomInset={0}
-                marks={here
-                  .filter((r) => r.id !== request.id)
-                  .map((r) => ({ key: r.id, corners: r.square!, color: "#8A8F94" }))
-                  .concat({ key: request.id, corners: request.square, color: NEEDS_REPORT.solid })}
-                showMe
-              />
-            </View>
-            <AppText variant="caption">{t("inspect.squareHint")}</AppText>
-          </View>
-        ) : null}
-        {/* The way there, in the phone's maps app (as on the farm owner's parcel screen). */}
-        <View style={{ flexDirection: "row" }}>
-          <Button label={t("field.openInMaps")} icon="openMaps" kind="secondary" hint={t("field.openInMapsHint")} onPress={() => void openInMaps(middleOf(request.square ?? field.boundary), field.name)} />
         </View>
-        {canSend ? <ReportForm key={request.id} request={request} /> : null}
+        <View style={{ padding: space.lg, gap: 20 }}>
+          <AppText variant="secondary">
+            {[request.farmName, request.square ? t("inspect.squareN", { n: numbers.get(request.id) }) : t("inspect.wholeParcel")].join(" · ")}
+          </AppText>
+          {here.length > 1 ? (
+            <ChoiceChips
+              label={t("inspect.squaresHere", { count: here.length })}
+              value={request.id}
+              onChange={(id) => router.setParams({ id })}
+              choices={here.map((r) => ({ value: r.id, label: t("inspect.squareN", { n: numbers.get(r.id) }) }))}
+            />
+          ) : null}
+          {request.status === "rejected" ? (
+            <Banner written tone="danger" icon="redo" title={t("inspect.redoTitle")} body={request.lastReviewNote ? t("inspect.redoReason", { reason: request.lastReviewNote }) : undefined} />
+          ) : null}
+          {isToDo(request) && wide ? (
+            <Banner icon="phone" title={t("inspect.onPhone")} body={t("inspect.onPhoneBody")} />
+          ) : isToDo(request) ? (
+            <ReportForm key={request.id} request={request} onDirections={() => void openInMaps(middleOf(place), field.name)} field={field} onSent={setSent} />
+          ) : (
+            <View style={{ gap: space.md }}>
+              {waits ? <WaitsTag /> : <StatusLabel status={request.status} />}
+              <AppText variant="body">{t(waits ? "queue.waits" : `inspect.stateHint.${request.status}`)}</AppText>
+              <SentReport request={request} />
+              {request.status === "cancelled" ? <Button label={t("inspect.toList")} kind="secondary" onPress={() => router.dismissTo("/")} inline /> : null}
+            </View>
+          )}
+        </View>
       </FormScroll>
-    </>
+    </View>
   );
 }
 
-function ReportForm({ request }: { request: ReportRequest }) {
+/** After sending: what happens now, and the next place to go. */
+function Sent({ how, next }: { how: "sent" | "queued"; next?: ReportRequest }) {
   const { t } = useTranslation();
   const router = useRouter();
+  return (
+    <View style={{ flex: 1, padding: space.xl, gap: space.lg, justifyContent: "center", backgroundColor: colors.page }}>
+      <Stack.Screen options={{ title: "" }} />
+      <Lead icon="healthy" tone="success" size={76} />
+      <AppText variant="title" accessibilityRole="header">
+        {t(how === "sent" ? "inspect.savedTitle" : "inspect.queuedTitle")}
+      </AppText>
+      <AppText variant="body" color={colors.textSecondary}>
+        {t(how === "sent" ? "inspect.savedBody" : "inspect.queuedBody")}
+      </AppText>
+      {how === "queued" ? <Banner tone="success" icon="phone" title={t("inspect.safeHere")} body={t("inspect.safeHereBody")} /> : null}
+      <View style={{ gap: space.sm }}>
+        {next ? (
+          <ButtonRow>
+            <Button label={t("inspect.nextPlace", { name: next.parcelName })} onPress={() => router.replace({ pathname: "/inspect/[id]", params: { id: next.id } })} />
+          </ButtonRow>
+        ) : null}
+        <ButtonRow>
+          <Button label={t("inspect.toList")} kind={next ? "quiet" : "primary"} onPress={() => router.dismissTo("/")} />
+        </ButtonRow>
+      </View>
+    </View>
+  );
+}
+
+function ReportForm({ request, field, onDirections, onSent }: { request: ReportRequest; field: Field; onDirections: () => void; onSent: (how: "sent" | "queued") => void }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { profile } = useAuth();
   const crops = useCrops();
 
-  const [spot, setSpot] = useState<SpotState>({ kind: "idle" });
+  // What was done before, here or before the app was closed.
+  const [before] = useState(() => drafts.of(request.id));
+  const [spot, setSpot] = useState<SpotState>({ kind: "checking" });
+  const [visit, setVisit] = useState<Visit | null>(before?.visit ?? null); // where the photos were taken
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [cropId, setCropId] = useState<number | null>(null);
-  const [twoCrops, setTwoCrops] = useState(false);
-  const [secondCropId, setSecondCropId] = useState<number | null>(null);
-  const [note, setNote] = useState("");
+  const [cropId, setCropId] = useState<number | null>(before?.cropId ?? null);
+  const [twoCrops, setTwoCrops] = useState(before?.twoCrops ?? false);
+  const [secondCropId, setSecondCropId] = useState<number | null>(before?.secondCropId ?? null);
+  const [note, setNote] = useState(before?.note ?? "");
+  const [picking, setPicking] = useState<"first" | "second" | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const started = useRef(false);
+  const [number] = useState(() => before?.number ?? newNumber()); // of this report: sending it again after a lost answer counts once
+  const [ready4draft, setReady4draft] = useState(!before); // the kept photos are back
+  const gone = useRef(false); // sent or thrown away: no draft any more
 
-  const checkLocation = async () => {
-    setSpot({ kind: "checking" });
+  // The kept photos come back.
+  useEffect(() => {
+    if (!before) return;
+    let here = true;
+    void Promise.all(before.photos.map(async (n) => ({ number: n, base64: await photoStore.get(photoName(n)) }))).then((list) => {
+      if (!here) return;
+      setPhotos(list.flatMap((p) => (p.base64 ? [{ number: p.number, uri: `data:image/jpeg;base64,${p.base64}` }] : [])));
+      setReady4draft(true);
+    });
+    return () => {
+      here = false;
+    };
+  }, [before]);
+  // Everything is kept as it is made.
+  const begun = photos.length > 0 || cropId !== null || note.trim() !== "";
+  useEffect(() => {
+    if (!ready4draft || gone.current) return;
+    if (begun) drafts.save({ request: request.id, parcel: request.parcelName, number, photos: photos.map((p) => p.number), visit, cropId, twoCrops, secondCropId, note });
+    else if (drafts.of(request.id)) void drafts.remove(request.id, true);
+  }, [begun, ready4draft, request.id, request.parcelName, number, photos, visit, cropId, twoCrops, secondCropId, note]);
+
+  const place = request.square ?? field.boundary;
+  /** The backend checks the place. Without internet the phone does it itself; the backend checks again later. */
+  const checkPlace = async (lat: number, lng: number, accuracyM: number) => {
     try {
-      if (!(await Location.hasServicesEnabledAsync())) return setSpot({ kind: "gpsOff" });
+      return await inspectionsRepo.checkSpot(request.id, lat, lng, accuracyM);
+    } catch (e) {
+      if (!OFFLINE || !isOffline(e)) throw e;
+      const distanceM = metresFrom({ latitude: lat, longitude: lng }, place);
+      const allowedM = request.square ? Math.min(15, Math.max(5, accuracyM)) : 30; // the same rule as in the backend
+      return { distanceM, allowedM, ok: distanceM <= allowedM };
+    }
+  };
+  const checkLocation = async (): Promise<Spot | null> => {
+    setSpot({ kind: "checking" });
+    const answer = (s: SpotState) => {
+      setSpot(s);
+      return s.kind === "ok" ? s.spot : null;
+    };
+    try {
+      if (!(await Location.hasServicesEnabledAsync())) return answer({ kind: "gpsOff" });
       const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted) return setSpot({ kind: "denied" });
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest });
+      if (!perm.granted) return answer({ kind: "denied" });
+      const pos = await Promise.race([
+        Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Highest,
+          mayShowUserSettingsDialog: false, // no second question from Google: outside, the GPS alone is exact enough
+        }),
+        new Promise<null>((done) => setTimeout(() => done(null), LONGEST_SEARCH_MS)),
+      ]);
+      if (!pos) return answer({ kind: "failed" });
       const accuracyM = pos.coords.accuracy ?? 50;
-      const check = await inspectionsRepo.checkSpot(request.id, pos.coords.latitude, pos.coords.longitude, accuracyM);
-      if (!check) return setSpot({ kind: "failed" });
-      if (!check.ok) return setSpot({ kind: "tooFar", distanceM: check.distanceM, allowedM: check.allowedM });
-      setSpot({ kind: "ok", spot: { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracyM, distanceM: check.distanceM, at: Date.now() } });
+      const check = await checkPlace(pos.coords.latitude, pos.coords.longitude, accuracyM);
+      if (!check) return answer({ kind: "failed" });
+      if (!check.ok) return answer({ kind: "tooFar", distanceM: check.distanceM, allowedM: check.allowedM });
+      return answer({ kind: "ok", spot: { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracyM, distanceM: check.distanceM, at: new Date().toISOString(), notReal: pos.mocked === true } });
     } catch (e) {
       // Some phones throw instead of answering "off" when location services are off.
-      setSpot({ kind: /location.*(off|disabled|unavailable)/i.test(errorCode(e)) ? "gpsOff" : "failed" });
+      return answer({ kind: /location.*(off|disabled|unavailable)/i.test(errorCode(e)) ? "gpsOff" : "failed" });
     }
   };
 
@@ -174,199 +256,183 @@ function ReportForm({ request }: { request: ReportRequest }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const atParcel = spot.kind === "ok";
+  const havePhotos = photos.length === request.photosNeeded;
+  const here = spot.kind === "ok";
+  const atParcel = here || (havePhotos && !!visit); // with all photos taken there, the rest can be written anywhere
 
   const takePhoto = async () => {
     setPhotoError(null);
+    let at = spot.kind === "ok" ? spot.spot : null;
+    if (!at || Date.now() - Date.parse(at.at) > SPOT_TOO_OLD_MS) at = await checkLocation();
+    if (!at) return;
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) return setPhotoError(t("inspect.cameraDenied"));
-    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.5, base64: true, exif: false });
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 1, exif: false });
     if (result.canceled || !result.assets[0]) return;
-    const a = result.assets[0];
-    if (!a.base64) return setPhotoError(t("inspect.photoFailed"));
-    if (a.base64.length * 0.75 > MAX_PHOTO_BYTES) return setPhotoError(t("inspect.photoTooBig"));
-    setPhotos((list) => [...list, { uri: a.uri, base64: a.base64!, mime: a.mimeType ?? "image/jpeg" }].slice(0, request.photosNeeded));
+    try {
+      const small = await smallPhoto(result.assets[0]);
+      const photo = { number: newNumber(), uri: `data:image/jpeg;base64,${small.base64}` };
+      await photoStore.put(photoName(photo.number), small.base64);
+      setVisit({ ...at, at: new Date().toISOString() });
+      setPhotos((list) => [...list, photo].slice(0, request.photosNeeded));
+    } catch {
+      setPhotoError(t("inspect.photoFailed"));
+    }
   };
 
-  const cropChoices = [
-    ...(crops.data ?? []).map((c) => ({ value: c.id, label: c.crop === "none" ? localName(c.nameEn, c.nameAr) : t(`crop.${c.crop}`) })),
-    { value: NOTHING, label: t("inspect.nothingPlanted") },
-  ];
-  const secondChoices = cropChoices.filter((c) => c.value !== NOTHING && c.value !== cropId);
-  const cropOk = cropId != null && (!twoCrops || (cropId !== NOTHING && secondCropId != null));
-  const ready = atParcel && photos.length === request.photosNeeded && cropOk && !saving;
+  const choices = [...(crops.data ?? []), { id: NOTHING_PLANTED, crop: "none" as const, nameEn: "", nameAr: "" }];
+  const cropOk = cropId != null && (!twoCrops || (cropId !== NOTHING_PLANTED && secondCropId != null));
+  const ready = atParcel && havePhotos && cropOk && !saving;
 
   const send = async () => {
-    if (spot.kind !== "ok" || !profile || cropId == null) return;
-    if (Date.now() - spot.spot.at > SPOT_TOO_OLD_MS) {
-      setSaveError(t("inspect.locationOld"));
-      void checkLocation();
-      return;
-    }
+    if (!visit || !profile || cropId == null) return;
     setSaving(true);
     setSaveError(null);
+    gone.current = true;
     try {
-      const paths: string[] = [];
-      for (const p of photos) paths.push(await inspectionsRepo.uploadPhoto(profile.id, p.base64, p.mime));
-      await inspectionsRepo.submitReport({
+      const how = await inspectionsRepo.submitReport({
         requestId: request.id,
-        lat: spot.spot.lat,
-        lng: spot.spot.lng,
-        accuracyM: spot.spot.accuracyM,
-        cropId: cropId === NOTHING ? null : cropId,
+        about: request.parcelName,
+        inspectorId: profile.id,
+        number,
+        lat: visit.lat,
+        lng: visit.lng,
+        accuracyM: visit.accuracyM,
+        madeAt: visit.at,
+        notReal: visit.notReal,
+        cropId: cropId === NOTHING_PLANTED ? null : cropId,
         secondCropId: twoCrops ? secondCropId : null,
         note,
-        photoPaths: paths,
+        photos: photos.map((p) => ({ number: p.number, name: photoName(p.number) })),
       });
+      await drafts.remove(request.id, false);
+      onSent(how);
       await queryClient.invalidateQueries({ queryKey: ["requests"] });
       await queryClient.invalidateQueries({ queryKey: ["inspections"] });
-      showMessage(t("inspect.savedTitle"), t("inspect.savedBody"));
-      if (router.canGoBack()) router.back();
-      else router.replace("/");
     } catch (e) {
+      gone.current = false;
       const code = errorCode(e);
-      setSaveError(
-        code === "photo_too_big"
-          ? t("inspect.photoTooBig")
-          : code === "too_far"
-            ? t("inspect.tooFarSave")
-            : code === "already_sent"
-              ? t("inspect.alreadySent")
-              : t("inspect.saveFailed"),
-      );
+      if (code === "cancelled" || code === "not_found") void queryClient.invalidateQueries({ queryKey: ["requests"] }); // the page then says so
+      setSaveError(t(code === "too_far" ? "inspect.tooFarSave" : code === "already_sent" ? "inspect.alreadySent" : "inspect.saveFailed"));
     } finally {
       setSaving(false);
     }
   };
+  const throwAway = () =>
+    askFirst({
+      tone: "danger",
+      icon: "close",
+      title: t("inspect.discardTitle"),
+      body: t("inspect.discardBody", { count: photos.length }),
+      yes: t("inspect.discard"),
+      no: t("inspect.keepDraft"),
+      onYes: () => {
+        setPhotos([]);
+        setVisit(null);
+        setCropId(null);
+        setTwoCrops(false);
+        setSecondCropId(null);
+        setNote("");
+      },
+    });
+  const removePhoto = (i: number) => {
+    void photoStore.remove(photoName(photos[i].number));
+    if (photos.length === 1) setVisit(null);
+    setPhotos((list) => list.filter((_, j) => j !== i));
+  };
 
+  const where = request.square ? "square" : "parcel"; // the words name the place that was asked for
   return (
     <>
-      {/* 1. Location */}
-      <Card>
-        <StepTitle n={1} title={t("inspect.step.location")} done={atParcel} />
-        <SpotMessage spot={spot} square={!!request.square} />
-        {spot.kind !== "ok" && spot.kind !== "checking" ? (
-          <View style={{ flexDirection: "row" }}>
-            <Button label={t("inspect.checkAgain")} icon="gps" kind="secondary" onPress={() => void checkLocation()} />
+      <Step n={1} title={t(`inspect.goTo.${where}`)} state={atParcel ? "done" : "now"}>
+        {here || !atParcel ? <SpotMessage spot={spot} where={where} /> : <AppText variant="secondary">{t("inspect.wasThere")}</AppText>}
+        {atParcel || spot.kind === "checking" ? null : (
+          <ButtonRow>
+            <Button label={t(spot.kind === "tooFar" ? "inspect.here" : "inspect.checkAgain")} icon="gps" small onPress={() => void checkLocation()} />
+            <Button label={t("inspect.directions")} icon="openMaps" kind="secondary" small onPress={onDirections} />
+          </ButtonRow>
+        )}
+      </Step>
+
+      <OwnersToCall requestId={request.id} />
+
+      <Step n={2} title={t("inspect.step.photos", { count: request.photosNeeded })} state={!atParcel ? "locked" : havePhotos ? "done" : "now"} why={t("inspect.photosLocked")}>
+        {photos.length > 0 ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+            {photos.map((p, i) => (
+              <View key={p.uri + i}>
+                <Image source={{ uri: p.uri }} style={{ width: 92, height: 112, borderRadius: 10 }} contentFit="cover" accessibilityLabel={t("inspect.photoN", { n: i + 1 })} />
+                <View style={{ position: "absolute", top: 0, end: 0 }}>
+                  <IconButton icon="close" label={t("inspect.removePhoto", { n: i + 1 })} size={18} color={mapStyle.tagText} fill={mapStyle.tag} onPress={() => removePhoto(i)} />
+                </View>
+              </View>
+            ))}
           </View>
         ) : null}
-      </Card>
-
-      {/* 2. Photos: only once he is at the parcel */}
-      <Card>
-        <StepTitle n={2} title={t("inspect.step.photos", { count: request.photosNeeded })} done={photos.length === request.photosNeeded} />
-        {!atParcel ? (
-          <AppText variant="secondary">{t("inspect.photosLocked")}</AppText>
-        ) : (
-          <>
-            <AppText variant="secondary">{t("inspect.photoHint")}</AppText>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-              {photos.map((p, i) => (
-                <View key={p.uri + i}>
-                  <Image source={{ uri: p.uri }} style={{ width: 96, height: 96, borderRadius: radius.card }} contentFit="cover" accessibilityLabel={t("inspect.photoN", { n: i + 1 })} />
-                  <Pressable
-                    onPress={() => setPhotos((list) => list.filter((_, j) => j !== i))}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("inspect.removePhoto", { n: i + 1 })}
-                    style={{ position: "absolute", top: -10, end: -10, width: touch.min - 8, height: touch.min - 8, alignItems: "center", justifyContent: "center" }}
-                  >
-                    <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
-                      <Icon name="close" size={16} color={colors.text} />
-                    </View>
-                  </Pressable>
-                </View>
-              ))}
-            </View>
-            {photos.length < request.photosNeeded ? (
-              <View style={{ flexDirection: "row" }}>
-                <Button
-                  label={t("inspect.takePhotoN", { n: photos.length + 1, total: request.photosNeeded })}
-                  icon="camera"
-                  onPress={() => void takePhoto()}
-                />
-              </View>
-            ) : null}
-            {photoError ? <Notice tone="warning" text={photoError} /> : null}
-          </>
+        {havePhotos ? null : (
+          <ButtonRow>
+            <Button label={t("inspect.takePhotoN", { n: photos.length + 1, total: request.photosNeeded })} icon="camera" onPress={() => void takePhoto()} />
+          </ButtonRow>
         )}
-      </Card>
+        {photoError ? <Banner tone="danger" title={photoError} /> : null}
+      </Step>
 
-      {/* 3. What he sees */}
-      <Card>
-        <StepTitle n={3} title={t("inspect.step.report")} done={cropOk} />
-        <ChoiceChips
-          label={t("inspect.cropSeen")}
-          value={cropId}
-          onChange={(v) => {
-            setCropId(v);
-            if (v === NOTHING) setTwoCrops(false);
-            if (v === secondCropId) setSecondCropId(null);
-          }}
-          choices={cropChoices}
-        />
-        {cropId !== NOTHING ? <SwitchRow label={t("inspect.twoCrops")} value={twoCrops} onChange={setTwoCrops} /> : null}
-        {twoCrops ? <ChoiceChips label={t("inspect.secondCrop")} value={secondCropId} onChange={setSecondCropId} choices={secondChoices} /> : null}
+      <Step n={3} title={t("inspect.sayWhat")} state={!atParcel || !havePhotos ? "locked" : cropOk ? "done" : "now"} why={atParcel ? t("inspect.sayLocked") : undefined}>
+        <CropField label={t("inspect.cropSeen")} crops={choices} value={cropId} placeholder={t("inspect.chooseCrop")} onPress={() => setPicking("first")} />
+        {cropId != null && cropId !== NOTHING_PLANTED ? <SwitchRow label={t("inspect.twoCrops")} value={twoCrops} onChange={setTwoCrops} /> : null}
+        {twoCrops ? <CropField label={t("inspect.secondCrop")} crops={choices} value={secondCropId} placeholder={t("inspect.chooseCrop")} onPress={() => setPicking("second")} /> : null}
         <TextField label={t("inspect.note")} placeholder={t("inspect.notePlaceholder")} value={note} onChangeText={setNote} maxLength={500} multiline />
-      </Card>
+      </Step>
 
-      {saveError ? <Notice tone="warning" text={saveError} /> : null}
-      {!ready && !saving ? <AppText variant="caption">{t("inspect.finishSteps")}</AppText> : null}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-        <Button label={saving ? t("inspect.saving") : t("inspect.save")} icon="upload" onPress={() => void send()} disabled={!ready} />
-        {saving ? <ActivityIndicator color={colors.brand} /> : null}
-      </View>
+      {saveError ? <Banner tone="danger" title={saveError} /> : null}
+      {begun ? (
+        <View style={{ gap: space.xs }}>
+          {DRAFTS ? <AppText variant="caption">{t("inspect.draftKept")}</AppText> : null}
+          <Button label={t("inspect.discard")} icon="close" kind="dangerQuiet" small inline onPress={throwAway} disabled={saving} />
+        </View>
+      ) : null}
+      {havePhotos && atParcel ? (
+        <ButtonRow>
+          <Button label={saving ? t("inspect.saving") : t("inspect.save")} icon="send" onPress={() => void send()} disabled={!ready} />
+        </ButtonRow>
+      ) : null}
+
+      <CropSheet
+        visible={picking !== null}
+        title={t(picking === "second" ? "inspect.whichSecond" : "inspect.whichCrop")}
+        crops={picking === "second" ? choices.filter((c) => c.id !== NOTHING_PLANTED && c.id !== cropId) : choices}
+        value={picking === "second" ? secondCropId : cropId}
+        onClose={() => setPicking(null)}
+        onPick={(id) => {
+          if (picking === "second") setSecondCropId(id);
+          else {
+            setCropId(id);
+            if (id === NOTHING_PLANTED) setTwoCrops(false);
+            if (id === secondCropId) setSecondCropId(null);
+          }
+          setPicking(null);
+        }}
+      />
     </>
   );
 }
 
-function StepTitle({ n, title, done }: { n: number; title: string; done: boolean }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-      <View
-        style={{
-          width: 30,
-          height: 30,
-          borderRadius: 15,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: done ? colors.brand : colors.placeholder,
-        }}
-      >
-        {done ? <Icon name="done" size={18} color={colors.onBrand} /> : <AppText style={{ fontFamily: fonts.semibold }}>{n}</AppText>}
-      </View>
-      <AppText variant="section" style={{ flex: 1 }}>
-        {title}
-      </AppText>
-    </View>
-  );
-}
-
-function SpotMessage({ spot, square }: { spot: SpotState; square: boolean }) {
+function SpotMessage({ spot, where }: { spot: SpotState; where: "square" | "parcel" }) {
   const { t } = useTranslation();
-  const where = square ? "square" : "parcel"; // the words name the place he was asked to go to
-  switch (spot.kind) {
-    case "idle":
-    case "checking":
-      return (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <ActivityIndicator color={colors.brand} />
-          <AppText variant="secondary">{t("inspect.locating")}</AppText>
-        </View>
-      );
-    case "gpsOff":
-      return <Notice tone="warning" text={t("inspect.gpsOff")} />;
-    case "denied":
-      return <Notice tone="warning" text={t("inspect.locationDenied")} />;
-    case "failed":
-      return <Notice tone="warning" text={t("inspect.locationFailed")} />;
-    case "tooFar":
-      return <Notice tone="warning" text={t(`inspect.tooFar.${where}`, { m: Math.round(spot.distanceM), allowed: Math.round(spot.allowedM) })} />;
-    case "ok":
-      return (
-        <Notice
-          tone="success"
-          text={spot.spot.distanceM < 0.5 ? t(`inspect.inside.${where}`) : t("inspect.nearEdge", { m: Math.round(spot.spot.distanceM) })}
-        />
-      );
-  }
+  if (spot.kind === "checking")
+    return (
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+        <ActivityIndicator color={colors.brand} />
+        <AppText variant="secondary">{t("inspect.locating")}</AppText>
+      </View>
+    );
+  if (spot.kind === "ok")
+    return (
+      <AppText variant="secondary" color={colors.successText} style={{ fontFamily: fonts.semibold }}>
+        {spot.spot.distanceM < 0.5 ? t(`inspect.inside.${where}`) : t("inspect.nearEdge", { m: Math.round(spot.spot.distanceM) })}
+      </AppText>
+    );
+  if (spot.kind === "tooFar")
+    return <AppText variant="body">{t(`inspect.tooFar.${where}`, { m: Math.round(spot.distanceM), allowed: Math.round(spot.allowedM) })}</AppText>;
+  return <Banner tone="warning" icon="gps" title={t(spot.kind === "gpsOff" ? "inspect.gpsOff" : spot.kind === "denied" ? "inspect.locationDenied" : "inspect.locationFailed")} />;
 }

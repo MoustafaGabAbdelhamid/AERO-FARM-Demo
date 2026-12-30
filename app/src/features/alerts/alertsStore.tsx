@@ -1,6 +1,6 @@
-// The farm owner's alerts, from the database (table alerts). They are made automatically when
-// a new satellite week arrives: "not healthy" now, or "may not be healthy next week".
-// "I did it" saves the time in read_at, so it is kept on every phone and the moderator can see it.
+// The farm owner's alerts: at most one open alert for a parcel. It follows the newest clear picture, and
+// closes by itself when the parcel is healthy again.
+// "I did it" saves the time, so it is kept on every phone and the moderator can see it.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
@@ -9,28 +9,20 @@ import { useAuth } from "@/features/auth/authStore";
 import { useFields } from "@/features/fields/hooks";
 import { toCause } from "@/features/fields/fieldsRepo";
 import type { Cause, Field } from "@/features/fields/types";
-import { supabase } from "@/lib/supabase";
-
-export type AlertKind = "now_not_healthy" | "forecast_not_healthy";
+import { tell } from "@/components/Popup";
+import { api, type ApiError } from "@/lib/api";
+import { make } from "@/lib/offline/outbox";
+import i18n from "@/lib/i18n";
 
 export type Alert = {
   id: string;
-  kind: AlertKind;
-  date: string; // satellite picture date of the week the alert is about
+  date: string; // the picture the alert is about
   field: Field;
   status: Status;
   cause?: Cause; // the main reason when the alert was made
 };
 
-type Row = {
-  id: string;
-  parcel_id: string;
-  kind: AlertKind;
-  main_cause: string | null;
-  created_at: string;
-  read_at: string | null;
-  weekly_runs: { picture_date: string | null; week_start: string } | null;
-};
+type Row = { waits?: boolean; id: string; parcel: string; cause: string | null; picture: string; madeAt: string; doneAt: string | null; betterAt: string | null };
 
 export function useAlertRows() {
   const { profile } = useAuth();
@@ -39,64 +31,57 @@ export function useAlertRows() {
     queryKey: ["alerts", profile?.id],
     enabled: isOwner,
     refetchInterval: 5 * 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("alerts")
-        .select("id, parcel_id, kind, main_cause, created_at, read_at, weekly_runs(picture_date, week_start)")
-        .eq("owner_id", profile!.id)
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (error) throw error;
-      return (data ?? []) as unknown as Row[];
-    },
+    queryFn: async () => (await api.get<{ alerts: Row[] }>("/alerts")).alerts,
   });
 }
 
-/** New alerts (newest first), done alerts with their done day, and ways to mark done or undo. */
+/** Open alerts (newest first), closed ones with their day, and ways to mark done or undo. */
 export function useAlerts() {
-  const { data: rows } = useAlertRows();
+  const { data: rows, isPending, isError, refetch } = useAlertRows();
   const { data: fields } = useFields();
   const queryClient = useQueryClient();
 
   const setRead = useMutation({
-    mutationFn: async ({ id, read }: { id: string; read: boolean }) => {
-      const { error } = await supabase
-        .from("alerts")
-        .update({ read_at: read ? new Date().toISOString() : null })
-        .eq("id", id);
-      if (error) throw error;
+    mutationFn: ({ id, read }: { id: string; read: boolean }) => {
+      const parcel = fields?.find((f) => f.id === rows?.find((r) => r.id === id)?.parcel);
+      return make({ kind: "alert", about: parcel?.name ?? "", method: "PUT", path: `/alerts/${id}`, body: { done: read, at: new Date().toISOString() } });
     },
     onMutate: async ({ id, read }) => {
       // Move it at once; the database follows.
       queryClient.setQueriesData<Row[]>({ queryKey: ["alerts"] }, (old) =>
-        old?.map((r) => (r.id === id ? { ...r, read_at: read ? new Date().toISOString() : null } : r)),
+        old?.map((r) => (r.id === id ? { ...r, doneAt: read ? new Date().toISOString() : null } : r)),
       );
     },
+    // Too old to send: the update page says that by itself.
+    onError: (e) => (e as ApiError).status !== 426 && tell({ tone: "danger", icon: "critical", title: i18n.t("alerts.notSaved") }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["alerts"] }),
   });
 
   return useMemo(() => {
     const fieldById = new Map((fields ?? []).map((f) => [f.id, f]));
-    const all: (Alert & { readAt: string | null })[] = [];
+    const all: (Alert & { doneAt: string | null; betterAt: string | null; waits: boolean })[] = [];
     for (const r of rows ?? []) {
-      const field = fieldById.get(r.parcel_id);
+      const field = fieldById.get(r.parcel);
       if (!field) continue;
       all.push({
         id: r.id,
-        kind: r.kind,
-        date: r.weekly_runs?.picture_date ?? r.weekly_runs?.week_start ?? r.created_at.slice(0, 10),
+        date: r.picture,
         field,
-        // The colour follows the parcel's score today; a forecast has no score.
-        status: r.kind === "now_not_healthy" && needsAttention(field.status.today) ? field.status.today : "stressed",
-        cause: toCause(r.main_cause),
-        readAt: r.read_at,
+        status: needsAttention(field.status.today) ? field.status.today : "stressed",
+        cause: toCause(r.cause),
+        doneAt: r.doneAt,
+        betterAt: r.betterAt,
+        waits: !!r.waits,
       });
     }
     return {
-      fresh: all.filter((a) => !a.readAt),
-      done: all.filter((a) => a.readAt).map((a) => ({ alert: a as Alert, doneOn: a.readAt!.slice(0, 10) })),
+      isPending,
+      isError,
+      refetch,
+      fresh: all.filter((a) => !a.doneAt && !a.betterAt),
+      done: all.filter((a) => a.doneAt || a.betterAt).map((a) => ({ alert: a as Alert, doneOn: (a.doneAt ?? a.betterAt)!.slice(0, 10), better: !a.doneAt, waits: a.waits })),
       markDone: (id: string) => setRead.mutate({ id, read: true }),
       undoDone: (id: string) => setRead.mutate({ id, read: false }),
     };
-  }, [rows, fields, setRead]);
+  }, [rows, fields, setRead, isPending, isError, refetch]);
 }

@@ -1,43 +1,25 @@
-// Names are typed in Arabic (farms, parcels, people, sensors). In English the app shows them in
-// English letters: first the admin's own fix if there is one, else a built-in conversion:
-//   مزرعة الأمل -> Al-Amal Farm      أرض ٦ -> Land 6      محمد علي -> Mohamed Ali
+// Names are typed in Arabic (farms, parcels, people, sensors). In English the app shows them in English
+// letters: the English the admin gave to that very thing, else a built-in conversion:
+//   مزرعة الأمل -> Al-Amal Farm      أرض ٦ -> Parcel 6      محمد علي -> Mohamed Ali
 // Nothing is sent outside the app.
-import { useSyncExternalStore } from "react";
-
 import i18n from "./i18n";
 
-// ---- The admin's fixes (Arabic name -> English), loaded from the database after login ----------
-
-let fixes = new Map<string, string>();
-let version = 0;
-const listeners = new Set<() => void>();
-
-export function setNameFixes(rows: { ar: string; en: string }[]) {
-  fixes = new Map(rows.map((r) => [key(r.ar), r.en]));
-  version++;
-  listeners.forEach((l) => l());
-}
-
-/** Redraw when the fixes arrive or change. */
-export function useNameFixesVersion() {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => version,
-  );
-}
+// A name together with its own English, as one text with invisible marks around it. Every page can use it
+// like any other text; shown() picks the right one at the end.
+const EDGE = "\u2063";
+const MIDDLE = "\u2064";
+export const both = (arabic: string, english: string | null | undefined): string => (english ? `${EDGE}${arabic}${MIDDLE}${english}${EDGE}` : arabic);
+const BOTH = new RegExp(`${EDGE}([^${EDGE}${MIDDLE}]*)${MIDDLE}([^${EDGE}]*)${EDGE}`, "g");
 
 // ---- The conversion ---------------------------------------------------------------------------
 
 const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 const westernDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
-/** The same name typed slightly differently (digits, extra spaces, tatweel) finds the same fix. */
-export const key = (s: string) => westernDigits(s).replace(/ـ/g, "").replace(/\s+/g, " ").trim();
+/** The name without differences of typing: digits, extra spaces, tatweel. */
+const key = (s: string) => westernDigits(s).replace(/ـ/g, "").replace(/\s+/g, " ").trim();
 
 // Words with a known English meaning. A "kind" word (farm, garden ...) moves to the end:
-// مزرعة الأمل -> Al-Amal Farm, but أرض ٦ -> Land 6 (a number stays after it).
+// مزرعة الأمل -> Al-Amal Farm, but أرض ٦ -> Parcel 6 (a number stays after it).
 const KIND: Record<string, string> = {
   مزرعة: "Farm",
   المزرعة: "Farm",
@@ -45,8 +27,8 @@ const KIND: Record<string, string> = {
   الحديقة: "Garden",
   حقل: "Field",
   الحقل: "Field",
-  أرض: "Land",
-  ارض: "Land",
+  أرض: "Parcel",
+  ارض: "Parcel",
   قطعة: "Parcel",
   صندوق: "Box",
   جهاز: "Device",
@@ -181,12 +163,6 @@ function wordToEnglish(word: string): string {
   return WORDS[word] ?? KIND[word] ?? spell(word);
 }
 
-/** One Arabic name -> English: the admin's fix, else the built-in guess. */
-export function nameToEnglish(name: string): string {
-  return fixes.get(key(name)) ?? guessEnglish(name);
-}
-
-/** The built-in English for an Arabic name, without the admin's fixes. */
 // Role names made of two words, given in English as one.
 const PHRASES: [string, string][] = [
   ["مالك مزرعة", "Farm Owner"],
@@ -194,11 +170,12 @@ const PHRASES: [string, string][] = [
   ["ملاك المزارع", "Farm Owners"],
 ];
 
+/** The built-in English for an Arabic name. */
 export function guessEnglish(name: string): string {
   const k = key(name);
-  // A repeat mark from the KML import stays as it is: أرض ٦ (2) -> Land 6 (2).
+  // A repeat mark from the KML import stays as it is: أرض ٦ (2) -> Parcel 6 (2).
   const repeat = /\s*\((\d+)\)$/.exec(k);
-  if (repeat) return `${nameToEnglish(k.slice(0, repeat.index))} (${repeat[1]})`;
+  if (repeat) return `${guessEnglish(k.slice(0, repeat.index))} (${repeat[1]})`;
   // Two-word role names come first: مالك مزرعة ١ -> Farm Owner 1.
   for (const [ar, en] of PHRASES) {
     if (k === ar || k.startsWith(ar + " ") || new RegExp(`^${ar}\\d`).test(k)) {
@@ -229,7 +206,7 @@ export function englishNames(text: string): string {
   return text.replace(ARABIC_RUN, (run) => {
     const trimmed = run.trimEnd();
     const tail = run.slice(trimmed.length);
-    return nameToEnglish(trimmed) + tail;
+    return guessEnglish(trimmed) + tail;
   });
 }
 
@@ -244,5 +221,12 @@ const toArabicDigits = (text: string) =>
 
 /** Text as the person should see it in the app language: Arabic digits, or English names. */
 export function shown(text: string): string {
-  return i18n.language === "ar" ? toArabicDigits(text) : englishNames(text);
+  const arabic = i18n.language === "ar";
+  // The admin's English is final: no word of it is converted again.
+  if (!arabic) return englishOf(text);
+  return toArabicDigits(arabicOf(text));
 }
+
+/** Only the Arabic, or only the English, of a name: for files and file names. */
+export const arabicOf = (text: string) => text.replace(BOTH, "$1");
+export const englishOf = (text: string) => text.split(BOTH).map((part, i) => (i % 3 === 0 ? englishNames(part) : i % 3 === 2 ? part : "")).join("");

@@ -1,14 +1,19 @@
 // Satellite map of one field, with every 10 m square coloured by its status.
 // The map stays on the field: dragging or zooming away slides it back.
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { StyleSheet } from "react-native";
+import { Path } from "react-native-svg";
 import MapView, { Polygon, type MapPressEvent } from "react-native-maps";
 
-import { STATUS } from "@/constants/labels";
+import { OwnMap } from "@/components/OwnMap";
+import { STATUS, type Status } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import { nearestSquare, type LatLng } from "@/lib/geo";
-import { keepInside } from "@/lib/mapBounds";
+import { keepInside, startRegion } from "@/lib/mapBounds";
 import { newTapFilter } from "@/lib/mapTaps";
+import { useOwnMap } from "@/lib/ownMap";
+import type { ToScreen } from "@/lib/tiles";
+import { useFarmPicture } from "../useFarmPicture";
 import type { Field, FieldSquare, MapMark } from "../types";
 
 type Props = {
@@ -17,6 +22,7 @@ type Props = {
   selected: FieldSquare | null;
   onSelect: (square: FieldSquare | null) => void;
   bottomInset: number; // space covered by the details panel, so the field is framed above it
+  endInset?: number; // only in the browser
   frameOn?: LatLng[]; // points to zoom to (default: the whole field)
   marks?: MapMark[]; // squares that stand out: chosen ones, or where the inspector must go
   showMe?: boolean; // the person's own position as a dot
@@ -27,9 +33,53 @@ const withAlpha = (hex: string, alpha: number) => {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 };
 
-export function FieldMap({ field, squares, selected, onSelect, bottomInset, frameOn, marks = [], showMe = false }: Props) {
+export function FieldMap(props: Props) {
+  return useOwnMap() ? <OwnFieldMap {...props} /> : <GoogleOrAppleMap {...props} />;
+}
+
+const line = (ring: LatLng[], at: ToScreen) =>
+  `M${ring
+    .map(at)
+    .map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+    .join("L")}Z`;
+
+function OwnFieldMap({ field, squares, selected, onSelect, bottomInset, frameOn, marks = [], showMe }: Props) {
+  const picture = useFarmPicture(field.farmId);
+  const points = useMemo(() => (frameOn && frameOn.length > 0 ? frameOn : field.boundary), [frameOn, field.boundary]);
+  // One path for each colour: far quicker to draw than hundreds of squares.
+  const byStatus = useMemo(() => {
+    const out = new Map<Status, FieldSquare[]>();
+    for (const s of squares) out.set(s.status, [...(out.get(s.status) ?? []), s]);
+    return [...out];
+  }, [squares]);
+  return (
+    <OwnMap
+      points={points}
+      bottomInset={bottomInset}
+      picture={picture}
+      showMe={showMe}
+      onTap={(p) => onSelect(nearestSquare(squares, p) ?? null)}
+      shapes={(at) => (
+        <>
+          {byStatus.map(([status, list]) => (
+            <Path key={status} d={list.map((s) => line(s.corners, at)).join("")} fill={STATUS[status].solid} fillOpacity={status === "noData" ? mapStyle.noDataFillOpacity : mapStyle.fillOpacity} stroke={mapStyle.gridLine} strokeWidth={0.6} />
+          ))}
+          <Path d={line(field.boundary, at)} fill="none" stroke={mapStyle.outerOutline} strokeWidth={5} />
+          <Path d={line(field.boundary, at)} fill="none" stroke={mapStyle.line} strokeWidth={2.5} />
+          {marks.map((m) => (
+            <Path key={m.key} d={line(m.corners, at)} fill={m.color} fillOpacity={0.8} stroke={mapStyle.line} strokeWidth={3} />
+          ))}
+          {selected ? <Path d={line(selected.corners, at)} fill="none" stroke={mapStyle.line} strokeWidth={4} /> : null}
+        </>
+      )}
+    />
+  );
+}
+
+function GoogleOrAppleMap({ field, squares, selected, onSelect, bottomInset, frameOn, marks = [], showMe = false }: Props) {
   const mapRef = useRef<MapView>(null);
   const [isNewTap] = useState(newTapFilter);
+  const [height, setHeight] = useState(0);
 
   const frameField = () =>
     mapRef.current?.fitToCoordinates(frameOn && frameOn.length > 0 ? frameOn : field.boundary, {
@@ -48,9 +98,11 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
       ref={mapRef}
       style={StyleSheet.absoluteFill}
       mapType="satellite"
+      initialRegion={startRegion(field.boundary)}
+      onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
       onMapReady={frameField}
       onPress={handlePress}
-      onRegionChangeComplete={(region) => keepInside(mapRef.current, region, field.boundary)}
+      onRegionChangeComplete={(region) => keepInside(mapRef.current, region, field.boundary, height > 0 ? bottomInset / height : 0)}
       rotateEnabled={false}
       pitchEnabled={false}
       toolbarEnabled={false}
@@ -79,20 +131,17 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
         strokeWidth={5}
         zIndex={2}
       />
-      <Polygon coordinates={field.boundary} fillColor="transparent" strokeColor="#FFFFFF" strokeWidth={2.5} zIndex={3} />
+      <Polygon coordinates={field.boundary} fillColor="transparent" strokeColor={mapStyle.line} strokeWidth={2.5} zIndex={3} />
 
       {marks.map((m) => (
-        <Polygon key={`mark-${m.key}-${m.color}`} coordinates={m.corners} fillColor={withAlpha(m.color, 0.8)} strokeColor="#FFFFFF" strokeWidth={3} zIndex={9} />
+        <Polygon key={`mark-${m.key}-${m.color}`} coordinates={m.corners} fillColor={withAlpha(m.color, 0.8)} strokeColor={mapStyle.line} strokeWidth={3} zIndex={9} />
       ))}
 
       {selected ? (
-        <Polygon
-          coordinates={selected.corners}
-          fillColor="transparent"
-          strokeColor="#FFFFFF"
-          strokeWidth={4}
-          zIndex={10}
-        />
+        <>
+          <Polygon coordinates={selected.corners} fillColor="transparent" strokeColor={mapStyle.outerOutline} strokeWidth={8} zIndex={10} />
+          <Polygon coordinates={selected.corners} fillColor="transparent" strokeColor={mapStyle.line} strokeWidth={4} zIndex={11} />
+        </>
       ) : null}
     </MapView>
   );

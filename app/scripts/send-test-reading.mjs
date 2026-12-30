@@ -1,4 +1,4 @@
-// Pretends to be a sensor box: sends one reading to the iot-ingest server function.
+// Pretends to be a sensor box: sends one reading to the backend.
 // Use it to test the sensor card before the real box is ready, and as the
 // reference for what the box must send. From the app folder:
 //
@@ -6,13 +6,11 @@
 //   node scripts/send-test-reading.mjs            # made-up values
 //   node scripts/send-test-reading.mjs 28 31 60   # soil moisture %, air temp °C, humidity %
 //
-// The device key stays in your terminal. Also set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY
-// (the same two values as in .env.local).
+// The device key stays in your terminal. Also set BACKEND_URL (the backend's address, without /v1).
 
-const URL = process.env.SUPABASE_URL;
-const PUBLISHABLE = process.env.SUPABASE_PUBLISHABLE_KEY;
-if (!URL || !PUBLISHABLE) {
-  console.error("Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY first.");
+const URL = process.env.BACKEND_URL;
+if (!URL) {
+  console.error("Set BACKEND_URL first.");
   process.exit(1);
 }
 const KEY = process.env.DEVICE_KEY;
@@ -29,9 +27,9 @@ const reading = {
   battery_v: 3.9,
 };
 
-const res = await fetch(`${URL}/functions/v1/iot-ingest`, {
+const res = await fetch(`${URL}/v1/readings`, {
   method: "POST",
-  headers: { apikey: PUBLISHABLE, "x-device-key": KEY, "Content-Type": "application/json" },
+  headers: { "x-device-key": KEY, "Content-Type": "application/json" },
   body: JSON.stringify(reading),
 });
 console.log(res.status, await res.text(), reading);

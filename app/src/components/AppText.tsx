@@ -1,12 +1,12 @@
 // All text in the app goes through this, so the font, sizes and font-scaling cap are applied everywhere.
-import { Children, type ReactNode } from "react";
+import { Children, type ComponentRef, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, Text, type TextProps } from "react-native";
+import { Platform, StyleSheet, Text, type TextProps } from "react-native";
 
 import { colors, fonts, fontSize, lineHeight, maxFontScale } from "@/constants/theme";
-import { shown, useNameFixesVersion } from "@/lib/names";
+import { shown } from "@/lib/names";
 
-type Variant = "title" | "section" | "body" | "bodyStrong" | "secondary" | "caption";
+type Variant = "title" | "section" | "body" | "bodyStrong" | "secondary" | "caption" | "small";
 
 // The colour is a palette name, looked up while drawing, so light / dark mode applies.
 const VARIANTS: Record<Variant, { size: number; font: string; color: "text" | "textSecondary" }> = {
@@ -16,11 +16,12 @@ const VARIANTS: Record<Variant, { size: number; font: string; color: "text" | "t
   bodyStrong: { size: fontSize.body, font: fonts.semibold, color: "text" },
   secondary: { size: fontSize.min, font: fonts.regular, color: "textSecondary" },
   caption: { size: fontSize.caption, font: fonts.regular, color: "textSecondary" },
+  small: { size: fontSize.small, font: fonts.regular, color: "textSecondary" },
 };
 
 // raw: show the text exactly as given (no Arabic digits, no English names), e.g. the word "العربية"
 // on the language button, which must read the same in both languages.
-type Props = TextProps & { variant?: Variant; color?: string; raw?: boolean };
+type Props = TextProps & { variant?: Variant; color?: string; raw?: boolean; ref?: Ref<ComponentRef<typeof Text>> };
 
 // An invisible right-to-left mark: a line that starts with an English name (a farm called
 // "Al-Amal Farm · 12 قطعة") would otherwise be read left-to-right, putting the parts in the wrong order.
@@ -34,7 +35,7 @@ export function AppText({ variant = "body", color, style, children, raw, ...rest
   const v = VARIANTS[variant];
   const { i18n } = useTranslation();
   const rtl = i18n.language === "ar";
-  useNameFixesVersion(); // redraw when the admin's English name fixes arrive
+  const size = StyleSheet.flatten(style)?.fontSize ?? v.size;
   return (
     <Text
       maxFontSizeMultiplier={maxFontScale}
@@ -42,7 +43,8 @@ export function AppText({ variant = "body", color, style, children, raw, ...rest
         {
           fontFamily: v.font,
           fontSize: v.size,
-          lineHeight: lineHeight(v.size),
+          lineHeight: lineHeight(size, rtl),
+          ...(rtl && size >= 22 ? { paddingBottom: 4 } : null), // the tail of a last ع or ج
           color: color ?? colors[v.color],
           // Phones: no alignment given = the start side of the screen's direction (right in Arabic).
           // ("right" would be wrong there: in a right-to-left screen the phone swaps left and right.)

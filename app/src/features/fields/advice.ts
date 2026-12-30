@@ -8,6 +8,7 @@ import type { IconName } from "@/components/Icon";
 import { needsAttention, stateOf, type Status } from "@/constants/labels";
 import { isStale } from "@/lib/dates";
 import type { LatLng } from "@/lib/geo";
+import { shown } from "@/lib/names";
 import type { Cause, Field } from "./types";
 
 // One picture per problem, so a farm owner who reads little still recognises it.
@@ -39,7 +40,7 @@ export function todoSentence(t: TFunction, field: Field): string {
 /** Opens the phone's maps app at a point, so the farm owner can walk to that exact spot. */
 export function openInMaps(p: LatLng, label: string) {
   const ll = `${p.latitude},${p.longitude}`;
-  const name = encodeURIComponent(label);
+  const name = encodeURIComponent(shown(label));
   const url = Platform.select({
     ios: `http://maps.apple.com/?ll=${ll}&q=${name}`,
     android: `geo:${ll}?q=${ll}(${name})`,

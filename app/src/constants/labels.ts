@@ -55,7 +55,7 @@ export const STATUS: Record<Status, StatusStyle> = {
   // Satellites miss days (clouds). Missing data must never look like Healthy.
   noData: {
     solid: "#8A8F94",
-    tint: "#EFEFEC",
+    tint: "#EBECEA",
     text: "#3F4541",
     border: "#8A8F94",
     dashed: true,
@@ -64,7 +64,7 @@ export const STATUS: Record<Status, StatusStyle> = {
   // Seasonal transition (between crops or seasons). Soil colour, so it never looks like Healthy or like a problem.
   transition: {
     solid: "#A08C68",
-    tint: "#F4EFE6",
+    tint: "#F1EBDF",
     text: "#4A3F2C",
     border: "#8C7A55",
     dashed: false,
@@ -79,14 +79,14 @@ const DARK_CHIPS: Record<Status, { tint: string; text: string }> = {
   watch: { tint: "#3A3214", text: "#F5D86A" },
   stressed: { tint: "#3D2614", text: "#FFB27A" },
   critical: { tint: "#3D1A1A", text: "#FF9C9C" },
-  noData: { tint: "#2A2D30", text: "#C4C8CC" },
+  noData: { tint: "#2A3236", text: "#C4CCD0" },
   transition: { tint: "#332C20", text: "#D8C7A4" },
 };
 
 // An inspector's parcel that still needs a report: blue, so it never looks like a condition
 // (green to red) or like missing satellite data (grey).
-const NEEDS_REPORT_LIGHT = { solid: "#2F7FC1", tint: "#E4EFF9", text: "#174A73", border: "#2F7FC1" };
-const NEEDS_REPORT_DARK = { solid: "#6FA8DC", tint: "#182A3A", text: "#A9CDEE", border: "#6FA8DC" };
+const NEEDS_REPORT_LIGHT = { solid: "#2F7FC1", tint: "#E1EEF9", text: "#174A73", border: "#2F7FC1" };
+const NEEDS_REPORT_DARK = { solid: "#6FA8DC", tint: "#16303F", text: "#A9D3F2", border: "#6FA8DC" };
 export const NEEDS_REPORT: StatusStyle = { ...NEEDS_REPORT_LIGHT, dashed: false, icon: "photo" };
 
 // A report waiting for the admin's review: amber, with an eye.
@@ -97,6 +97,9 @@ export function applyStatusPalette(dark: boolean) {
   Object.assign(IN_REVIEW, { tint: STATUS.watch.tint, text: STATUS.watch.text });
   Object.assign(NEEDS_REPORT, dark ? NEEDS_REPORT_DARK : NEEDS_REPORT_LIGHT);
 }
+
+/** A state's colours on paper: always the light ones. */
+export const printColours = (s: Status) => LIGHT_CHIPS[s];
 
 // Worst first: used to sort fields so problems come to the top.
 export const SEVERITY: Record<Status, number> = {
@@ -119,9 +122,12 @@ export const stateOf = (s: Status): HealthState =>
 const LOW_HEALTHY = 60;
 const VERY_LOW = 30;
 
-/** The model's state and score -> the colour to show. */
-export function statusOf(state: string | null | undefined, score?: number | null): Status {
-  if (state === "healthy") return score != null && score < LOW_HEALTHY ? "watch" : "healthy";
-  if (state === "not_healthy") return score != null && score < VERY_LOW ? "critical" : "stressed";
+/**
+ * The model's state and score -> the colour to show. Farm owners get no score, only the level that the
+ * backend makes from it with the same limits (2 = the second shade).
+ */
+export function statusOf(state: string | null | undefined, score?: number | null, level?: number): Status {
+  if (state === "healthy") return level === 2 || (score != null && score < LOW_HEALTHY) ? "watch" : "healthy";
+  if (state === "not_healthy") return level === 2 || (score != null && score < VERY_LOW) ? "critical" : "stressed";
   return state === "transition" ? "transition" : "noData";
 }

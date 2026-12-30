@@ -140,3 +140,19 @@ export function nearestSquare<T extends { center: LatLng }>(squares: T[], p: Lat
   }
   return best;
 }
+
+/** How far a point is from a shape, in metres. 0 = inside. */
+export function metresFrom(p: LatLng, poly: LatLng[]): number {
+  if (poly.length < 3) return Infinity;
+  if (pointInPolygon(p, poly)) return 0;
+  const kx = mPerDegLng(p.latitude);
+  const at = poly.map((q) => ({ x: (q.longitude - p.longitude) * kx, y: (q.latitude - p.latitude) * M_PER_DEG_LAT }));
+  let best = Infinity;
+  for (let i = 0, j = at.length - 1; i < at.length; j = i++) {
+    const [a, b] = [at[j], at[i]];
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const t = Math.max(0, Math.min(1, -(a.x * dx + a.y * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(a.x + t * dx, a.y + t * dy));
+  }
+  return best;
+}
