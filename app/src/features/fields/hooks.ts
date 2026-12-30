@@ -25,8 +25,8 @@ export function useField(id: string) {
 }
 
 /** The field's 10 m squares for the newest week, or for one past week (runId). */
-export function useFieldSquares(id: string, runId?: string) {
-  return useQuery({ queryKey: ["fields", id, "squares", runId ?? "latest"], queryFn: () => fieldsRepo.squares(id, runId) });
+export function useFieldSquares(id: string, runId?: string, enabled = true) {
+  return useQuery({ queryKey: ["fields", id, "squares", runId ?? "latest"], queryFn: () => fieldsRepo.squares(id, runId), enabled });
 }
 
 /** The parcel's condition week by week (moderator history). */

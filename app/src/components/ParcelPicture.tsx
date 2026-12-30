@@ -1,92 +1,79 @@
-// A small picture of a parcel (or a whole farm): its real shape, filled with its status colour,
-// with the crop's icon in the corner. Drawn on the phone from the boundary, so it needs no
-// internet image service and always matches the map.
+// A small picture of a parcel, drawn from its own 10 x 10 m squares, so people see where the problem
+// is before they open it. Until the squares are there (or when they can't load) it is the parcel's
+// shape in the colour of its state. It needs no picture from the internet.
+import { memo, useMemo } from "react";
 import { View } from "react-native";
-import Svg, { Polygon } from "react-native-svg";
+import Svg, { Path, Polygon } from "react-native-svg";
 
 import { STATUS, type Status } from "@/constants/labels";
 import { colors } from "@/constants/theme";
-import type { Crop } from "@/features/fields/types";
+import { useFieldSquares } from "@/features/fields/hooks";
+import type { Field, FieldSquare, Period } from "@/features/fields/types";
 import type { LatLng } from "@/lib/geo";
-import { CropIcon } from "./CropIcon";
 
-type Shape = { boundary: LatLng[]; status: Status };
+/** In a longer list each parcel shows its shape: its squares are asked for one parcel at a time. */
+export const MOST_WITH_SQUARES = 12;
 
-/** Turns lat/lng rings into SVG points that fit a box, keeping the real proportions. */
-function project(shapes: LatLng[][], box: number, pad: number) {
-  const all = shapes.flat();
-  if (all.length === 0) return shapes.map(() => "");
-  const lats = all.map((p) => p.latitude);
-  const lngs = all.map((p) => p.longitude);
-  const south = Math.min(...lats);
+/** The corners as points in a box, with the real proportions. */
+function shapeIn(ring: LatLng[], box: number): string {
+  if (ring.length === 0) return "";
+  const lats = ring.map((p) => p.latitude);
+  const lngs = ring.map((p) => p.longitude);
   const north = Math.max(...lats);
   const west = Math.min(...lngs);
-  const east = Math.max(...lngs);
-  const k = Math.cos((((south + north) / 2) * Math.PI) / 180); // shrink longitude so shapes aren't stretched
-  const spanX = Math.max((east - west) * k, 1e-9);
-  const spanY = Math.max(north - south, 1e-9);
-  const scale = (box - pad * 2) / Math.max(spanX, spanY);
-  const offX = (box - spanX * scale) / 2;
-  const offY = (box - spanY * scale) / 2;
-  return shapes.map((ring) =>
-    ring.map((p) => `${(offX + (p.longitude - west) * k * scale).toFixed(1)},${(offY + (north - p.latitude) * scale).toFixed(1)}`).join(" "),
-  );
+  const k = Math.cos((north * Math.PI) / 180); // a degree of longitude is shorter
+  const width = (Math.max(...lngs) - west) * k;
+  const height = north - Math.min(...lats);
+  const scale = box / Math.max(width, height, 1e-9);
+  return ring
+    .map((p) => `${((box - width * scale) / 2 + (p.longitude - west) * k * scale).toFixed(1)},${((box - height * scale) / 2 + (north - p.latitude) * scale).toFixed(1)}`)
+    .join(" ");
 }
 
-type Props = {
-  shapes: Shape[]; // one shape for a parcel, several for a farm
-  crop?: Crop; // shows the crop badge (leave out for a farm with mixed crops)
-  size?: number;
-};
+/** One path for each colour. One square is one unit wide; x goes to the east and y to the north. */
+function squaresByColour(squares: FieldSquare[], period: Period) {
+  const west = Math.min(...squares.map((s) => s.x));
+  const north = Math.max(...squares.map((s) => s.y));
+  const paths = new Map<Status, string>();
+  let width = 0;
+  let height = 0;
+  for (const s of squares) {
+    const x = (s.x - west) / 10;
+    const y = (north - s.y) / 10;
+    width = Math.max(width, x + 1);
+    height = Math.max(height, y + 1);
+    const status = s.byPeriod[period];
+    paths.set(status, `${paths.get(status) ?? ""}M${x} ${y}h.87v.87h-.87z`);
+  }
+  const size = Math.max(width, height);
+  return { paths: [...paths], box: `${(width - size) / 2} ${(height - size) / 2} ${size} ${size}` };
+}
 
-export function ParcelPicture({ shapes, crop, size = 64 }: Props) {
-  const points = project(
-    shapes.map((s) => s.boundary),
-    size,
-    size * 0.1,
-  );
-  const badge = Math.round(size * 0.42);
+type Props = { field: Field; period?: Period; size?: number; withSquares?: boolean };
+
+export const ParcelPicture = memo(function ParcelPicture({ field, period = "today", size = 60, withSquares = true }: Props) {
+  const { data: squares } = useFieldSquares(field.id, undefined, withSquares && field.status.today !== "noData");
+  const picture = useMemo(() => (squares?.length ? squaresByColour(squares, period) : null), [squares, period]);
+  const inner = Math.round(size * 0.8);
+  const state = STATUS[field.status[period]];
   return (
+    // The state is written beside it, so a screen reader skips the picture.
     <View
-      accessible={false}
-      style={{ width: size, height: size, borderRadius: 12, backgroundColor: colors.pictureBg, overflow: "visible" }}
+      testID={`picture-${field.id}`}
+      aria-hidden
+      style={{ width: size, height: size, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.pictureBg }}
     >
-      <Svg width={size} height={size}>
-        {shapes.map((s, i) => {
-          const st = STATUS[s.status];
-          return (
-            <Polygon
-              key={i}
-              points={points[i]}
-              fill={st.solid}
-              fillOpacity={s.status === "noData" ? 0.25 : 0.7}
-              stroke={st.border}
-              strokeWidth={1.5}
-              strokeDasharray={st.dashed ? "3,2" : undefined}
-              strokeLinejoin="round"
-            />
-          );
-        })}
-      </Svg>
-      {crop ? (
-        <View
-          style={{
-            position: "absolute",
-            end: -6,
-            bottom: -6,
-            width: badge,
-            height: badge,
-            borderRadius: badge / 2,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.border,
-          }}
-        >
-          <CropIcon crop={crop} size={Math.round(badge * 0.66)} />
-        </View>
-      ) : null}
+      {picture ? (
+        <Svg width={inner} height={inner} viewBox={picture.box}>
+          {picture.paths.map(([status, d]) => (
+            <Path key={status} d={d} fill={STATUS[status].solid} />
+          ))}
+        </Svg>
+      ) : (
+        <Svg width={inner} height={inner}>
+          <Polygon points={shapeIn(field.boundary, inner)} fill={state.solid} />
+        </Svg>
+      )}
     </View>
   );
-}
+});

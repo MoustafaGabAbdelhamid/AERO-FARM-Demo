@@ -11,7 +11,7 @@ import { AppText } from "@/components/AppText";
 import { Appear } from "@/components/Motion";
 import { CropLabel } from "@/components/CropIcon";
 import { Icon } from "@/components/Icon";
-import { ParcelPicture } from "@/components/ParcelPicture";
+import { MOST_WITH_SQUARES, ParcelPicture } from "@/components/ParcelPicture";
 import { StatusChip } from "@/components/StatusChip";
 import { needsAttention, STATUS, stateOf } from "@/constants/labels";
 import { colors, radius, space } from "@/constants/theme";
@@ -67,6 +67,7 @@ export function ParcelList({ farmId, parcels, role, period, onOpen }: Props) {
             isOwner={isOwner}
             hasAlert={isOwner && unread.has(f.id)}
             ownerNames={isOwner ? undefined : (owners.data?.get(f.id) ?? (owners.data ? [] : undefined))}
+            withSquares={parcels.length <= MOST_WITH_SQUARES}
             onOpen={() => onOpen(f.id)}
           />
         </Appear>
@@ -81,6 +82,7 @@ function ParcelCard({
   isOwner,
   hasAlert,
   ownerNames,
+  withSquares,
   onOpen,
 }: {
   field: Field;
@@ -88,6 +90,7 @@ function ParcelCard({
   isOwner: boolean;
   hasAlert: boolean;
   ownerNames?: string[]; // undefined = still loading
+  withSquares: boolean;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
@@ -112,7 +115,7 @@ function ParcelCard({
       })}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-        <ParcelPicture shapes={[{ boundary: field.boundary, status }]} crop={field.crop} size={56} />
+        <ParcelPicture field={field} period={period} withSquares={withSquares} />
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
             <AppText variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
