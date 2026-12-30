@@ -25,7 +25,8 @@ import { dayAndTime, shortDate } from "@/lib/dates";
 import { shown } from "@/lib/names";
 import { useWide } from "@/lib/useWide";
 import { AdminPage } from "./AdminPage";
-import { otherCrop, useReports, waitsForAdmin } from "./reports";
+import { ReportMarks } from "./ReportMarks";
+import { marksOf, otherCrop, useReports, waitsForAdmin } from "./reports";
 
 const PARTS = ["check", "requests", "suggestions"] as const;
 type Part = (typeof PARTS)[number];
@@ -93,7 +94,14 @@ function ToCheck() {
           title={i.parcelName}
           sub={[i.farmName, i.inspectorName, t("admin.requests.photos", { count: i.photoPaths.length }), t("admin.photos.made", { when: dayAndTime(i.photoDate, i18n.language) })].filter(Boolean).join(" · ")}
           lead={<Thumbnail path={i.photoPaths[0]} />}
-          labels={otherCrop(i, fields.find((f) => f.id === i.parcelId), crops) ? <Tag tone="danger" icon="different" text={t("admin.photos.different")} /> : null}
+          labels={
+            otherCrop(i, fields.find((f) => f.id === i.parcelId), crops) || marksOf(i).length > 0 ? (
+              <>
+                {otherCrop(i, fields.find((f) => f.id === i.parcelId), crops) ? <Tag tone="danger" icon="different" text={t("admin.photos.different")} /> : null}
+                <ReportMarks report={i} />
+              </>
+            ) : null
+          }
           onPress={() => router.push({ pathname: "/admin/report/[id]", params: { id: i.id } })}
         />
       ))}
@@ -184,7 +192,7 @@ function Suggestions({ list }: { list: Suggestion[] }) {
     setBusy(true);
     setFailed(false);
     try {
-      await suggestionsRepo.decline(declining.id, reason);
+      await suggestionsRepo.decline(declining, reason);
       await queryClient.invalidateQueries({ queryKey: ["suggestions"] });
       showToast({ text: t("suggest.declinedToast") });
       setDeclining(null);

@@ -24,6 +24,7 @@ export type FarmMapProps = {
   showMe?: boolean; // the person's own position as a dot
   bottomInset?: number; // space covered by a panel, so the farm is framed above it
   endInset?: number; // the same for a panel at the side, on a wide screen
+  farmId?: string; // for its own small picture, without internet
   selected?: string; // the parcel chosen in the list beside the map
 };
 

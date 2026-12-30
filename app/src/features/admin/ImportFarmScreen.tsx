@@ -4,7 +4,6 @@
 //   3. Check each parcel's name and crop, and save: the farm, its parcels and their 10 m squares are made
 //      at once. Then the backend gets the real satellite pictures of the last 13 weeks by itself.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as DocumentPicker from "expo-document-picker";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,10 +24,11 @@ import { colors, radius, space } from "@/constants/theme";
 import { useCrops } from "@/features/inspector/hooks";
 import { errorCode } from "@/features/inspector/inspectionsRepo";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
-import { HA_PER_FEDDAN, type LatLng } from "@/lib/geo";
+import { HA_PER_FEDDAN } from "@/lib/geo";
 import { shown } from "@/lib/names";
 import { adminRepo } from "./adminRepo";
-import { parseKml, type KmlParcel } from "./kml";
+import type { KmlParcel } from "./kml";
+import { pickKml, ringsOf } from "./pickKml";
 
 const MOST_PARCELS = 300; // in one file
 
@@ -65,7 +65,7 @@ export function ImportFarmScreen() {
   const governorates = useQuery({ queryKey: ["admin", "governorates"], queryFn: adminRepo.governorates });
   const crops = useCrops();
   const [step, setStep] = useState(1);
-  const [picking, setPicking] = useState<number | null>(null); // the parcel whose crop is being chosen
+  const [picking, setPicking] = useState<number | "all" | null>(null); // the parcel whose crop is being chosen
 
   const [kmlText, setKmlText] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -84,39 +84,23 @@ export function ImportFarmScreen() {
 
   const pickFile = async () => {
     setFileError(null);
-    const result = await DocumentPicker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: true, multiple: false });
-    if (result.canceled || !result.assets[0]) return;
-    const asset = result.assets[0];
-    if (/\.kmz$/i.test(asset.name)) {
-      setFileError(t("admin.import.kmz"));
-      return;
-    }
-    try {
-      const text = asset.file ? await asset.file.text() : await (await fetch(asset.uri)).text();
-      const parsed = parseKml(text);
-      if (parsed.parcels.length === 0) {
-        setFileError(t("admin.import.noShapes"));
-        return;
-      }
-      if (parsed.parcels.length > MOST_PARCELS) {
-        setFileError(t("admin.import.tooMany", { count: parsed.parcels.length, most: MOST_PARCELS }));
-        return;
-      }
-      setKmlText(text);
-      setTooSmall([]);
-      setFileName(asset.name);
-      setSkipped(parsed.skipped);
-      // Each parcel gets the crop its file names; the rest the admin picks one by one.
-      setParcels(
-        parsed.parcels.map((p) => {
-          const cropId = guessCrop([p.cropText, p.name], crops.data ?? []);
-          return { ...p, cropId, cropFromFile: cropId !== null };
-        }),
-      );
-      if (!farmName) setFarmName(parsed.docName ?? asset.name.replace(/\.kml$/i, ""));
-    } catch {
-      setFileError(t("admin.import.readFailed"));
-    }
+    const picked = await pickKml();
+    if (!picked) return;
+    if ("error" in picked) return setFileError(t(`admin.import.${picked.error}`));
+    const { parcels: shapes, skipped: left, docName } = picked.result;
+    if (shapes.length > MOST_PARCELS) return setFileError(t("admin.import.tooMany", { count: shapes.length, most: MOST_PARCELS }));
+    setKmlText(picked.text);
+    setTooSmall([]);
+    setFileName(picked.name);
+    setSkipped(left);
+    // Each parcel gets the crop its file names; the rest the admin picks.
+    setParcels(
+      shapes.map((p) => {
+        const cropId = guessCrop([p.cropText, p.name], crops.data ?? []);
+        return { ...p, cropId, cropFromFile: cropId !== null };
+      }),
+    );
+    if (!farmName) setFarmName(docName ?? picked.name.replace(/\.kml$/i, ""));
   };
 
   const setCrop = (index: number, cropId: number) =>
@@ -125,6 +109,7 @@ export function ImportFarmScreen() {
 
   const names = parcels.map((p) => p.name.trim());
   const namesOk = names.every((n) => n.length > 0) && new Set(names).size === names.length;
+  const sameCrop = parcels.length > 0 && parcels.every((p) => p.cropId === parcels[0].cropId) ? parcels[0].cropId : null;
   const cropsOk = parcels.every((p) => p.cropId !== null);
   const ready = [!!kmlText && parcels.length > 0 && farmName.trim().length > 0 && governorateId !== null && !checking, true, namesOk && cropsOk && !saving][step - 1];
 
@@ -227,6 +212,12 @@ export function ImportFarmScreen() {
             <AppText variant="section" accessibilityRole="header">
               {t("admin.import.namesAndCrops")}
             </AppText>
+            {parcels.length > 1 ? (
+              <Card>
+                <CropField label={t("admin.import.oneCrop")} crops={cropChoices} value={sameCrop} placeholder={t("inspect.chooseCrop")} onPress={() => setPicking("all")} />
+                <AppText variant="caption">{t("admin.import.oneCropHint")}</AppText>
+              </Card>
+            ) : null}
             {parcels.map((p, i) => (
               <Card key={i}>
                 <TextField label={t("admin.import.parcelName", { n: i + 1 })} hint={t("admin.farms.feddan", { value: (p.areaHa / HA_PER_FEDDAN).toFixed(2) })} value={p.name} onChangeText={(v) => rename(i, v)} maxLength={80} />
@@ -259,12 +250,13 @@ export function ImportFarmScreen() {
       </BottomBar>
       <CropSheet
         visible={picking !== null}
-        title={t("admin.import.whichCrop", { name: shown(parcels[picking ?? 0]?.name ?? "") })}
+        title={typeof picking === "number" ? t("admin.import.whichCrop", { name: shown(parcels[picking]?.name ?? "") }) : t("admin.import.oneCrop")}
         crops={cropChoices}
-        value={picking === null ? null : parcels[picking].cropId}
+        value={typeof picking === "number" ? parcels[picking].cropId : sameCrop}
         onClose={() => setPicking(null)}
         onPick={(c) => {
-          if (picking !== null) setCrop(picking, c);
+          if (picking === "all") setParcels((list) => list.map((p) => ({ ...p, cropId: c, cropFromFile: false })));
+          else if (picking !== null) setCrop(picking, c);
           setPicking(null);
         }}
       />
@@ -285,9 +277,4 @@ function Steps({ now }: { now: number }) {
       </View>
     </View>
   );
-}
-
-/** The outer borders of a shape from the file. */
-function ringsOf({ geometry: g }: KmlParcel): LatLng[][] {
-  return (g.type === "Polygon" ? [g.coordinates] : g.coordinates).map((polygon) => polygon[0].map(([longitude, latitude]) => ({ latitude, longitude })));
 }

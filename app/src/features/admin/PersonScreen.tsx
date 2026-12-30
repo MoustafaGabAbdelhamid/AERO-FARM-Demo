@@ -21,6 +21,7 @@ import { StateMessage } from "@/components/StateMessage";
 import { colors, space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { useFields } from "@/features/fields/hooks";
+import { useParcelOwners } from "@/features/moderator/useParcelOwners";
 import { guessEnglish, shown } from "@/lib/names";
 import { adminRepo, type Assignment, type FarmRow, type NewLogin, type ParcelRow, type Person } from "./adminRepo";
 import { InspectorRequests } from "./InspectorRequests";
@@ -301,9 +302,14 @@ function GiveSheet({ person, farms, parcels, given, onClose, onGiven }: { person
     .filter((p) => p.farmId === farmId && !given.some((a) => a.parcelId === p.id))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
     .map((p) => ({ value: p.id, label: p.name }));
+  // Two owners of one parcel are allowed (a family), but never by mistake.
+  const owners = useParcelOwners(farmId ?? "", person.role === "farm_owner" && !!farmId).data;
+  const taken = picked.filter((p) => owners?.has(p));
+  const [sure, setSure] = useState(false);
 
   const give = async () => {
     if (!farmId) return;
+    if (taken.length > 0 && !sure) return setSure(true);
     setBusy(true);
     setFailed(false);
     try {
@@ -326,6 +332,7 @@ function GiveSheet({ person, farms, parcels, given, onClose, onGiven }: { person
           setFarmId(v);
           setPicked([]);
           setWhole(false);
+          setSure(false);
         }}
         choices={farms.map((f) => ({ value: f.id, label: f.name }))}
       />
@@ -335,15 +342,18 @@ function GiveSheet({ person, farms, parcels, given, onClose, onGiven }: { person
         <>
           {person.role === "farm_owner" ? null : <SwitchRow label={t("admin.person.wholeFarm")} value={whole} onChange={setWhole} />}
           {whole ? null : left.length > 0 ? (
-            <CheckChips label={t("admin.person.parcels")} choices={left} values={picked} onChange={setPicked} allLabel={t("common.selectAll")} noneLabel={t("common.clear")} />
+            <CheckChips label={t("admin.person.parcels")} choices={left} values={picked} onChange={(v) => (setPicked(v), setSure(false))} allLabel={t("common.selectAll")} noneLabel={t("common.clear")} />
           ) : (
             <AppText variant="secondary">{t("admin.person.allTaken")}</AppText>
           )}
         </>
       )}
+      {sure ? (
+        <Banner tone="warning" title={t("admin.second.title", { count: taken.length })} body={`${taken.map((p) => `${shown(parcels.find((x) => x.id === p)?.name ?? "")}: ${(owners?.get(p) ?? []).map(shown).join(", ")}`).join("\n")}\n${t("admin.second.body")}`} />
+      ) : null}
       {failed ? <Banner tone="danger" title={t("admin.person.assignFailed")} /> : null}
       <ButtonRow>
-        <Button label={whole ? t("admin.person.giveFarm") : picked.length === 0 ? t("admin.person.add") : t("admin.person.giveParcels", { count: picked.length })} onPress={() => void give()} disabled={busy || !farmId || hasWhole || (!whole && picked.length === 0)} />
+        <Button label={sure ? t("admin.second.yes") : whole ? t("admin.person.giveFarm") : picked.length === 0 ? t("admin.person.add") : t("admin.person.giveParcels", { count: picked.length })} onPress={() => void give()} disabled={busy || !farmId || hasWhole || (!whole && picked.length === 0)} />
       </ButtonRow>
       <ButtonRow>
         <Button label={t("common.goBack")} kind="quiet" onPress={onClose} />

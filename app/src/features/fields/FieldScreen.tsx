@@ -28,6 +28,7 @@ import { CAUSE_ICON, openInMaps, problemOf, todoKey, todoSentence } from "./advi
 import { FieldMap } from "./components/FieldMap";
 import { LookFirst } from "./components/LookFirst";
 import { PictureDate } from "./components/PictureDate";
+import { OwnerSensorTips } from "@/features/sensors/SensorCard";
 import { useField, useFieldSquares } from "./hooks";
 import type { Field, FieldSquare } from "./types";
 
@@ -89,6 +90,7 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
 }
 
 function ParcelPart({ field, onRetrySquares }: { field: Field; onRetrySquares?: () => void }) {
+  const router = useRouter();
   const { t, i18n } = useTranslation();
   const { fresh, markDone, undoDone } = useAlerts();
   const status = field.status.today;
@@ -134,7 +136,9 @@ function ParcelPart({ field, onRetrySquares }: { field: Field; onRetrySquares?: 
         </ButtonRow>
       ) : null}
 
+      <OwnerSensorTips parcelId={field.id} />
       {field.updatedAt ? <StateLegend /> : null}
+      {field.updatedAt ? <Button label={t("share.title")} icon="note" kind="secondary" small inline onPress={() => router.push({ pathname: "/share", params: { id: field.id } })} /> : null}
       <View style={{ gap: space.xs }}>
         <PictureDate day={field.updatedAt} />
         {field.clouds ? <AppText variant="caption">{t("owner.cloudsBody", { date: shortDate(field.updatedAt, 0, i18n.language) })}</AppText> : null}

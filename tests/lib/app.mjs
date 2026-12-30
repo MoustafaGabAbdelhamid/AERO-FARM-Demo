@@ -14,24 +14,27 @@ import { running } from "./copy.mjs";
 import { PASSWORD } from "../made-up/data.mjs";
 
 const APP = fileURLToPath(new URL("../../app/", import.meta.url));
-const OUT = join(tmpdir(), "aerofarm-tests-web");
+const OUT_WEB = join(tmpdir(), "aerofarm-tests-web");
+const OUT_PHONE = join(tmpdir(), "aerofarm-tests-phone"); // the same app as on an Android phone: it works without internet
 const SHOTS = fileURLToPath(new URL("../shots/", import.meta.url));
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".ico": "image/x-icon", ".ttf": "font/ttf", ".css": "text/css" };
 
 /** Builds the web app. These settings win over app/.env.local. */
-export function build() {
+export function build({ asPhone = false } = {}) {
+  const OUT = asPhone ? OUT_PHONE : OUT_WEB;
   rmSync(OUT, { recursive: true, force: true });
   const r = spawnSync("npx", ["expo", "export", "--platform", "web", "--output-dir", `"${OUT}"`], {
     cwd: APP,
     shell: true,
     encoding: "utf8",
-    env: { ...process.env, EXPO_PUBLIC_API_URL: "/api" },
+    env: { ...process.env, EXPO_PUBLIC_API_URL: "/api", EXPO_PUBLIC_OFFLINE: asPhone ? "on" : "off" },
   });
   if (r.status !== 0 || !existsSync(join(OUT, "index.html"))) throw new Error(`The web app couldn't be built:\n${r.stdout}\n${r.stderr}`);
 }
 
 /** Serves the built app and opens browsers for it. Every address outside this computer is blocked. */
-export async function open() {
+export async function open({ asPhone = false } = {}) {
+  const OUT = asPhone ? OUT_PHONE : OUT_WEB;
   const backend = onlyLocal(running().url);
   const server = http.createServer(async (request, response) => {
     // As on Vercel: everything under /api goes to the backend, so its cookie belongs to this address.
@@ -76,6 +79,8 @@ export async function open() {
         page,
         outside,
         problems,
+        /** Cuts or gives back the connection to the backend. The pages themselves are in the phone. */
+        signal: (on) => (on ? context.unroute("**/api/**") : context.route("**/api/**", (route) => route.abort())),
         go: async (path) => {
           await page.goto(base + path);
           await page.evaluate(() => document.fonts.ready);

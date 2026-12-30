@@ -56,6 +56,7 @@ function FarmDetail({ farm }: { farm: Farm }) {
     <View onLayout={onLayout} style={{ flex: 1, backgroundColor: colors.page }}>
       <Stack.Screen options={{ headerShown: false }} />
       <FarmMap
+        farmId={farm.id}
         parcels={farm.parcels.map((f) => ({ id: f.id, name: f.name, boundary: f.boundary, status: f.status[period] }))}
         onPressParcel={open}
         bottomInset={inset}

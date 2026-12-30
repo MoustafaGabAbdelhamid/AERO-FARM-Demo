@@ -5,17 +5,19 @@ import { Pressable, View } from "react-native";
 import { TileMap } from "@/components/TileMap";
 import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
+import { useFarmPicture } from "@/features/fields/useFarmPicture";
 import type { LatLng } from "@/lib/geo";
 import { centerOf, paintOf, type FarmMapProps } from "./farmMapShared";
 import { labelLayout } from "./labelLayout";
 import { CountBadge, ParcelLabel } from "./ParcelLabel";
 
-export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0, endInset = 0, marks = [], selected }: FarmMapProps) {
+export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0, endInset = 0, marks = [], selected, farmId }: FarmMapProps) {
   // The frame follows the borders, not every new list with the same parcels in it.
   const borders = JSON.stringify(parcels.map((p) => p.boundary));
   const points = useMemo(() => (JSON.parse(borders) as LatLng[][]).flat(), [borders]);
+  const picture = useFarmPicture(farmId);
   return (
-    <TileMap points={points} bottomInset={bottomInset} endInset={endInset}>
+    <TileMap picture={picture} points={points} bottomInset={bottomInset} endInset={endInset}>
       {(at, size) => {
         const toPoints = (ring: LatLng[]) =>
           ring

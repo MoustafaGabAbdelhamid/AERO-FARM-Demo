@@ -12,6 +12,7 @@ import { Appear, Skeleton } from "@/components/Motion";
 import { ParcelPicture } from "@/components/ParcelPicture";
 import { showToast } from "@/components/Popup";
 import { RolePage } from "@/components/RolePage";
+import { WaitsTag } from "@/components/WaitsTag";
 import { StateMessage } from "@/components/StateMessage";
 import { STATUS } from "@/constants/labels";
 import { space } from "@/constants/theme";
@@ -47,13 +48,13 @@ export function AlertsScreen() {
             {t("alerts.done")}
           </AppText>
           <List>
-            {done.map(({ alert, doneOn, better }) => (
+            {done.map(({ alert, doneOn, better, waits }) => (
               <ListRow
                 key={alert.id}
                 title={alert.field.name}
                 sub={shortDate(doneOn, 0, i18n.language)}
                 lead={<ParcelPicture field={alert.field} size={56} />}
-                labels={<Tag text={better ? t("alerts.better") : t("owner.didIt")} tone="success" icon={better ? "healthy" : "done"} />}
+                labels={waits ? <WaitsTag /> : <Tag text={better ? t("alerts.better") : t("owner.didIt")} tone="success" icon={better ? "healthy" : "done"} />}
               />
             ))}
           </List>

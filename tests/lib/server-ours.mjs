@@ -83,6 +83,8 @@ export function connect(copy, Refused) {
           id: r.id,
           parcel: r.parcelId,
           inspector: r.inspectorId,
+          x: r.x,
+          y: r.y,
           state: r.status,
           photos: r.photosNeeded,
           reason: r.lastReviewNote,

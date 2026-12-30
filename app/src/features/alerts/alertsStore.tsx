@@ -11,6 +11,7 @@ import { toCause } from "@/features/fields/fieldsRepo";
 import type { Cause, Field } from "@/features/fields/types";
 import { tell } from "@/components/Popup";
 import { api, type ApiError } from "@/lib/api";
+import { make } from "@/lib/offline/outbox";
 import i18n from "@/lib/i18n";
 
 export type Alert = {
@@ -21,7 +22,7 @@ export type Alert = {
   cause?: Cause; // the main reason when the alert was made
 };
 
-type Row = { id: string; parcel: string; cause: string | null; picture: string; madeAt: string; doneAt: string | null; betterAt: string | null };
+type Row = { waits?: boolean; id: string; parcel: string; cause: string | null; picture: string; madeAt: string; doneAt: string | null; betterAt: string | null };
 
 export function useAlertRows() {
   const { profile } = useAuth();
@@ -41,7 +42,10 @@ export function useAlerts() {
   const queryClient = useQueryClient();
 
   const setRead = useMutation({
-    mutationFn: ({ id, read }: { id: string; read: boolean }) => api.put(`/alerts/${id}`, { done: read }),
+    mutationFn: ({ id, read }: { id: string; read: boolean }) => {
+      const parcel = fields?.find((f) => f.id === rows?.find((r) => r.id === id)?.parcel);
+      return make({ kind: "alert", about: parcel?.name ?? "", method: "PUT", path: `/alerts/${id}`, body: { done: read, at: new Date().toISOString() } });
+    },
     onMutate: async ({ id, read }) => {
       // Move it at once; the database follows.
       queryClient.setQueriesData<Row[]>({ queryKey: ["alerts"] }, (old) =>
@@ -55,7 +59,7 @@ export function useAlerts() {
 
   return useMemo(() => {
     const fieldById = new Map((fields ?? []).map((f) => [f.id, f]));
-    const all: (Alert & { doneAt: string | null; betterAt: string | null })[] = [];
+    const all: (Alert & { doneAt: string | null; betterAt: string | null; waits: boolean })[] = [];
     for (const r of rows ?? []) {
       const field = fieldById.get(r.parcel);
       if (!field) continue;
@@ -67,6 +71,7 @@ export function useAlerts() {
         cause: toCause(r.cause),
         doneAt: r.doneAt,
         betterAt: r.betterAt,
+        waits: !!r.waits,
       });
     }
     return {
@@ -74,7 +79,7 @@ export function useAlerts() {
       isError,
       refetch,
       fresh: all.filter((a) => !a.doneAt && !a.betterAt),
-      done: all.filter((a) => a.doneAt || a.betterAt).map((a) => ({ alert: a as Alert, doneOn: (a.doneAt ?? a.betterAt)!.slice(0, 10), better: !a.doneAt })),
+      done: all.filter((a) => a.doneAt || a.betterAt).map((a) => ({ alert: a as Alert, doneOn: (a.doneAt ?? a.betterAt)!.slice(0, 10), better: !a.doneAt, waits: a.waits })),
       markDone: (id: string) => setRead.mutate({ id, read: true }),
       undoDone: (id: string) => setRead.mutate({ id, read: false }),
     };

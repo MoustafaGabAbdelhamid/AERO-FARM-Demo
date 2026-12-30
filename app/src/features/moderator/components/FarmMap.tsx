@@ -3,11 +3,12 @@
 // The map stays on the farm: dragging or zooming away slides it back.
 import { Fragment, useMemo, useRef, useState } from "react";
 import { StyleSheet } from "react-native";
-import MapView, { Marker, Polygon, type Region } from "react-native-maps";
+import MapView, { Marker, Overlay, Polygon, type Region } from "react-native-maps";
 
 import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import { keepInside, startRegion } from "@/lib/mapBounds";
+import { useFarmPicture } from "@/features/fields/useFarmPicture";
 import { centerOf, paintOf, type FarmMapProps } from "./farmMapShared";
 import { labelLayout } from "./labelLayout";
 import { CountBadge, ParcelLabel } from "./ParcelLabel";
@@ -17,8 +18,9 @@ const withAlpha = (hex: string, alpha: number) => {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 };
 
-export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0, marks = [], showMe = false }: FarmMapProps) {
+export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0, marks = [], showMe = false, farmId }: FarmMapProps) {
   const mapRef = useRef<MapView>(null);
+  const picture = useFarmPicture(farmId); // without internet
   const all = useMemo(() => parcels.flatMap((p) => p.boundary), [parcels]);
   const [view, setView] = useState<{ region: Region; w: number; h: number } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -47,7 +49,7 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset
     <MapView
       ref={mapRef}
       style={StyleSheet.absoluteFill}
-      mapType="satellite"
+      mapType={picture ? "none" : "satellite"}
       initialRegion={startRegion(all)}
       onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       onMapReady={() =>
@@ -62,6 +64,7 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset
       toolbarEnabled={false}
       showsUserLocation={showMe}
     >
+      {picture ? <Overlay image={{ uri: picture.uri }} bounds={[[picture.north, picture.west], [picture.south, picture.east]]} /> : null}
       {parcels.map((p) => {
         const paint = paintOf(p, STATUS[p.status].solid, STATUS[p.status].border, mapStyle.fillOpacity, mapStyle.noDataFillOpacity);
         const canTap = !!onPressParcel && p.tappable !== false;

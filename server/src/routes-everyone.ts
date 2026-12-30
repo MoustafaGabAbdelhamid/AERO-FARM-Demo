@@ -3,7 +3,7 @@ import { Hono } from "hono";
 
 import { as, owner, type Ask } from "./db.ts";
 import { MAX_PHOTO, pictureType, readPhoto, saveFile } from "./files.ts";
-import { bodyOf, changed, id, no, type App } from "./http.ts";
+import { bodyOf, changed, id, no, time, type App } from "./http.ts";
 import { choosePassword } from "./login.ts";
 
 export const everyone = new Hono<App>();
@@ -16,7 +16,11 @@ export const meOf = async (person: string) => {
   return me ?? null;
 };
 
-everyone.get("/me", async (c) => c.json({ person: await meOf(c.var.person) }));
+/** Who this is, and when the last good backup was made: until then a phone keeps what it sent. */
+everyone.get("/me", async (c) => {
+  const [backup] = await owner("select max(made_at) as last from upkeep.backups");
+  return c.json({ person: await meOf(c.var.person), backup: backup!.last });
+});
 
 /** What a person changes about themselves. Not their name, role or username: only the admin does. */
 everyone.patch("/me", async (c) => {
@@ -137,6 +141,11 @@ everyone.get("/farms", async (c) =>
     ),
   }),
 );
+/** A small picture of the farm that a phone may keep, or null while there is none. */
+everyone.get("/farms/:id/picture", async (c) => {
+  const [p] = await as(c.var.person, (ask) => ask("select day, south, west, north, east, encode(image, 'base64') as image from public.farm_pictures where farm_id = $1", [id(c.req.param("id"))]));
+  return c.json({ picture: p ? { ...p, image: String(p.image).replace(/\n/g, "") } : null });
+});
 everyone.get("/farms/:id/owners", async (c) =>
   c.json({ owners: await as(c.var.person, (ask) => ask(`select parcel_id as parcel, owner_id as owner, name, name_en as "nameEn" from public.parcel_owners($1)`, [id(c.req.param("id"))])) }),
 );
@@ -206,9 +215,15 @@ everyone.get("/alerts", async (c) =>
     ),
   }),
 );
+/** at: when it was tapped, also without internet. The latest tap wins. */
 everyone.put("/alerts/:id", async (c) => {
-  const done = (await bodyOf(c)).yes("done");
-  changed(await as(c.var.person, (ask) => ask("update public.alerts set read_at = case when $2 then now() end where id = $1 returning id", [id(c.req.param("id")), done])));
+  const b = await bodyOf(c);
+  const at = b.has("at") ? time(b.text("at", 40)) : new Date().toISOString();
+  const alert = id(c.req.param("id"));
+  await as(c.var.person, async (ask) => {
+    changed(await ask("select id from public.alerts where id = $1", [alert]));
+    await ask("update public.alerts set read_at = case when $2 then $3::timestamptz end where id = $1 and (read_at is null or read_at <= $3::timestamptz)", [alert, b.yes("done"), at]);
+  });
   return c.body(null, 204);
 });
 
@@ -251,11 +266,8 @@ everyone.post("/requests/:id/place", async (c) => {
 /** One photo for an open request. The phone gives it a number, so sending it again changes nothing. */
 everyone.put("/requests/:id/photos/:number", async (c) => {
   const number = id(c.req.param("number"));
-  changed(
-    await as(c.var.person, (ask) =>
-      ask("select 1 as one from public.report_requests where id = $1 and inspector_id = private.person() and private.my_role() = 'inspector' and status in ('waiting', 'rejected')", [id(c.req.param("id"))]),
-    ),
-  );
+  const [may] = await as(c.var.person, (ask) => ask("select public.may_send_photos($1) as may", [id(c.req.param("id"))]));
+  if (!may!.may) no(404, "not_found");
   if (Number(c.req.header("content-length") ?? 0) > MAX_PHOTO) no(413, "photo_too_big");
   const bytes = new Uint8Array(await c.req.arrayBuffer());
   if (bytes.length > MAX_PHOTO) no(413, "photo_too_big");
@@ -293,7 +305,7 @@ everyone.get("/photos/:folder/:name", async (c) => {
 everyone.post("/requests/:id/report", async (c) => {
   const b = await bodyOf(c);
   const [r] = await as(c.var.person, (ask) =>
-    ask("select public.submit_report($1, $2, $3, $4, $5, $6::smallint, $7::smallint, $8, $9::text[]) as id", [
+    ask("select public.submit_report($1, $2, $3, $4, $5, $6::smallint, $7::smallint, $8, $9::text[], coalesce($10::timestamptz, now()), $11) as id", [
       id(c.req.param("id")),
       b.id("number"),
       b.number("lat"),
@@ -303,6 +315,8 @@ everyone.post("/requests/:id/report", async (c) => {
       b.numberOrNull("secondCrop"),
       b.textOrNull("note", 500) ?? "",
       b.list("photos", 10).map(String),
+      b.has("madeAt") ? time(b.text("madeAt", 40)) : null,
+      b.has("notReal") && b.yes("notReal"),
     ]),
   );
   return c.json({ id: r!.id }, 201);
@@ -313,7 +327,7 @@ everyone.get("/reports", async (c) =>
     reports: await as(c.var.person, (ask) =>
       ask(
         `select id, request_id as "requestId", parcel_id as "parcelId", parcel_name as "parcelName", parcel_name_en as "parcelNameEn", farm_name as "farmName", farm_name_en as "farmNameEn",
-                inspector_id as "inspectorId", inspector_name as "inspectorName", inspector_name_en as "inspectorNameEn", photo_date as "photoDate", received_at as "receivedAt", reviewed_at as "reviewedAt", gps_accuracy_m as "gpsAccuracyM", distance_to_parcel_m as "distanceM", lat, lng,
+                inspector_id as "inspectorId", inspector_name as "inspectorName", inspector_name_en as "inspectorNameEn", photo_date as "photoDate", received_at as "receivedAt", after_cancelling as "afterCancelling", after_switching_off as "afterSwitchingOff", position_not_real as "positionNotReal", reviewed_at as "reviewedAt", gps_accuracy_m as "gpsAccuracyM", distance_to_parcel_m as "distanceM", lat, lng,
                 crop_id as "cropId", second_crop_id as "secondCropId", is_mixed_parcel as "isMixed", note, review, review_note as "reviewNote",
                 photo_paths as "photoPaths", for_square as "forSquare"
          from public.inspection_list order by photo_date desc`,

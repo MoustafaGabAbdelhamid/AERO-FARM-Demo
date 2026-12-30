@@ -4,6 +4,7 @@ import type { Role } from "@/features/auth/authStore";
 import { api } from "@/lib/api";
 import { lists, type NamedRow } from "@/lib/lists";
 import { both, guessEnglish } from "@/lib/names";
+import { make } from "@/lib/offline/outbox";
 import type { KmlParcel } from "./kml";
 
 export type { NamedRow };
@@ -113,13 +114,27 @@ export const adminRepo = {
   setSensorActive: (deviceId: string, isActive: boolean) => api.patch(`/admin/sensors/${deviceId}`, { active: isActive }),
   renameSensor: (deviceId: string, name: string, english: string) => api.patch(`/admin/sensors/${deviceId}`, { name: name.trim(), nameEn: ownEnglish(name, english) }),
 
-  renameFarm: (farmId: string, name: string, english: string) => api.patch(`/admin/farms/${farmId}`, { name: name.trim(), nameEn: ownEnglish(name, english) }),
+  renameFarm: (farm: FarmRow, name: string, english: string) =>
+    make({ kind: "farm", about: farm.name, method: "PATCH", path: `/admin/farms/${farm.id}`, body: { name: name.trim(), nameEn: ownEnglish(name, english), seen: { name: farm.nameAr } } }),
   /**
    * A parcel's name and crop (cropId null = nothing planted). Its shape comes from the KML file. Answers "now"
    * (the newest result was worked out again), "next" (it counts from the next picture) or null (the same crop).
    */
-  updateParcel: (parcelId: string, details: { name: string; english: string; cropId: number | null }) =>
-    api.patch<{ result: CropResult | null }>(`/admin/parcels/${parcelId}`, { name: details.name.trim(), nameEn: ownEnglish(details.name, details.english), crop: details.cropId }),
+  updateParcel: async (parcel: ParcelRow, details: { name: string; english: string; cropId: number | null }): Promise<{ result: CropResult | null; how: "sent" | "queued" }> => {
+    const path = `/admin/parcels/${parcel.id}`;
+    const nameEn = ownEnglish(details.name, details.english);
+    let how: "sent" | "queued" = "sent";
+    let result: CropResult | null = null;
+    // Two things, two changes: when somebody else changed only one of them, the other one is still saved.
+    if (details.name.trim() !== parcel.nameAr || nameEn !== parcel.nameEn)
+      how = (await make({ kind: "parcel", about: parcel.name, method: "PATCH", path, body: { name: details.name.trim(), nameEn, seen: { name: parcel.nameAr } } })).how;
+    if (details.cropId !== parcel.cropId) {
+      const made = await make({ kind: "crop", about: parcel.name, method: "PATCH", path, body: { crop: details.cropId, seen: { crop: parcel.cropId } } });
+      how = made.how;
+      result = (made.answer as { result: CropResult } | undefined)?.result ?? null;
+    }
+    return { result, how };
+  },
   /** Everybody who can see the farm; parcels null = all of it. */
   farmPeople: async (farmId: string): Promise<{ id: string; name: string; role: Role; parcels: number | null }[]> =>
     (await api.get<{ people: { id: string; name: string; nameEn: string | null; role: Role; parcels: number | null }[] }>(`/admin/farms/${farmId}/people`)).people.map(({ nameEn, ...p }) => ({ ...p, name: both(p.name, nameEn) })),
@@ -135,11 +150,18 @@ export const adminRepo = {
     // By number: two shapes in a file may have the same name.
     (await api.post<{ tooSmall: string[] }>("/admin/farms/check", { parcels: parcels.map((p, i) => ({ name: String(i), crop_id: null, geometry: p.geometry })) }, true)).tooSmall.map(Number),
 
+  /** What a border from a file would mean: other parcels it covers, open requests outside it. parcelId null: a new parcel. */
+  checkBorder: (farmId: string, parcelId: string | null, geometry: KmlParcel["geometry"]) =>
+    api.post<{ areaFeddan: number; covers: string[]; farAway: boolean; cancelled: number }>(`/admin/farms/${farmId}/border-check`, { ...(parcelId ? { parcel: parcelId } : null), geometry }),
+  changeBorder: (parcelId: string, geometry: KmlParcel["geometry"]) => api.put(`/admin/parcels/${parcelId}/border`, { geometry }),
+  addParcel: (farmId: string, name: string, cropId: number | null, geometry: KmlParcel["geometry"]) => api.post(`/admin/farms/${farmId}/parcels`, { name: name.trim(), crop: cropId, geometry }),
+
   /** After approving: the seen crop becomes the parcel's (null = nothing planted). */
-  takeCrop: async (reportId: string, cropId: number | null) => (await api.post<{ result: CropResult }>(`/admin/reports/${reportId}/crop`, { crop: cropId })).result,
+  takeCrop: async (reportId: string, about: string, cropId: number | null) =>
+    ((await make({ kind: "crop", about, method: "POST", path: `/admin/reports/${reportId}/crop`, body: { crop: cropId } })).answer as { result: CropResult } | undefined)?.result ?? "queued",
   cropChangeOf: async (reportId: string): Promise<CropChange | null> => {
     const { change } = await api.get<{ change: (CropChange & { madeByEn: string | null }) | null }>(`/admin/reports/${reportId}/crop`);
     return change && { ...change, madeBy: change.madeBy && both(change.madeBy, change.madeByEn) };
   },
-  undoCrop: async (changeId: string) => (await api.post<{ result: CropResult }>(`/admin/crop-changes/${changeId}/undo`)).result,
+  undoCrop: async (changeId: string, about: string) => ((await make({ kind: "cropUndo", about, method: "POST", path: `/admin/crop-changes/${changeId}/undo`, body: {} })).answer as { result: CropResult } | undefined)?.result ?? "queued",
 };

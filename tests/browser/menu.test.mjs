@@ -42,7 +42,7 @@ for (const language of ["en", "ar"])
 test("the admin's menu says how many reports and suggestions wait, and so does the dashboard", async () => {
   const boss = await login("admin.one");
   const suggested = (await boss.send("GET", "/suggestions")).suggestions.filter((s) => s.state === "waiting").length;
-  const waiting = (await boss.reports()).filter((r) => !r.review).length + suggested;
+  const waiting = (await boss.reports()).filter((r) => !r.review && r.request).length + suggested;
   const { page, logIn } = await app.phone();
   await logIn("admin.one");
   await readable(page, new RegExp(`^${waiting} things? waits? for you$`));

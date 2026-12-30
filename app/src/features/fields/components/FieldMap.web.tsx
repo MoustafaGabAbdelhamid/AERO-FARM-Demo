@@ -5,6 +5,7 @@ import { TileMap } from "@/components/TileMap";
 import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import type { LatLng } from "@/lib/geo";
+import { useFarmPicture } from "../useFarmPicture";
 import type { Field, FieldSquare, MapMark } from "../types";
 
 type Props = {
@@ -21,8 +22,9 @@ type Props = {
 
 export function FieldMap({ field, squares, selected, onSelect, bottomInset, endInset = 0, frameOn, marks = [] }: Props) {
   const points = useMemo(() => (frameOn && frameOn.length > 0 ? frameOn : field.boundary), [frameOn, field.boundary]);
+  const picture = useFarmPicture(field.farmId);
   return (
-    <TileMap points={points} bottomInset={bottomInset} endInset={endInset}>
+    <TileMap picture={picture} points={points} bottomInset={bottomInset} endInset={endInset}>
       {(at, size) => {
         const toPoints = (ring: LatLng[]) =>
           ring

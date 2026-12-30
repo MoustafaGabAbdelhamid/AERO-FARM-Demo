@@ -6,6 +6,15 @@ import { inspectionsRepo, type CropChoice, type Inspection } from "@/features/in
 
 export const useReports = () => useQuery({ queryKey: ["inspections", "all"], queryFn: () => inspectionsRepo.list() });
 
+const DAY = 86_400_000;
+/** What the admin should know about how a report arrived. */
+export const marksOf = (r: Inspection): ("old" | "afterCancelling" | "afterSwitchingOff" | "notReal")[] => [
+  ...(Date.parse(r.receivedAt) - Date.parse(r.photoDate) > 3 * DAY ? (["old"] as const) : []),
+  ...(r.afterCancelling ? (["afterCancelling"] as const) : []),
+  ...(r.afterSwitchingOff ? (["afterSwitchingOff"] as const) : []),
+  ...(r.positionNotReal ? (["notReal"] as const) : []),
+];
+
 /** Sent, and nobody checked it yet. */
 export const waitsForAdmin = (r: Inspection) => !r.review && !!r.requestId;
 

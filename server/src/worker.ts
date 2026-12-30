@@ -70,6 +70,8 @@ export async function daily(now = new Date()): Promise<boolean> {
   await owner(`delete from login.session where "expiresAt" < now()`);
   await owner("delete from upkeep.days where day < $1::date - 60", [day]);
   await removeUnusedPhotos();
+  await owner("select private.tidy_squares()");
+  await owner("delete from upkeep.changes where at < now() - interval '60 days'");
   await owner("delete from upkeep.errors where last_at < now() - interval '90 days'");
   await nightlyBackup(now);
   return true;

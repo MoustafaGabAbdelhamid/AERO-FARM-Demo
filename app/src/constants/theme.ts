@@ -120,6 +120,9 @@ export const radius = { card: 12, chip: 8, pill: 999 } as const;
 
 export const touch = { min: 48, small: 44, gap: 8 } as const; // dp
 
+// A printed page is white, by day and by night.
+export const paper = { text: LIGHT.text, quiet: LIGHT.textSecondary, line: LIGHT.border } as const;
+
 // Things drawn on the satellite picture. The picture is the same by day and by night, so these don't
 // change in dark mode. Squares: the state's colour at 65% with a white and a dark outline.
 export const mapStyle = {

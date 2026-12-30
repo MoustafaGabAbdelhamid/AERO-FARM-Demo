@@ -26,6 +26,7 @@ import { FieldMap } from "@/features/fields/components/FieldMap";
 import { PictureDate } from "@/features/fields/components/PictureDate";
 import { useField, useFieldHistory, useFieldSquares } from "@/features/fields/hooks";
 import { PERIOD_OFFSET_DAYS, PERIODS, type Cause, type Field, type FieldSquare, type Health, type Period } from "@/features/fields/types";
+import { SensorDetails } from "@/features/sensors/SensorCard";
 import { isPast, shortDate } from "@/lib/dates";
 import { MeasureBars } from "./components/MeasureBars";
 import { OwnersAndReports } from "./components/OwnersAndReports";
@@ -140,6 +141,7 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
               </Part>
             ) : null}
             {squares.length > 0 ? <StateLegend /> : null}
+            {past ? null : <SensorDetails parcelId={field.id} />}
             {past ? null : <OwnersAndReports parcelId={field.id} />}
           </>
         )}

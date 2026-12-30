@@ -91,7 +91,16 @@
     "onlyAdmin": "Your name, username and role can only be changed by the Admin.",
     "savePhone": "Save the number",
     "badPhone": "This isn’t a phone number. Use only digits, spaces and +.",
-    "copernicus": "Contains modified Copernicus Sentinel data {{year}}."
+    "copernicus": "Contains modified Copernicus Sentinel data {{year}}.",
+    "cantLeave": "You can’t log out yet",
+    "cantLeaveBody_one": "{{count}} change was not sent. Logging out removes everything from this phone, so it would be lost.",
+    "cantLeaveBody_other": "{{count}} changes were not sent. Logging out removes everything from this phone, so they would be lost.",
+    "stay": "Stay logged in",
+    "draftTitle_one": "Throw away {{count}} draft and log out?",
+    "draftTitle_other": "Throw away {{count}} drafts and log out?",
+    "draftBody": "Half done: {{names}}. The photos are only on this phone.",
+    "draftLeave": "Throw away and log out",
+    "draftStay": "Finish the report"
   },
   "login": {
     "title": "See how your land is doing",
@@ -226,7 +235,6 @@
     "twoCrops": "Two crops are planted here",
     "secondCrop": "The second crop",
     "gpsOff": "Location is off. Turn on location (GPS) on your phone, then check again.",
-    "locationOld": "Your location was checked more than 10 minutes ago. Checking again…",
     "alreadySent": "This report was already sent.",
     "squareN": "Square {{n}}",
     "squaresHere_one": "{{count}} report on this parcel",
@@ -260,10 +268,27 @@
     "ownerNoPhone": "Owner of this parcel. The phone number isn’t known.",
     "call": "Call",
     "onPhone": "Reports are made on the phone",
-    "onPhoneBody": "The phone checks your place and takes the photos. Here you can plan your day and read your requests."
+    "onPhoneBody": "The phone checks your place and takes the photos. Here you can plan your day and read your requests.",
+    "queuedTitle": "Saved. It is sent when the signal is back",
+    "queuedBody": "The visit counts from now. Keep the app open when you have a signal.",
+    "safeHere": "Safe on this phone",
+    "safeHereBody": "It stays here until the server has made its nightly copy.",
+    "wasThere": "Your photos were taken at the right place.",
+    "draftKept": "Kept as a draft if you leave.",
+    "draft": "Draft, {{n}} of {{all}} photos",
+    "discard": "Throw away",
+    "discardTitle": "Throw this draft away?",
+    "discardBody_zero": "The crop and the note are removed. The request stays open.",
+    "discardBody_one": "{{count}} photo, the crop and the note are removed. The request stays open.",
+    "discardBody_other": "{{count}} photos, the crop and the note are removed. The request stays open.",
+    "keepDraft": "Keep the draft",
+    "cropYouSaw": "Crop you saw",
+    "yourNote": "Your note",
+    "arrived": "Arrived {{when}}",
+    "sentLocked": "A sent report can’t be changed."
   },
   "sensors": {
-    "title": "What the field sensor says",
+    "title": "What the sensor box says",
     "measured": "Measured {{time}}",
     "quiet": "Not sending: last reading {{time}}",
     "justNow": "just now",
@@ -295,7 +320,7 @@
       "cold": "It is cold. Watch for frost on the plants.",
       "humid": "The air is very humid. Look at the leaves for spots or mould."
     },
-    "ownerTitle": "From the sensor in your field"
+    "ownerTitle": "From the sensor box on your parcel"
   },
   "admin": {
     "loadError": "Couldn't load",
@@ -313,7 +338,7 @@
     },
     "import": {
       "title": "Add a farm",
-      "fileHint": "Each shape in the file becomes one parcel, with its name. If the file says the crop (a \"crop\" field or the description), it is filled in.",
+      "fileHint": "Each shape in the file becomes one parcel, with its name. If the file names the crop, it is filled in.",
       "chooseFile": "Choose a KML file",
       "otherFile": "Choose another file",
       "found_one": "Found {{count}} parcel in {{file}}",
@@ -338,7 +363,7 @@
       "cropFromFile": "Crop taken from the file. Change it if it's wrong.",
       "cropsNeeded": "Pick the crop of every parcel (or \"No crop\").",
       "progressShapes": "Saving the farm and its parcels…",
-      "picturesHint": "After saving, the cloud gets the real satellite pictures of the last 13 weeks by itself (a few minutes). You can close the app.",
+      "picturesHint": "After saving, the satellite pictures of the last 13 weeks come by themselves in a few minutes. You can close the app.",
       "stepOf": "Step {{n}} of {{all}}",
       "nextBorders": "Next: check the borders",
       "nextCrops": "Next: names and crops",
@@ -351,7 +376,9 @@
       "allTooSmall": "Every shape in this file is too small: no 10 × 10 m square fits in them.",
       "cantAdd_one": "{{count}} shape can’t be added",
       "cantAdd_other": "{{count}} shapes can’t be added",
-      "tooSmall": "“{{name}}” is too small: no 10 × 10 m square fits in it."
+      "tooSmall": "“{{name}}” is too small: no 10 × 10 m square fits in it.",
+      "oneCrop": "One crop for all parcels",
+      "oneCropHint": "Then change the ones that differ."
     },
     "people": {
       "add": "Add a person",
@@ -450,7 +477,16 @@
       },
       "squareOf": "{{farm}} · Square {{n}}",
       "empty": "No report is waiting for review.",
-      "arrived": "Arrived {{when}}, when the signal came back"
+      "arrived": "Arrived {{when}}, when the signal came back",
+      "mark": {
+        "old": "Old report",
+        "afterCancelling": "Arrived after cancelling",
+        "afterSwitchingOff": "From a switched-off person",
+        "notReal": "Check the place"
+      },
+      "decidedBy": "{{name}} already decided",
+      "decidedApproved": "Approved {{when}}. The first decision counts, so yours was not saved.",
+      "decidedRejected": "Rejected {{when}}. The first decision counts, so yours was not saved."
     },
     "sensors": {
       "title": "Sensor boxes",
@@ -472,7 +508,8 @@
       "notSending": "Not sending",
       "off": "Switched off",
       "rename": "Rename",
-      "chooseParcel": "Which parcel?"
+      "chooseParcel": "Which parcel?",
+      "lastAt": "Last reading {{when}}"
     },
     "username": "Username",
     "password": "Password",
@@ -540,16 +577,16 @@
       "parcelName": "Parcel name",
       "parcelNameTaken": "Another parcel in this farm already has this name.",
       "pictures": "Satellite pictures",
-      "picturesHint": "The cloud checks for new pictures every day by itself. Weeks with clouds are skipped.",
+      "picturesHint": "The system looks for new pictures every day. Weeks under clouds are skipped.",
       "picturesGet": "Check for new pictures",
       "picturesNew_one": "{{count}} new week was added.",
       "picturesNew_other": "{{count}} new weeks were added.",
       "picturesNone": "No new clear picture yet.",
-      "picturesFailed": "The cloud couldn't be asked. Check the internet and try again.",
-      "picturesWaiting": "The cloud is starting. You can close the app.",
-      "picturesReading": "The cloud is reading week {{done}} of {{total}}. You can close the app.",
+      "picturesFailed": "That didn’t work. Check the internet and try again.",
+      "picturesWaiting": "The work starts in a moment. You can close the app.",
+      "picturesReading": "Reading week {{done}} of {{total}}. You can close the app.",
       "picturesChecked": "Last checked {{date}}.",
-      "picturesGaveUp": "The satellite pictures couldn't be read. The cloud tries again tomorrow, or try now.",
+      "picturesGaveUp": "The satellite pictures couldn’t be read. The system tries again tomorrow, or try now.",
       "editName": "Change the name",
       "recordedCrop": "Recorded crop",
       "whichCrop": "Which crop is recorded?"
@@ -636,6 +673,43 @@
       "download": "Download the original KML",
       "added": "Added {{date}}",
       "noFile": "This farm has no file."
+    },
+    "border": {
+      "title": "Replace the border",
+      "fromKml": "From a KML file",
+      "addTitle": "Add a parcel",
+      "hint": "Choose a KML file with the new border. Nothing changes until you tap “Use the new border”.",
+      "addHint": "Choose a KML file with the parcel’s border.",
+      "old": "Old border",
+      "new": "New border",
+      "which_one": "{{count}} shape is in the file",
+      "which_other": "{{count}} shapes are in the file. Which one?",
+      "stays": "Access, crop, reports and earlier weeks stay",
+      "cancelled_one": "{{count}} open request is outside and is cancelled",
+      "cancelled_other": "{{count}} open requests are outside and are cancelled",
+      "again": "The results are worked out again in a few minutes",
+      "covers": "It lies over another parcel: {{names}}",
+      "far": "It is more than 20 km away from this farm. Is it the right file?",
+      "tooSmall": "This shape is too small: no 10 × 10 m square fits in it.",
+      "use": "Use the new border",
+      "add": "Add the parcel",
+      "done": "The border was replaced",
+      "added": "The parcel was added"
+    },
+    "second": {
+      "title_one": "This parcel already has an owner",
+      "title_other": "{{count}} of these parcels already have an owner",
+      "body": "If you go on, both see it and each gets their own alerts.",
+      "yes": "Give it to both"
+    },
+    "start": {
+      "title": "Three steps to start",
+      "farm": "Add a farm",
+      "farmBody": "From a KML file with the parcel borders.",
+      "person": "Add a person",
+      "personBody": "A Farm Owner, Moderator or Inspector.",
+      "give": "Give parcels",
+      "giveBody": "Open the person. Then they can see them."
     }
   },
   "farms": {
@@ -762,7 +836,10 @@
     "clouds": "Clouds this week",
     "cloudsBody": "This is how it looked in the last clear picture, {{date}}. Clouds covered the newer one.",
     "squaresFailed": "The squares couldn’t load",
-    "squaresFailedBody": "The state is right, but the map can’t show the place yet."
+    "squaresFailedBody": "The state is right, but the map can’t show the place yet.",
+    "weLookAgain": "Picture of {{date}}. We look again with every new picture.",
+    "got": "The Admin gave you {{names}}.",
+    "lost": "{{names}} is no longer yours to see."
   },
   "notFound": {
     "title": "This page doesn’t exist",
@@ -953,7 +1030,14 @@
     "name": "Menu"
   },
   "offline": {
-    "web": "No internet. The web app can’t save changes until it is back."
+    "web": "No internet. The web app can’t save changes until it is back.",
+    "page": "This page needs the internet",
+    "pageBody": "It opens by itself when the connection is back.",
+    "saved": "No internet · saved {{when}}",
+    "none": "No internet",
+    "needsInternet": "This needs the internet. Try again when it is back.",
+    "onPhone": "Saved on this phone",
+    "updated": "Updated {{when}}"
   },
   "export": {
     "excel": "Export to Excel",
@@ -982,5 +1066,76 @@
     "who": "Who",
     "where": "Where",
     "when": "When"
+  },
+  "share": {
+    "title": "One page to share",
+    "picture": "Satellite picture of {{date}}.",
+    "noCoordinates": "The page has no coordinates.",
+    "pdf": "Share the PDF",
+    "print": "Print or save as PDF"
+  },
+  "queue": {
+    "title": "Waiting to be sent",
+    "waiting": "Waiting to send",
+    "waits": "It is on this phone and is sent when the internet is back.",
+    "kept": "Saved on this phone. It is sent when the internet is back.",
+    "notSent": "Made, not sent yet",
+    "hint": "These changes are only on this phone. They are sent in this order when the internet is back.",
+    "empty": "Everything is sent",
+    "emptyBody": "Nothing on this phone waits for the internet.",
+    "sendNow": "Send now",
+    "refused": "Not accepted",
+    "photosSent": "{{n}} of {{all}} photos sent",
+    "discardTitle": "Throw this away?",
+    "count_zero": "Nothing waits to be sent",
+    "count_one": "{{count}} change waits to be sent",
+    "count_other": "{{count}} changes wait to be sent",
+    "needsYou_zero": "Nothing needs you",
+    "needsYou_one": "{{count}} change needs you",
+    "needsYou_other": "{{count}} changes: some need you",
+    "untilBackup_one": "{{count}} sent report stays here until the server has made its nightly copy.",
+    "untilBackup_other": "{{count}} sent reports stay here until the server has made its nightly copy.",
+    "see": "See what is waiting",
+    "both": "Someone else changed this too. Which one is right?",
+    "mine": "You, {{when}}",
+    "theirs": "{{name}}, {{when}}. Saved now",
+    "somebody": "Another Admin",
+    "use": "Use {{value}}",
+    "kind": {
+      "alert": "“I did it” on {{name}}",
+      "report": "Report on {{name}}",
+      "review": "Your answer to the report on {{name}}",
+      "crop": "Crop of {{name}}",
+      "cropUndo": "Undo the crop change on {{name}}",
+      "parcel": "New name for {{name}}",
+      "farm": "New name for {{name}}",
+      "ask": "Reports asked on {{name}}",
+      "cancel": "Cancel the request on {{name}}",
+      "photos": "Number of photos for {{name}}",
+      "suggest": "Suggested visit to {{name}}",
+      "suggestion": "Your answer to the suggestion for {{name}}"
+    },
+    "why": {
+      "too_far": "The photos were taken too far from the right place.",
+      "already_sent": "This report was already sent.",
+      "cancelled": "The Admin had cancelled this request before the visit.",
+      "exists": "Something else already has this name.",
+      "not_found": "It isn’t there any more, or it isn’t yours any more.",
+      "no_access": "The Inspector can’t see this parcel any more.",
+      "already_answered": "Another Admin answered this already.",
+      "cannot_cancel": "A report was already sent or approved.",
+      "cannot_change": "A report was already sent.",
+      "bad_photo": "A photo is missing. Do the report again.",
+      "not_allowed": "You may not do this any more.",
+      "other": "The server didn’t accept it."
+    }
+  },
+  "locked": {
+    "title": "Connect to the internet to go on",
+    "body": "This phone had no contact for 30 days, so the app locked itself to protect your farms.",
+    "safe_one": "{{count}} unsent change is safe",
+    "safe_other": "{{count}} unsent changes are safe",
+    "safeBody": "It is sent when you connect.",
+    "connect": "Try to connect"
   }
 }

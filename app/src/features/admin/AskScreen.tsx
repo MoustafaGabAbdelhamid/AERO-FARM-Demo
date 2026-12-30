@@ -13,6 +13,7 @@ import { ChoiceChips, Stepper } from "@/components/Form";
 import { Banner } from "@/components/Label";
 import { ChoiceMark, List, ListRow } from "@/components/List";
 import { LoadingScreen } from "@/components/Motion";
+import { PickField } from "@/components/PickField";
 import { showToast } from "@/components/Popup";
 import { StateLegend } from "@/components/StateLegend";
 import { StateMessage } from "@/components/StateMessage";
@@ -88,6 +89,7 @@ export function AskScreen({ inspectorId }: { inspectorId?: string }) {
     try {
       const made = await inspectionsRepo.requestReports(
         goes,
+        [...new Set(picks.map((p) => p.parcel.name))].join(", "),
         picks.map((p) => ({ parcelId: p.parcel.id, x: p.square.x, y: p.square.y, photos: p.photos })),
       );
       await queryClient.invalidateQueries({ queryKey: ["requests"] });
@@ -174,6 +176,7 @@ export function AskScreen({ inspectorId }: { inspectorId?: string }) {
           />
         ) : (
           <FarmMap
+            farmId={farm.id}
             key={farm.id}
             parcels={farm.parcels.map((f) => ({
               id: f.id,
@@ -189,7 +192,7 @@ export function AskScreen({ inspectorId }: { inspectorId?: string }) {
         )}
       </View>
       <View style={{ gap: space.md, padding: space.lg }}>
-        {parcel ? null : farms.length > 1 ? <ChoiceChips value={farm.id} onChange={setFarmId} choices={farms.map((f) => ({ value: f.id, label: f.name }))} /> : null}
+        {parcel ? null : farms.length > 4 ? <PickField label={t("admin.person.farm")} placeholder={t("admin.person.chooseFarm")} value={farm.id} onChange={setFarmId} choices={farms.map((f) => ({ value: f.id, label: f.name }))} /> : farms.length > 1 ? <ChoiceChips value={farm.id} onChange={setFarmId} choices={farms.map((f) => ({ value: f.id, label: f.name }))} /> : null}
         <View style={{ gap: 2 }}>
           <AppText variant="section">{t(parcel ? "admin.requests.tapSquares" : "admin.requests.tapParcel")}</AppText>
           <AppText variant="secondary" accessibilityLiveRegion="polite">

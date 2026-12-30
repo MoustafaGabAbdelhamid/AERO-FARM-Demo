@@ -9,30 +9,38 @@ import { Button, ButtonRow } from "@/components/Button";
 import { CloudsTag } from "@/components/CloudsTag";
 import { Icon } from "@/components/Icon";
 import { Columns } from "@/components/Columns";
+import { Banner } from "@/components/Label";
 import { Card } from "@/components/List";
 import { Appear, Skeleton } from "@/components/Motion";
 import { MOST_WITH_SQUARES, ParcelPicture } from "@/components/ParcelPicture";
 import { RolePage } from "@/components/RolePage";
 import { StateMessage } from "@/components/StateMessage";
 import { StatusChip } from "@/components/StatusChip";
-import { needsAttention, STATUS } from "@/constants/labels";
+import { needsAttention, stateOf, STATUS } from "@/constants/labels";
 import { colors, radius, space } from "@/constants/theme";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
-import { groupFarms, type Farm } from "@/features/moderator/farms";
-import { isStale } from "@/lib/dates";
+import { useAuth } from "@/features/auth/authStore";
+import { groupFarms, newestPicture, type Farm } from "@/features/moderator/farms";
+import { isStale, shortDate } from "@/lib/dates";
+import { shown } from "@/lib/names";
 import { useWide } from "@/lib/useWide";
 import { CAUSE_ICON, problemOf, todoSentence } from "./advice";
 import { LookFirst } from "./components/LookFirst";
 import { PictureDate } from "./components/PictureDate";
 import { useFields } from "./hooks";
+import { useNews } from "./useNews";
 import { ownerSentence } from "./topSentence";
 import type { Field } from "./types";
 
 export function FieldsHomeScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const wide = useWide();
-  const { data: parcels = [], isPending, isError, refetch, isRefetching } = useFields(); // the worst first
+  const { data, isPending, isError, refetch, isRefetching } = useFields(); // the worst first
+  const parcels = data ?? [];
+  const news = useNews(useAuth().profile?.id, data);
+  const newest = newestPicture(parcels);
+  const comma = i18n.language === "ar" ? "، " : ", ";
   const farms = groupFarms(parcels);
   const open = (id: string, focus?: "problem") => router.push({ pathname: "/field/[id]", params: focus ? { id, focus } : { id } });
 
@@ -41,7 +49,13 @@ export function FieldsHomeScreen() {
       title={isPending ? t("top.loading") : isError ? t("tabs.myFarm") : ownerSentence(t, parcels)}
       refreshing={isRefetching}
       onRefresh={() => void refetch()}
+      sub={!isPending && !isError && parcels.length > 0 && parcels.every((p) => stateOf(p.status.today) === "healthy") && newest ? t("owner.weLookAgain", { date: shortDate(newest, 0, i18n.language) }) : undefined}
     >
+      {news.got.length + news.lost.length > 0 ? (
+        <Banner tone="info" title={[news.got.length > 0 ? t("owner.got", { names: news.got.map(shown).join(comma) }) : "", news.lost.length > 0 ? t("owner.lost", { names: news.lost.map(shown).join(comma) }) : ""].filter(Boolean).join(" ")}>
+          <Button label={t("common.ok")} kind="secondary" small inline onPress={news.dismiss} />
+        </Banner>
+      ) : null}
       {isPending ? (
         <>
           <Skeleton height={190} />
@@ -125,7 +139,7 @@ function FarmOnMap({ farm, named, onOpen, tall }: { farm: Farm; named: boolean; 
     <View style={{ gap: space.sm }}>
       {named ? <AppText variant="bodyStrong">{farm.name}</AppText> : null}
       <View style={{ height: tall ? 480 : 280, borderRadius: radius.card, overflow: "hidden" }}>
-        <FarmMap parcels={farm.parcels.map((p) => ({ id: p.id, name: p.name, boundary: p.boundary, status: p.status.today }))} onPressParcel={onOpen} />
+        <FarmMap farmId={farm.id} parcels={farm.parcels.map((p) => ({ id: p.id, name: p.name, boundary: p.boundary, status: p.status.today }))} onPressParcel={onOpen} />
       </View>
     </View>
   );

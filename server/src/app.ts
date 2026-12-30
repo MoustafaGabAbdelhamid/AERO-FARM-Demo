@@ -10,7 +10,7 @@ import { newestBackup } from "./backup.ts";
 import { config } from "./config.ts";
 import { owner } from "./db.ts";
 import { keepError } from "./errors.ts";
-import { addressOf, answerOf, bodyOf, loggedIn, no, type App } from "./http.ts";
+import { addressOf, answerOf, bodyOf, Changed, id, loggedIn, no, type App } from "./http.ts";
 import { logIn, logOut } from "./login.ts";
 import { admin } from "./routes-admin.ts";
 import { everyone, meOf } from "./routes-everyone.ts";
@@ -27,6 +27,7 @@ app.use(async (c, next) => (/\/v1\/(admin\/farms(\/check)?|requests\/[^/]+\/phot
 
 app.onError((e, c) => {
   const { status, error } = answerOf(e);
+  if (e instanceof Changed) return c.json({ error: "changed", now: e.now }, 409);
   if (status === 500) {
     console.error(c.req.method, c.req.path, e);
     void keepError("backend", e, `${c.req.method} ${c.req.path}`);
@@ -98,6 +99,16 @@ function cleanTime(value: unknown, now: number): string {
   return new Date(t <= now + 5 * 60_000 && t >= now - 7 * 86_400_000 ? t : now).toISOString();
 }
 
+// A box that went wrong must not fill the disk: 600 readings in an hour are far more than any box needs.
+const MOST_AN_HOUR = 600;
+const received = new Map<string, { since: number; count: number }>();
+function tooOften(box: string, readings: number, now: number): boolean {
+  const r = received.get(box);
+  if (!r || now - r.since > 3_600_000) received.set(box, { since: now, count: readings });
+  else r.count += readings;
+  return received.get(box)!.count > MOST_AN_HOUR;
+}
+
 app.post("/readings", async (c) => {
   const key = c.req.header("x-device-key")?.trim() ?? "";
   if (!/^dev_[0-9a-f]{40}$/.test(key)) no(401, "bad_device_key");
@@ -108,6 +119,7 @@ app.post("/readings", async (c) => {
   const [box] = await owner("select id from public.devices where key_hash = $1 and is_active", [createHash("sha256").update(key).digest("hex")]);
   if (!box) no(401, "bad_device_key");
   const now = Date.now();
+  if (tooOften(box.id, list.length, now)) no(429, "too_often");
   const rows = list.map((item) => {
     if (!item || typeof item !== "object") no(400, "bad_request");
     const r = item as Record<string, unknown>;
@@ -132,5 +144,17 @@ app.post("/readings", async (c) => {
 
 // ---- Everything below is only for somebody who is logged in --------------------------------------------
 app.use(loggedIn);
+
+/** A change with a number is done once: sent again after a lost answer, it gets the first answer. */
+app.use(async (c, next) => {
+  const number = c.req.method === "GET" ? null : c.req.header("x-aerofarm-change");
+  if (!number) return next();
+  const [done] = await owner("select status, answer from upkeep.changes where id = $1 and person = $2", [id(number), c.var.person]);
+  if (done) return done.answer === null ? c.body(null, done.status) : c.json(done.answer, done.status);
+  await next();
+  if (c.res.status >= 300) return;
+  const answer = c.res.status === 204 ? null : await c.res.clone().json().catch(() => null);
+  await owner("insert into upkeep.changes (id, person, status, answer) values ($1, $2, $3, $4::jsonb) on conflict do nothing", [number, c.var.person, c.res.status, answer === null ? null : JSON.stringify(answer)]);
+});
 app.route("/admin", admin);
 app.route("/", everyone);

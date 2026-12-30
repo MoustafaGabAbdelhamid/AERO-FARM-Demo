@@ -9,6 +9,7 @@
     "start": "node src/main.ts",
     "admin": "node src/admin.ts",
     "backup": "node src/backup.ts",
+    "results": "node src/results.ts",
     "check": "tsc --noEmit"
   },
   "dependencies": {

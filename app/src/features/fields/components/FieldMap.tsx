@@ -2,13 +2,14 @@
 // The map stays on the field: dragging or zooming away slides it back.
 import { useRef, useState } from "react";
 import { StyleSheet } from "react-native";
-import MapView, { Polygon, type MapPressEvent } from "react-native-maps";
+import MapView, { Overlay, Polygon, type MapPressEvent } from "react-native-maps";
 
 import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import { nearestSquare, type LatLng } from "@/lib/geo";
 import { keepInside, startRegion } from "@/lib/mapBounds";
 import { newTapFilter } from "@/lib/mapTaps";
+import { useFarmPicture } from "../useFarmPicture";
 import type { Field, FieldSquare, MapMark } from "../types";
 
 type Props = {
@@ -30,6 +31,7 @@ const withAlpha = (hex: string, alpha: number) => {
 
 export function FieldMap({ field, squares, selected, onSelect, bottomInset, frameOn, marks = [], showMe = false }: Props) {
   const mapRef = useRef<MapView>(null);
+  const picture = useFarmPicture(field.farmId); // without internet
   const [isNewTap] = useState(newTapFilter);
   const [height, setHeight] = useState(0);
 
@@ -49,7 +51,7 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
     <MapView
       ref={mapRef}
       style={StyleSheet.absoluteFill}
-      mapType="satellite"
+      mapType={picture ? "none" : "satellite"}
       initialRegion={startRegion(field.boundary)}
       onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
       onMapReady={frameField}
@@ -60,6 +62,7 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
       toolbarEnabled={false}
       showsUserLocation={showMe}
     >
+      {picture ? <Overlay image={{ uri: picture.uri }} bounds={[[picture.north, picture.west], [picture.south, picture.east]]} /> : null}
       {squares.map((sq) => {
         const alpha = sq.status === "noData" ? mapStyle.noDataFillOpacity : mapStyle.fillOpacity;
         return (

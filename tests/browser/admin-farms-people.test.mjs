@@ -129,6 +129,7 @@ test("a new person: the login is shown once with Copy buttons, then they get par
   assert.equal(await sheet.getByRole("switch").count(), 0); // an owner never gets a whole farm
   await sheet.getByRole("checkbox", { name: "Long parcel" }).click();
   await sheet.getByRole("button", { name: "Give 1 parcel" }).click();
+  await sheet.getByRole("button", { name: "Give it to both" }).click(); // it has an owner already
   await sheet.waitFor({ state: "hidden" });
   await readable(page, "Long parcel");
   assert.equal((await me.parcels()).length, 1);

@@ -38,7 +38,7 @@ test("what waits for the admin comes first on the dashboard, with the same numbe
   await report("first");
   const { page } = await admin();
   const boss = await login("admin.one");
-  const waiting = (await boss.reports()).filter((r) => !r.review).length;
+  const waiting = (await boss.reports()).filter((r) => !r.review && r.request).length;
   const suggested = (await boss.send("GET", "/suggestions")).suggestions.filter((s) => s.state === "waiting").length;
   const tile = page.getByRole("button", { name: `${waiting} Reports to check` });
   await tile.waitFor();
@@ -112,7 +112,7 @@ test("every request is in one list, by state; one opens with what was sent, and 
   await page.waitForURL(new RegExp(request.id));
   await readable(page, "You can change this until a report is sent.");
   await page.getByRole("button", { name: "More photos" }).click();
-  await page.getByText("3", { exact: true }).first().waitFor();
+  await page.getByText("3", { exact: true }).filter({ visible: true }).first().waitFor();
   await page.waitForTimeout(800);
   assert.equal((await stateOf(request.id)).photos, 3);
   await page.getByRole("button", { name: "Cancel the request" }).click();

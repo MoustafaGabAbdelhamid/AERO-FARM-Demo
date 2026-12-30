@@ -18,6 +18,7 @@ import { askFirst, Sheet, tell } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, space } from "@/constants/theme";
 import { listSensors, minutesSince, SENSOR_QUIET_MINUTES, type Sensor } from "@/features/sensors/sensorsRepo";
+import { dayAndTime } from "@/lib/dates";
 import { guessEnglish } from "@/lib/names";
 import { adminRepo, type FarmRow, type ParcelRow } from "./adminRepo";
 import { SecretSheet } from "./SecretSheet";
@@ -25,7 +26,7 @@ import { SecretSheet } from "./SecretSheet";
 type Secret = { name: string; key: string };
 
 export function SensorsScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const sensors = useQuery({ queryKey: ["sensors", "all"], queryFn: () => listSensors(), refetchInterval: 60_000 });
   const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms }).data?.filter((f) => !f.archivedAt) ?? [];
@@ -57,7 +58,7 @@ export function SensorsScreen() {
                 <ListRow
                   key={s.id}
                   title={s.name}
-                  sub={[parcel?.name, s.latest ? t("admin.sensors.lastSeen", { count: minutesSince(s.latest.measuredAt) }) : null].filter(Boolean).join(" · ")}
+                  sub={[parcel?.name, s.latest ? (minutesSince(s.latest.measuredAt) < 120 ? t("admin.sensors.lastSeen", { count: minutesSince(s.latest.measuredAt) }) : t("admin.sensors.lastAt", { when: dayAndTime(s.latest.measuredAt, i18n.language) })) : null].filter(Boolean).join(" · ")}
                   lead={<Lead icon="sensor" tone={state.tone} />}
                   labels={<Tag text={t(`admin.sensors.${state.text}`)} tone={state.tone} icon={state.icon} />}
                   onPress={() => setOpenId(s.id)}

@@ -61,7 +61,7 @@ function Request({ request, n }: { request: ReportRequest; n?: number }) {
       body: t("admin.requests.cancelBody", { name: request.inspectorName ?? "" }),
       yes: t("admin.requests.cancel"),
       no: t("admin.requests.keep"),
-      onYes: () => void run(() => inspectionsRepo.cancelRequest(request.id)),
+      onYes: () => void run(() => inspectionsRepo.cancelRequest(request.id, request.parcelName)),
     });
 
   return (
@@ -90,7 +90,7 @@ function Request({ request, n }: { request: ReportRequest; n?: number }) {
                 max={10}
                 onChange={(v) => {
                   setPhotos(v);
-                  void run(() => inspectionsRepo.setPhotos(request.id, v));
+                  void run(() => inspectionsRepo.setPhotos(request.id, request.parcelName, v));
                 }}
                 fewer={t("admin.requests.fewer")}
                 more={t("admin.requests.more")}

@@ -83,7 +83,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
         {fields.length > 0 ? (
           <View style={{ height: 260 }}>
             {/* Only the borders: results are for moderators and farm owners. */}
-            <FarmMap parcels={fields.map((f) => ({ id: f.id, name: f.name, boundary: f.boundary, status: "noData", outlineOnly: true }))} onPressParcel={(p) => router.push({ pathname: "/admin/parcel", params: { id: p } })} />
+            <FarmMap farmId={id} parcels={fields.map((f) => ({ id: f.id, name: f.name, boundary: f.boundary, status: "noData", outlineOnly: true }))} onPressParcel={(p) => router.push({ pathname: "/admin/parcel", params: { id: p } })} />
           </View>
         ) : null}
         <View style={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg }}>
@@ -123,6 +123,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
                 );
               })}
             </List>
+            <Button label={t("admin.border.addTitle")} icon="add" kind="soft" small inline onPress={() => router.push({ pathname: "/admin/border", params: { farm: id } })} />
           </View>
 
           <FarmFile farm={farm} />
@@ -255,7 +256,7 @@ function NameSheet({ farm, onClose, onSaved }: { farm: FarmRow; onClose: () => v
     setBusy(true);
     setError(null);
     try {
-      await adminRepo.renameFarm(farm.id, name, shownEnglish);
+      await adminRepo.renameFarm(farm, name, shownEnglish);
       await onSaved();
       showToast({ text: t("admin.saved") });
       onClose();

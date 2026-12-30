@@ -13,7 +13,13 @@ import { LanguageChoice, LookChoice } from "@/components/SettingsChoices";
 import { colors } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { PasswordForm } from "@/features/auth/PasswordForm";
+import { useDrafts } from "@/features/inspector/drafts";
 import { ApiError, isOffline } from "@/lib/api";
+import { dayAndTime } from "@/lib/dates";
+import { shown } from "@/lib/names";
+import { OFFLINE } from "@/lib/offline/mode";
+import { lastContact } from "@/lib/offline/online";
+import { useOutbox } from "@/lib/offline/outbox";
 
 function PhoneSheet({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
@@ -49,14 +55,21 @@ function PhoneSheet({ onClose }: { onClose: () => void }) {
 }
 
 export default function AccountScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { profile, signOut, changeMe } = useAuth();
   const [sheet, setSheet] = useState<"phone" | "password" | null>(null);
   const router = useRouter();
 
   // Ask first: a wrong tap shouldn't log out someone who may not remember the password.
-  const confirmSignOut = () =>
+  const waiting = useOutbox().filter((c) => c.state !== "kept").length;
+  const half = useDrafts();
+  const confirmSignOut = () => {
+    if (waiting > 0)
+      return askFirst({ icon: "send", tone: "warning", title: t("account.cantLeave"), body: t("account.cantLeaveBody", { count: waiting }), yes: t("queue.see"), no: t("account.stay"), onYes: () => router.push("/waiting") });
+    if (half.length > 0)
+      return askFirst({ icon: "camera", tone: "danger", title: t("account.draftTitle", { count: half.length }), body: t("account.draftBody", { names: half.map((d) => shown(d.parcel)).join(", ") }), yes: t("account.draftLeave"), no: t("account.draftStay"), onYes: () => void signOut() });
     askFirst({ icon: "logOut", tone: "warning", title: t("account.signOutTitle"), body: t("account.signOutConfirm"), yes: t("account.signOut"), onYes: () => void signOut() });
+  };
 
   return (
     <RolePage
@@ -70,6 +83,12 @@ export default function AccountScreen() {
         ) : undefined
       }
     >
+      {OFFLINE ? (
+        <List>
+          <ListRow title={t("queue.title")} sub={t("queue.count", { count: waiting })} lead={<Lead icon="send" tone={waiting ? "warning" : "plain"} />} onPress={() => router.push("/waiting")} />
+          <ListRow title={t("offline.onPhone")} sub={lastContact() ? t("offline.updated", { when: dayAndTime(new Date(lastContact()!).toISOString(), i18n.language) }) : t("offline.none")} lead={<Lead icon="phone" />} />
+        </List>
+      ) : null}
       <AppText variant="section" accessibilityRole="header">
         {t("account.details")}
       </AppText>

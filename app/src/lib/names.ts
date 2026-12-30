@@ -1,6 +1,6 @@
 // Names are typed in Arabic (farms, parcels, people, sensors). In English the app shows them in English
 // letters: the English the admin gave to that very thing, else a built-in conversion:
-//   مزرعة الأمل -> Al-Amal Farm      أرض ٦ -> Land 6      محمد علي -> Mohamed Ali
+//   مزرعة الأمل -> Al-Amal Farm      أرض ٦ -> Parcel 6      محمد علي -> Mohamed Ali
 // Nothing is sent outside the app.
 import i18n from "./i18n";
 
@@ -19,7 +19,7 @@ const westernDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String(AR_DIGI
 const key = (s: string) => westernDigits(s).replace(/ـ/g, "").replace(/\s+/g, " ").trim();
 
 // Words with a known English meaning. A "kind" word (farm, garden ...) moves to the end:
-// مزرعة الأمل -> Al-Amal Farm, but أرض ٦ -> Land 6 (a number stays after it).
+// مزرعة الأمل -> Al-Amal Farm, but أرض ٦ -> Parcel 6 (a number stays after it).
 const KIND: Record<string, string> = {
   مزرعة: "Farm",
   المزرعة: "Farm",
@@ -27,8 +27,8 @@ const KIND: Record<string, string> = {
   الحديقة: "Garden",
   حقل: "Field",
   الحقل: "Field",
-  أرض: "Land",
-  ارض: "Land",
+  أرض: "Parcel",
+  ارض: "Parcel",
   قطعة: "Parcel",
   صندوق: "Box",
   جهاز: "Device",
@@ -173,7 +173,7 @@ const PHRASES: [string, string][] = [
 /** The built-in English for an Arabic name. */
 export function guessEnglish(name: string): string {
   const k = key(name);
-  // A repeat mark from the KML import stays as it is: أرض ٦ (2) -> Land 6 (2).
+  // A repeat mark from the KML import stays as it is: أرض ٦ (2) -> Parcel 6 (2).
   const repeat = /\s*\((\d+)\)$/.exec(k);
   if (repeat) return `${guessEnglish(k.slice(0, repeat.index))} (${repeat[1]})`;
   // Two-word role names come first: مالك مزرعة ١ -> Farm Owner 1.

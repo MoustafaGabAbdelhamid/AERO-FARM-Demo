@@ -7,7 +7,7 @@ import { View } from "react-native";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { Columns } from "@/components/Columns";
-import { Banner } from "@/components/Label";
+import { Banner, Tag } from "@/components/Label";
 import { Table } from "@/components/Table";
 import { StatusLabel } from "./StatusLabel";
 import { Lead, List, ListRow } from "@/components/List";
@@ -24,6 +24,8 @@ import { middleOf } from "@/features/moderator/components/farmMapShared";
 import { shortDate } from "@/lib/dates";
 import { distanceM } from "@/lib/geo";
 import { useLastPosition } from "@/lib/position";
+import { WaitsTag } from "@/components/WaitsTag";
+import { useDrafts } from "./drafts";
 import { useMyRequests } from "./hooks";
 import type { ReportRequest } from "./inspectionsRepo";
 import { byWhatIsFirst, isToDo, REQUEST_STYLE, requestForParcel, squareNumbers } from "./requestStyle";
@@ -35,7 +37,7 @@ export function InspectorHomeScreen() {
   const requests = [...data].sort(byWhatIsFirst);
   const numbers = squareNumbers(data);
   const toDo = requests.filter(isToDo);
-  const sent = requests.filter((r) => !isToDo(r));
+  const sent = requests.filter((r) => !isToDo(r) && !r.waits);
 
   return (
     <RolePage
@@ -59,6 +61,7 @@ export function InspectorHomeScreen() {
             </>
           ) : (
             <>
+              <Part title={t("queue.notSent")} requests={requests.filter((r) => r.waits)} numbers={numbers} />
               <Part title={t("inspect.toDo")} requests={toDo} numbers={numbers} />
               <Part title={t("inspect.doneList")} requests={sent} numbers={numbers} />
             </>
@@ -100,6 +103,7 @@ function WideRequests({ requests, numbers }: { requests: ReportRequest[]; number
           <>
             <View style={{ height: 460, borderRadius: radius.card, overflow: "hidden" }}>
               <FarmMap
+                farmId={farm.id}
                 parcels={farm.parcels.map((p) => ({ id: p.id, name: p.name, boundary: p.boundary, status: "noData", outlineOnly: true, tappable: here.some((r) => r.parcelId === p.id) }))}
                 marks={here.flatMap((r) => (r.square ? [{ key: r.id, corners: r.square, color: REQUEST_STYLE[r.status].solid }] : []))}
                 selected={at?.parcelId}
@@ -129,6 +133,8 @@ function Part({ title, requests, numbers }: { title: string; requests: ReportReq
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const distance = useDistance();
+  const kept = useDrafts();
+  const draftOf = (r: ReportRequest) => (isToDo(r) ? kept.find((d) => d.request === r.id) : undefined);
   if (requests.length === 0) return null;
   return (
     <View style={{ gap: space.md }}>
@@ -151,7 +157,7 @@ function Part({ title, requests, numbers }: { title: string; requests: ReportReq
             lead={
               r.status === "rejected" ? <Lead icon="redo" tone="danger" size={48} /> : r.status === "waiting" ? <Lead icon="notFound" size={48} /> : <Lead icon={r.status === "cancelled" ? "close" : "report"} tone="plain" size={48} />
             }
-            labels={<StatusLabel status={r.status} />}
+            labels={r.waits ? <WaitsTag /> : draftOf(r) ? <Tag tone="warning" icon="camera" text={t("inspect.draft", { n: draftOf(r)!.photos.length, all: r.photosNeeded })} /> : <StatusLabel status={r.status} />}
             onPress={() => router.push({ pathname: "/inspect/[id]", params: { id: r.id } })}
           />
         ))}

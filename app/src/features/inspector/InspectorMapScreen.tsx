@@ -11,6 +11,7 @@ import { ChoiceChips } from "@/components/Form";
 import { Lead } from "@/components/List";
 import { MapNote } from "@/components/MapParts";
 import { LoadingScreen } from "@/components/Motion";
+import { PickField } from "@/components/PickField";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, space } from "@/constants/theme";
 import { useFields } from "@/features/fields/hooks";
@@ -67,6 +68,7 @@ export function InspectorMapScreen() {
       {focused ? <StatusBar style="light" /> : null}
       <View style={{ height: mapHeight }}>
         <FarmMap
+          farmId={farm.id}
           parcels={farm.parcels.map((p) => ({
             id: p.id,
             name: p.name,
@@ -86,7 +88,7 @@ export function InspectorMapScreen() {
         {here.length > 0 ? <MapNote icon="tapHint" text={t("inspect.mapHint")} bottom={20} /> : null}
       </View>
       <View style={{ flex: 1, marginTop: -20, padding: space.lg, gap: space.md, borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: colors.page }}>
-        {farms.length > 1 ? <ChoiceChips value={farm.id} onChange={setPicked} choices={farms.map((f) => ({ value: f.id, label: f.name }))} /> : null}
+        {farms.length > 4 ? <PickField label={t("admin.person.farm")} placeholder={t("admin.person.chooseFarm")} value={farm.id} onChange={setPicked} choices={farms.map((f) => ({ value: f.id, label: f.name }))} /> : farms.length > 1 ? <ChoiceChips value={farm.id} onChange={setPicked} choices={farms.map((f) => ({ value: f.id, label: f.name }))} /> : null}
         {first ? (
           <>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>

@@ -10,7 +10,7 @@ import {
   useRouter,
 } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppState, Platform, View } from "react-native";
@@ -20,17 +20,24 @@ import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-rean
 import { Button, ButtonRow } from "@/components/Button";
 import { FullPage } from "@/components/FullPage";
 import { LoadingScreen } from "@/components/Motion";
-import { PopupHost } from "@/components/Popup";
+import { Banner } from "@/components/Label";
+import { OfflineLine } from "@/components/OfflineLine";
+import { PopupHost, showToast } from "@/components/Popup";
 import { SideMenu } from "@/components/SideMenu";
 import { WebOffline } from "@/components/WebOffline";
 import { UpdateNeeded } from "@/components/UpdateNeeded";
 import { colors, fonts } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/features/auth/authStore";
 import { ChooseFirstPassword, Welcome } from "@/features/auth/FirstSteps";
-import { ApiError, isOffline, whenTooOld } from "@/lib/api";
-import "@/lib/i18n";
+import { ApiError, isOffline, whenItNeedsInternet, whenTooOld } from "@/lib/api";
+import i18n from "@/lib/i18n";
 import { onAlertTapped } from "@/lib/push";
+import { isMissingPage, loadAgain } from "@/lib/missingPage";
 import { reportError, watchErrors } from "@/lib/report";
+import { OFFLINE } from "@/lib/offline/mode";
+import { flush, outbox, useOutbox } from "@/lib/offline/outbox";
+import { safe } from "@/lib/offline/safe";
+import { useLocked, useOffline } from "@/lib/offline/useOffline";
 import { SettingsProvider, useSettings } from "@/lib/settings";
 import { useWide } from "@/lib/useWide";
 
@@ -46,7 +53,13 @@ watchErrors();
 AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
 
 const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: (e, query) => reportError(e, String(query.queryKey[0])) }),
+  queryCache: new QueryCache({
+    onError: (e, query) => {
+      // Without internet, what is on the page stays: the line at the top says how old it is.
+      if (isOffline(e) && query.state.data !== undefined) query.setState({ status: "success", error: null });
+      else reportError(e, String(query.queryKey[0]));
+    },
+  }),
   mutationCache: new MutationCache({ onError: (e) => reportError(e, "change") }),
   defaultOptions: {
     // Without internet, "Try again" is on the screen after about four seconds.
@@ -57,7 +70,9 @@ const queryClient = new QueryClient({
 /** A page that breaks shows this instead of a white screen. */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   const { t } = useTranslation();
-  useEffect(() => reportError(error, "page"), [error]);
+  const missing = isMissingPage(error);
+  useEffect(() => (missing ? loadAgain() : reportError(error, "page")), [error, missing]);
+  if (missing) return <FullPage icon="offline" tone="warning" title={t("offline.page")} body={t("offline.pageBody")}><Button label={t("common.retry")} onPress={() => window.location.reload()} inline /></FullPage>;
   return (
     <FullPage icon="notFound" tone="warning" title={t("broken.title")} body={t("broken.body")}>
       <Button label={t("common.retry")} onPress={() => void retry()} inline />
@@ -101,6 +116,9 @@ function Screens() {
   const [skipWelcome, setSkipWelcome] = useState(false);
   useEffect(() => whenTooOld(() => setTooOld(true)), []);
   useOpenAlertsFromPush();
+  useOffline();
+  const locked = useLocked();
+  useEffect(() => whenItNeedsInternet(() => OFFLINE && showToast({ text: i18n.t("offline.needsInternet") })), []);
   // After a light/dark change the screens are drawn again from the start; go back to where it was changed.
   useEffect(() => {
     if (version === 0) return;
@@ -125,6 +143,8 @@ function Screens() {
           <LoadingScreen />
         ) : switchedOff ? (
           <SwitchedOff />
+        ) : locked && loggedIn ? (
+          <Locked />
         ) : tooOld ? (
           <UpdateNeeded onClose={() => setTooOld(false)} />
         ) : loggedIn && profile?.must_choose_password ? (
@@ -135,7 +155,8 @@ function Screens() {
           <View key={version} style={{ flex: 1, flexDirection: "row" }}>
             {wide && loggedIn ? <SideMenu /> : null}
             <View style={{ flex: 1 }}>
-              {loggedIn ? <WebOffline /> : null}
+              {loggedIn && !OFFLINE ? <WebOffline /> : null}
+              {loggedIn ? <OfflineLine /> : null}
               <AppStack loggedIn={loggedIn} isAdmin={isAdmin} rtl={rtl} dark={dark} />
             </View>
           </View>
@@ -146,10 +167,33 @@ function Screens() {
   );
 }
 
-/** The admin switched this person off: one page says so, at every start. */
+/** No contact for 30 days: the saved farms are shown again after the next contact. */
+function Locked() {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const unsent = useOutbox().filter((c) => c.state !== "kept").length;
+  return (
+    <FullPage icon="key" tone="warning" title={t("locked.title")} body={t("locked.body")}>
+      {unsent > 0 ? <Banner tone="success" title={t("locked.safe", { count: unsent })} body={t("locked.safeBody")} /> : null}
+      <Button label={t("locked.connect")} onPress={() => void queryClient.refetchQueries({ queryKey: ["profile"] })} inline />
+    </FullPage>
+  );
+}
+
+/**
+ * The admin switched this person off: one page says so, at every start. What they had not sent yet goes to the
+ * server once; then their saved farms leave the phone.
+ */
 function SwitchedOff() {
   const { t } = useTranslation();
   const { signOut } = useAuth();
+  useEffect(() => {
+    if (!OFFLINE) return;
+    void flush().then(async () => {
+      if (outbox.list().some((c) => c.state === "waiting")) return;
+      for (const name of safe.names("copy.")) if (!name.includes("profile")) await safe.remove(name);
+    });
+  }, []);
   return (
     <FullPage icon="off" tone="warning" title={t("off.title")} body={t("off.body")}>
       <ButtonRow>
@@ -221,6 +265,8 @@ function AppStack({
           <Stack.Screen name="field/[id]" />
           <Stack.Screen name="history" />
           <Stack.Screen name="suggest" />
+          <Stack.Screen name="share" />
+          <Stack.Screen name="waiting" />
           <Stack.Screen name="approved/[id]" />
           <Stack.Screen name="inspect/[id]" />
         </Stack.Protected>
@@ -239,6 +285,7 @@ function AppStack({
           <Stack.Screen name="admin/activity" options={{ title: t("activity.title") }} />
           <Stack.Screen name="admin/people" />
           <Stack.Screen name="admin/parcel" />
+          <Stack.Screen name="admin/border" />
           <Stack.Screen name="admin/person/new" />
           <Stack.Screen name="admin/person/[id]" />
           <Stack.Screen name="admin/photos" />

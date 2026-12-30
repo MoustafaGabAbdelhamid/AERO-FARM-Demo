@@ -18,6 +18,8 @@ import { FormScroll } from "@/components/FormScroll";
 import { Banner } from "@/components/Label";
 import { Lead } from "@/components/List";
 import { LoadingScreen } from "@/components/Motion";
+import { askFirst } from "@/components/Popup";
+import { WaitsTag } from "@/components/WaitsTag";
 import { StateMessage } from "@/components/StateMessage";
 import { Step } from "@/components/Step";
 import { NEEDS_REPORT } from "@/constants/labels";
@@ -26,19 +28,26 @@ import { useAuth } from "@/features/auth/authStore";
 import { openInMaps } from "@/features/fields/advice";
 import { FieldMap } from "@/features/fields/components/FieldMap";
 import { useField } from "@/features/fields/hooks";
+import type { Field } from "@/features/fields/types";
 import { middleOf } from "@/features/moderator/components/farmMapShared";
+import { isOffline } from "@/lib/api";
+import { metresFrom } from "@/lib/geo";
 import { shown } from "@/lib/names";
 import { newNumber } from "@/lib/number";
+import { DRAFTS, OFFLINE } from "@/lib/offline/mode";
+import { photoStore } from "@/lib/offline/photoStore";
 import { useWide } from "@/lib/useWide";
+import { drafts, photoName, type Visit } from "./drafts";
 import { useCrops, useMyRequests } from "./hooks";
 import { errorCode, inspectionsRepo, type ReportRequest } from "./inspectionsRepo";
 import { byWhatIsFirst, isToDo, squareNumbers } from "./requestStyle";
 import { OwnersToCall } from "./OwnersToCall";
 import { smallPhoto } from "./smallPhoto";
+import { SentReport } from "./SentReport";
 import { StatusLabel } from "./StatusLabel";
 
-type Photo = { number: string; uri: string; base64: string };
-type Spot = { lat: number; lng: number; accuracyM: number; distanceM: number; at: number };
+type Photo = { number: string; uri: string };
+type Spot = Visit;
 type SpotState =
   | { kind: "checking" }
   | { kind: "gpsOff" }
@@ -57,15 +66,16 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
   const requests = useMyRequests();
   const request = requests.data?.find((r) => r.id === requestId);
   const { data: field, isPending: fieldPending } = useField(request?.parcelId ?? "");
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<"sent" | "queued" | null>(null);
   const wide = useWide();
 
   if (requests.isPending || (request && fieldPending)) return <LoadingScreen map />;
   if (requests.isError)
     return <StateMessage icon="offline" title={t("inspect.loadErrorTitle")} body={t("inspect.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void requests.refetch()} />;
   if (!request || !field) return <StateMessage icon="notFound" title={t("inspect.notFoundTitle")} body={t("inspect.notFoundBody")} />;
-  if (sent) return <Sent next={[...requests.data].sort(byWhatIsFirst).find((r) => isToDo(r) && r.id !== request.id)} />;
+  if (sent) return <Sent how={sent} next={[...requests.data].sort(byWhatIsFirst).find((r) => isToDo(r) && r.id !== request.id)} />;
 
+  const waits = !!request.waits;
   // The other squares still to visit on this parcel: one tap away.
   const numbers = squareNumbers(requests.data);
   const here = requests.data.filter((r) => r.parcelId === request.parcelId && r.square && (isToDo(r) || r.id === request.id)).sort((a, b) => (numbers.get(a.id) ?? 0) - (numbers.get(b.id) ?? 0));
@@ -106,11 +116,12 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
           {isToDo(request) && wide ? (
             <Banner icon="phone" title={t("inspect.onPhone")} body={t("inspect.onPhoneBody")} />
           ) : isToDo(request) ? (
-            <ReportForm key={request.id} request={request} onDirections={() => void openInMaps(middleOf(place), field.name)} onSent={() => setSent(true)} />
+            <ReportForm key={request.id} request={request} onDirections={() => void openInMaps(middleOf(place), field.name)} field={field} onSent={setSent} />
           ) : (
             <View style={{ gap: space.md }}>
-              <StatusLabel status={request.status} />
-              <AppText variant="body">{t(`inspect.stateHint.${request.status}`)}</AppText>
+              {waits ? <WaitsTag /> : <StatusLabel status={request.status} />}
+              <AppText variant="body">{t(waits ? "queue.waits" : `inspect.stateHint.${request.status}`)}</AppText>
+              <SentReport request={request} />
               {request.status === "cancelled" ? <Button label={t("inspect.toList")} kind="secondary" onPress={() => router.dismissTo("/")} inline /> : null}
             </View>
           )}
@@ -121,7 +132,7 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
 }
 
 /** After sending: what happens now, and the next place to go. */
-function Sent({ next }: { next?: ReportRequest }) {
+function Sent({ how, next }: { how: "sent" | "queued"; next?: ReportRequest }) {
   const { t } = useTranslation();
   const router = useRouter();
   return (
@@ -129,11 +140,12 @@ function Sent({ next }: { next?: ReportRequest }) {
       <Stack.Screen options={{ title: "" }} />
       <Lead icon="healthy" tone="success" size={76} />
       <AppText variant="title" accessibilityRole="header">
-        {t("inspect.savedTitle")}
+        {t(how === "sent" ? "inspect.savedTitle" : "inspect.queuedTitle")}
       </AppText>
       <AppText variant="body" color={colors.textSecondary}>
-        {t("inspect.savedBody")}
+        {t(how === "sent" ? "inspect.savedBody" : "inspect.queuedBody")}
       </AppText>
+      {how === "queued" ? <Banner tone="success" icon="phone" title={t("inspect.safeHere")} body={t("inspect.safeHereBody")} /> : null}
       <View style={{ gap: space.sm }}>
         {next ? (
           <ButtonRow>
@@ -148,31 +160,73 @@ function Sent({ next }: { next?: ReportRequest }) {
   );
 }
 
-function ReportForm({ request, onDirections, onSent }: { request: ReportRequest; onDirections: () => void; onSent: () => void }) {
+function ReportForm({ request, field, onDirections, onSent }: { request: ReportRequest; field: Field; onDirections: () => void; onSent: (how: "sent" | "queued") => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { profile } = useAuth();
   const crops = useCrops();
 
+  // What was done before, here or before the app was closed.
+  const [before] = useState(() => drafts.of(request.id));
   const [spot, setSpot] = useState<SpotState>({ kind: "checking" });
+  const [visit, setVisit] = useState<Visit | null>(before?.visit ?? null); // where the photos were taken
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [cropId, setCropId] = useState<number | null>(null);
-  const [twoCrops, setTwoCrops] = useState(false);
-  const [secondCropId, setSecondCropId] = useState<number | null>(null);
-  const [note, setNote] = useState("");
+  const [cropId, setCropId] = useState<number | null>(before?.cropId ?? null);
+  const [twoCrops, setTwoCrops] = useState(before?.twoCrops ?? false);
+  const [secondCropId, setSecondCropId] = useState<number | null>(before?.secondCropId ?? null);
+  const [note, setNote] = useState(before?.note ?? "");
   const [picking, setPicking] = useState<"first" | "second" | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const started = useRef(false);
-  const [number] = useState(newNumber); // of this report: sending it again after a lost answer counts once
+  const [number] = useState(() => before?.number ?? newNumber()); // of this report: sending it again after a lost answer counts once
+  const [ready4draft, setReady4draft] = useState(!before); // the kept photos are back
+  const gone = useRef(false); // sent or thrown away: no draft any more
 
-  const checkLocation = async () => {
-    setSpot({ kind: "checking" });
+  // The kept photos come back.
+  useEffect(() => {
+    if (!before) return;
+    let here = true;
+    void Promise.all(before.photos.map(async (n) => ({ number: n, base64: await photoStore.get(photoName(n)) }))).then((list) => {
+      if (!here) return;
+      setPhotos(list.flatMap((p) => (p.base64 ? [{ number: p.number, uri: `data:image/jpeg;base64,${p.base64}` }] : [])));
+      setReady4draft(true);
+    });
+    return () => {
+      here = false;
+    };
+  }, [before]);
+  // Everything is kept as it is made.
+  const begun = photos.length > 0 || cropId !== null || note.trim() !== "";
+  useEffect(() => {
+    if (!ready4draft || gone.current) return;
+    if (begun) drafts.save({ request: request.id, parcel: request.parcelName, number, photos: photos.map((p) => p.number), visit, cropId, twoCrops, secondCropId, note });
+    else if (drafts.of(request.id)) void drafts.remove(request.id, true);
+  }, [begun, ready4draft, request.id, request.parcelName, number, photos, visit, cropId, twoCrops, secondCropId, note]);
+
+  const place = request.square ?? field.boundary;
+  /** The backend checks the place. Without internet the phone does it itself; the backend checks again later. */
+  const checkPlace = async (lat: number, lng: number, accuracyM: number) => {
     try {
-      if (!(await Location.hasServicesEnabledAsync())) return setSpot({ kind: "gpsOff" });
+      return await inspectionsRepo.checkSpot(request.id, lat, lng, accuracyM);
+    } catch (e) {
+      if (!OFFLINE || !isOffline(e)) throw e;
+      const distanceM = metresFrom({ latitude: lat, longitude: lng }, place);
+      const allowedM = request.square ? Math.min(15, Math.max(5, accuracyM)) : 30; // the same rule as in the backend
+      return { distanceM, allowedM, ok: distanceM <= allowedM };
+    }
+  };
+  const checkLocation = async (): Promise<Spot | null> => {
+    setSpot({ kind: "checking" });
+    const answer = (s: SpotState) => {
+      setSpot(s);
+      return s.kind === "ok" ? s.spot : null;
+    };
+    try {
+      if (!(await Location.hasServicesEnabledAsync())) return answer({ kind: "gpsOff" });
       const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted) return setSpot({ kind: "denied" });
+      if (!perm.granted) return answer({ kind: "denied" });
       const pos = await Promise.race([
         Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.Highest,
@@ -180,15 +234,15 @@ function ReportForm({ request, onDirections, onSent }: { request: ReportRequest;
         }),
         new Promise<null>((done) => setTimeout(() => done(null), LONGEST_SEARCH_MS)),
       ]);
-      if (!pos) return setSpot({ kind: "failed" });
+      if (!pos) return answer({ kind: "failed" });
       const accuracyM = pos.coords.accuracy ?? 50;
-      const check = await inspectionsRepo.checkSpot(request.id, pos.coords.latitude, pos.coords.longitude, accuracyM);
-      if (!check) return setSpot({ kind: "failed" });
-      if (!check.ok) return setSpot({ kind: "tooFar", distanceM: check.distanceM, allowedM: check.allowedM });
-      setSpot({ kind: "ok", spot: { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracyM, distanceM: check.distanceM, at: Date.now() } });
+      const check = await checkPlace(pos.coords.latitude, pos.coords.longitude, accuracyM);
+      if (!check) return answer({ kind: "failed" });
+      if (!check.ok) return answer({ kind: "tooFar", distanceM: check.distanceM, allowedM: check.allowedM });
+      return answer({ kind: "ok", spot: { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracyM, distanceM: check.distanceM, at: new Date().toISOString(), notReal: pos.mocked === true } });
     } catch (e) {
       // Some phones throw instead of answering "off" when location services are off.
-      setSpot({ kind: /location.*(off|disabled|unavailable)/i.test(errorCode(e)) ? "gpsOff" : "failed" });
+      return answer({ kind: /location.*(off|disabled|unavailable)/i.test(errorCode(e)) ? "gpsOff" : "failed" });
     }
   };
 
@@ -200,70 +254,96 @@ function ReportForm({ request, onDirections, onSent }: { request: ReportRequest;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const atParcel = spot.kind === "ok";
+  const havePhotos = photos.length === request.photosNeeded;
+  const here = spot.kind === "ok";
+  const atParcel = here || (havePhotos && !!visit); // with all photos taken there, the rest can be written anywhere
 
   const takePhoto = async () => {
     setPhotoError(null);
+    let at = spot.kind === "ok" ? spot.spot : null;
+    if (!at || Date.now() - Date.parse(at.at) > SPOT_TOO_OLD_MS) at = await checkLocation();
+    if (!at) return;
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) return setPhotoError(t("inspect.cameraDenied"));
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 1, exif: false });
     if (result.canceled || !result.assets[0]) return;
-    const a = result.assets[0];
     try {
-      const small = await smallPhoto(a);
-      setPhotos((list) => [...list, { number: newNumber(), ...small }].slice(0, request.photosNeeded));
+      const small = await smallPhoto(result.assets[0]);
+      const photo = { number: newNumber(), uri: `data:image/jpeg;base64,${small.base64}` };
+      await photoStore.put(photoName(photo.number), small.base64);
+      setVisit({ ...at, at: new Date().toISOString() });
+      setPhotos((list) => [...list, photo].slice(0, request.photosNeeded));
     } catch {
       setPhotoError(t("inspect.photoFailed"));
     }
   };
 
   const choices = [...(crops.data ?? []), { id: NOTHING_PLANTED, crop: "none" as const, nameEn: "", nameAr: "" }];
-  const havePhotos = photos.length === request.photosNeeded;
   const cropOk = cropId != null && (!twoCrops || (cropId !== NOTHING_PLANTED && secondCropId != null));
   const ready = atParcel && havePhotos && cropOk && !saving;
 
   const send = async () => {
-    if (spot.kind !== "ok" || !profile || cropId == null) return;
-    if (Date.now() - spot.spot.at > SPOT_TOO_OLD_MS) {
-      setSaveError(t("inspect.locationOld"));
-      void checkLocation();
-      return;
-    }
+    if (!visit || !profile || cropId == null) return;
     setSaving(true);
     setSaveError(null);
+    gone.current = true;
     try {
-      const paths: string[] = [];
-      for (const p of photos) paths.push(await inspectionsRepo.uploadPhoto(request.id, p.number, p.base64));
-      await inspectionsRepo.submitReport({
+      const how = await inspectionsRepo.submitReport({
         requestId: request.id,
+        about: request.parcelName,
+        inspectorId: profile.id,
         number,
-        lat: spot.spot.lat,
-        lng: spot.spot.lng,
-        accuracyM: spot.spot.accuracyM,
+        lat: visit.lat,
+        lng: visit.lng,
+        accuracyM: visit.accuracyM,
+        madeAt: visit.at,
+        notReal: visit.notReal,
         cropId: cropId === NOTHING_PLANTED ? null : cropId,
         secondCropId: twoCrops ? secondCropId : null,
         note,
-        photoPaths: paths,
+        photos: photos.map((p) => ({ number: p.number, name: photoName(p.number) })),
       });
+      await drafts.remove(request.id, false);
+      onSent(how);
       await queryClient.invalidateQueries({ queryKey: ["requests"] });
       await queryClient.invalidateQueries({ queryKey: ["inspections"] });
-      onSent();
     } catch (e) {
+      gone.current = false;
       const code = errorCode(e);
       if (code === "cancelled" || code === "not_found") void queryClient.invalidateQueries({ queryKey: ["requests"] }); // the page then says so
-      setSaveError(
-        t(code === "too_far" ? "inspect.tooFarSave" : code === "already_sent" ? "inspect.alreadySent" : "inspect.saveFailed"),
-      );
+      setSaveError(t(code === "too_far" ? "inspect.tooFarSave" : code === "already_sent" ? "inspect.alreadySent" : "inspect.saveFailed"));
     } finally {
       setSaving(false);
     }
+  };
+  const throwAway = () =>
+    askFirst({
+      tone: "danger",
+      icon: "close",
+      title: t("inspect.discardTitle"),
+      body: t("inspect.discardBody", { count: photos.length }),
+      yes: t("inspect.discard"),
+      no: t("inspect.keepDraft"),
+      onYes: () => {
+        setPhotos([]);
+        setVisit(null);
+        setCropId(null);
+        setTwoCrops(false);
+        setSecondCropId(null);
+        setNote("");
+      },
+    });
+  const removePhoto = (i: number) => {
+    void photoStore.remove(photoName(photos[i].number));
+    if (photos.length === 1) setVisit(null);
+    setPhotos((list) => list.filter((_, j) => j !== i));
   };
 
   const where = request.square ? "square" : "parcel"; // the words name the place that was asked for
   return (
     <>
       <Step n={1} title={t(`inspect.goTo.${where}`)} state={atParcel ? "done" : "now"}>
-        <SpotMessage spot={spot} where={where} />
+        {here || !atParcel ? <SpotMessage spot={spot} where={where} /> : <AppText variant="secondary">{t("inspect.wasThere")}</AppText>}
         {atParcel || spot.kind === "checking" ? null : (
           <ButtonRow>
             <Button label={t(spot.kind === "tooFar" ? "inspect.here" : "inspect.checkAgain")} icon="gps" small onPress={() => void checkLocation()} />
@@ -281,7 +361,7 @@ function ReportForm({ request, onDirections, onSent }: { request: ReportRequest;
               <View key={p.uri + i}>
                 <Image source={{ uri: p.uri }} style={{ width: 92, height: 112, borderRadius: 10 }} contentFit="cover" accessibilityLabel={t("inspect.photoN", { n: i + 1 })} />
                 <View style={{ position: "absolute", top: 0, end: 0 }}>
-                  <IconButton icon="close" label={t("inspect.removePhoto", { n: i + 1 })} size={18} color={mapStyle.tagText} fill={mapStyle.tag} onPress={() => setPhotos((list) => list.filter((_, j) => j !== i))} />
+                  <IconButton icon="close" label={t("inspect.removePhoto", { n: i + 1 })} size={18} color={mapStyle.tagText} fill={mapStyle.tag} onPress={() => removePhoto(i)} />
                 </View>
               </View>
             ))}
@@ -303,6 +383,12 @@ function ReportForm({ request, onDirections, onSent }: { request: ReportRequest;
       </Step>
 
       {saveError ? <Banner tone="danger" title={saveError} /> : null}
+      {begun ? (
+        <View style={{ gap: space.xs }}>
+          {DRAFTS ? <AppText variant="caption">{t("inspect.draftKept")}</AppText> : null}
+          <Button label={t("inspect.discard")} icon="close" kind="dangerQuiet" small inline onPress={throwAway} disabled={saving} />
+        </View>
+      ) : null}
       {havePhotos && atParcel ? (
         <ButtonRow>
           <Button label={saving ? t("inspect.saving") : t("inspect.save")} icon="send" onPress={() => void send()} disabled={!ready} />

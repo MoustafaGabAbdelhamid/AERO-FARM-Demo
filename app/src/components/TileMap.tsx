@@ -26,14 +26,20 @@ const world = (p: LatLng): Place => {
 };
 const between = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 
+function PictureUnder({ picture: p, toScreen }: { picture: NonNullable<Props["picture"]>; toScreen: ToScreen }) {
+  const [a, b] = [toScreen({ latitude: p.north, longitude: p.west }), toScreen({ latitude: p.south, longitude: p.east })];
+  return <img data-testid="farm-picture" src={p.uri} alt="" draggable={false} style={{ position: "absolute", left: a.x, top: a.y, width: b.x - a.x, height: b.y - a.y }} />;
+}
+
 type Props = {
   points: LatLng[]; // what must be visible at the start, and what the map stays near
   bottomInset?: number; // covered by a panel
   endInset?: number; // covered by a panel at the side
+  picture?: { uri: string; south: number; west: number; north: number; east: number } | null; // instead of the tiles, without internet
   children: (toScreen: ToScreen, size: { w: number; h: number }) => ReactNode;
 };
 
-export function TileMap({ points, bottomInset = 0, endInset = 0, children }: Props) {
+export function TileMap({ points, bottomInset = 0, endInset = 0, picture, children }: Props) {
   const { t, i18n } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -164,7 +170,8 @@ export function TileMap({ points, bottomInset = 0, endInset = 0, children }: Pro
       }}
       style={{ position: "absolute", inset: 0, overflow: "hidden", touchAction: "none", userSelect: "none", backgroundColor: mapStyle.ground, direction: "ltr" }}
     >
-      {tiles.map((tile) => (
+      {picture ? <PictureUnder picture={picture} toScreen={toScreen} /> : null}
+      {(picture ? [] : tiles).map((tile) => (
         <img
           key={tile.key}
           src={TILES.replace("{z}", String(z)).replace("{y}", String(tile.y)).replace("{x}", String(tile.x))}

@@ -144,8 +144,19 @@ test("an inspector on a computer reads the requests, and that reports are made o
 
 test("when the internet is gone, a line says that nothing can be saved", async () => {
   const { page } = await computer("owner.one");
+  await readable(page, "1 of 2 parcels needs you");
   await page.context().setOffline(true);
   await readable(page, "No internet. The web app can’t save changes until it is back.");
   await page.context().setOffline(false);
   await page.getByText(/^No internet\. The web app/).waitFor({ state: "detached" });
+});
+
+test("a page whose code can't be loaded says so, and comes by itself when the internet is back", async () => {
+  const { page } = await computer("moderator.one");
+  await readable(page, /parcels? (is|are) not healthy$/);
+  await page.context().setOffline(true);
+  await menu(page).getByRole("link", { name: "Suggestions" }).click();
+  await page.getByText(/^(This page needs the internet|No internet\. The web app)/).first().waitFor();
+  await page.context().setOffline(false);
+  await readable(page, /for the Admin$/);
 });

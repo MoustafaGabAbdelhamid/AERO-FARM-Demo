@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { as, owner, together, type Ask } from "./db.ts";
 import { readKml, removeFiles, saveFile } from "./files.ts";
-import { bodyOf, changed, id, no, type App } from "./http.ts";
+import { Changed, bodyOf, changed, id, no, type App } from "./http.ts";
 import { makePerson, newPassword, setPassword, USERNAME } from "./login.ts";
 
 export const admin = new Hono<App>();
@@ -201,6 +201,9 @@ admin.post("/farms", async (c) => {
 admin.patch("/farms/:id", async (c) => {
   const b = await bodyOf(c);
   const farm = id(c.req.param("id"));
+  const seen = seenOf(b);
+  const [was] = await owner("select name from public.farms where id = $1", [farm]);
+  if (was && b.has("name") && "name" in seen && was.name !== seen.name && was.name !== b.text("name", 80).trim()) throw new Changed(await lastChange(owner, was.name, ["farm_renamed"], { farm }));
   changed(
     await as(c.var.person, (ask) =>
       ask("update public.farms set name = coalesce($2, name), name_en = case when $3 then $4 else name_en end where id = $1 returning id", [farm, b.has("name") ? b.text("name", 80).trim() : null, ...english(b)]),
@@ -295,13 +298,28 @@ admin.get("/parcels", async (c) =>
     ),
   }),
 );
+/** What the person saw before the change, when it was made without internet. */
+const seenOf = (b: Awaited<ReturnType<typeof bodyOf>>) => (b.has("seen") ? ((b.raw("seen") ?? {}) as Record<string, unknown>) : {});
+/** The value that somebody else saved in the meantime, with who and when. */
+async function lastChange(ask: Ask, value: unknown, what: string[], { parcel = null, farm = null }: { parcel?: string | null; farm?: string | null }) {
+  const [by] = await ask(
+    `select p.full_name as by, p.name_en as "byEn", a.at from public.activity a left join public.profiles p on p.id = a.who
+     where a.what = any($1) and ($2::uuid is null or a.parcel_id = $2) and ($3::uuid is null or a.farm_id = $3) order by a.id desc limit 1`,
+    [what, parcel, farm],
+  );
+  return { value, by: by?.by ?? null, byEn: by?.byEn ?? null, at: by?.at ?? null };
+}
+
 /** Name and crop. A corrected crop changes the newest result at once ("now"), or from the next picture on ("next"). */
 admin.patch("/parcels/:id", async (c) => {
   const b = await bodyOf(c);
   const parcel = id(c.req.param("id"));
   const result = await together(async (ask) => {
-    const [was] = await ask("select crop_id from public.parcels where id = $1", [parcel]);
+    const [was] = await ask("select crop_id, name from public.parcels where id = $1 for update", [parcel]);
     if (!was) no(404, "not_found");
+    const seen = seenOf(b);
+    if (b.has("crop") && "crop" in seen && was.crop_id !== seen.crop && was.crop_id !== b.numberOrNull("crop")) throw new Changed(await lastChange(ask, was.crop_id, ["crop_changed", "crop_undone"], { parcel }));
+    if (b.has("name") && "name" in seen && was.name !== seen.name && was.name !== b.text("name", 80).trim()) throw new Changed(await lastChange(ask, was.name, ["parcel_renamed"], { parcel }));
     if (b.has("name") || b.has("nameEn")) {
       await ask("update public.parcels set name = coalesce($2, name), name_en = case when $3 then $4 else name_en end where id = $1", [parcel, b.has("name") ? b.text("name", 80).trim() : null, ...english(b)]);
       await log(ask, c.var.person, "parcel_renamed", { parcel });
@@ -318,6 +336,38 @@ async function changeCrop(ask: Ask, who: string, parcel: string, crop: number | 
   await log(ask, who, "crop_changed", { parcel, details: { from: was!.crop_id, to: crop, ...(report ? { report } : {}) } });
   return r!.now ? "now" : "next";
 }
+
+/** What a new border (or, without ?parcel, a new parcel) would mean, before it is saved. */
+admin.post("/farms/:id/border-check", async (c) => {
+  const b = await bodyOf(c);
+  const [r] = await owner("select private.border_check($1, $2, $3::json) as check", [id(c.req.param("id")), b.has("parcel") ? b.id("parcel") : null, JSON.stringify(b.raw("geometry"))]);
+  return c.json(r!.check as object);
+});
+admin.post("/farms/:id/parcels", async (c) => {
+  const b = await bodyOf(c);
+  const farm = id(c.req.param("id"));
+  const parcel = await together(async (ask) => {
+    const [r] = await ask("select private.add_parcel($1, $2, $3::smallint, $4::json) as id", [farm, b.text("name", 80).trim(), b.numberOrNull("crop"), JSON.stringify(b.raw("geometry"))]);
+    await ask("select private.read_again($1)", [farm]);
+    await log(ask, c.var.person, "parcel_added", { parcel: r!.id });
+    return r!.id as string;
+  });
+  return c.json({ id: parcel }, 201);
+});
+/** Access, crop, reports and the states of earlier weeks stay. */
+admin.put("/parcels/:id/border", async (c) => {
+  const b = await bodyOf(c);
+  const parcel = id(c.req.param("id"));
+  const cancelled = await together(async (ask) => {
+    const [p] = await ask("select farm_id from public.parcels where id = $1", [parcel]);
+    if (!p) no(404, "not_found");
+    const [r] = await ask("select private.change_border($1, $2::json, $3) as gone", [parcel, JSON.stringify(b.raw("geometry")), c.var.person]);
+    await ask("select private.read_again($1)", [p.farm_id]);
+    await log(ask, c.var.person, "border_changed", { parcel });
+    return r!.gone as number;
+  });
+  return c.json({ cancelled });
+});
 
 /** The inspectors who may go to this parcel. */
 admin.get("/parcels/:id/inspectors", async (c) =>
@@ -418,6 +468,8 @@ admin.patch("/requests/:id", async (c) => {
 admin.post("/reports/:id/review", async (c) => {
   const b = await bodyOf(c);
   const report = id(c.req.param("id"));
+  const [was] = await owner(`select i.review as value, p.full_name as by, p.name_en as "byEn", i.reviewed_at as at from public.inspections i left join public.profiles p on p.id = i.reviewed_by where i.id = $1`, [report]);
+  if (was?.value) throw new Changed({ value: was.value, by: was.by, byEn: was.byEn, at: was.at }); // the first decision counts
   await as(c.var.person, (ask) => ask("select public.admin_review_report($1, $2, $3)", [report, b.yes("approve"), b.textOrNull("reason", 300)]));
   const [r] = await owner("select parcel_id, inspector_id from public.inspections where id = $1", [report]);
   await log(owner, c.var.person, b.yes("approve") ? "report_approved" : "report_rejected", { parcel: r!.parcel_id, person: r!.inspector_id });

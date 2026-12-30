@@ -107,7 +107,7 @@ export function WideFarm({ farm, listed, period, onPeriod, filter, onFilter, bad
       <View style={{ flex: 4, padding: space.xl, paddingStart: 0, gap: space.md }}>
         {picture ? <Segments value={period} onChange={onPeriod} choices={PERIODS.map((p) => ({ value: p, label: t(`moderator.period.${p}`) }))} /> : null}
         <View style={{ flex: 1, minHeight: 320, borderRadius: radius.card, overflow: "hidden" }}>
-          <FarmMap parcels={farm.parcels.map((f) => ({ id: f.id, name: f.name, boundary: f.boundary, status: f.status[period] }))} selected={chosen} onPressParcel={setChosen} />
+          <FarmMap farmId={farm.id} parcels={farm.parcels.map((f) => ({ id: f.id, name: f.name, boundary: f.boundary, status: f.status[period] }))} selected={chosen} onPressParcel={setChosen} />
         </View>
         {chosen ? (
           <Pressable role="link" onPress={() => onOpen(chosen)} {...onEnter(() => onOpen(chosen))} style={{ minHeight: 44, justifyContent: "center" }}>

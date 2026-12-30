@@ -53,7 +53,8 @@ test("a cancelled request stays, and the inspector sees that the admin cancelled
   assert.equal((await me.requests()).find((r) => r.id === request.id).state, "cancelled");
   await assert.rejects(admin.send("PATCH", `/admin/requests/${request.id}`, { photos: 2 }), /cannot_change/);
   await assert.rejects(admin.cancelRequest(request.id), /cannot_cancel/);
-  await assert.rejects(me.uploadPhoto(request.id, PHOTO), Refused);
+  // A report made before the cancelling may still arrive later; one made after it is refused.
+  await assert.rejects(me.sendReport({ request: request.id, at: request.middle, crop: null, photos: await Promise.all([1, 2, 3, 4].map(() => me.uploadPhoto(request.id, PHOTO))) }), /cancelled/);
 });
 
 test("taking an inspector's access away asks what happens to the open requests", async () => {

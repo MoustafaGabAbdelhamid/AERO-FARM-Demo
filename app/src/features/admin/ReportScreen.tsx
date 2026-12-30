@@ -17,7 +17,7 @@ import { Banner } from "@/components/Label";
 import { Card } from "@/components/List";
 import { LoadingScreen } from "@/components/Motion";
 import { Photo } from "@/components/Photo";
-import { Sheet, showToast } from "@/components/Popup";
+import { Sheet, showToast, tell } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
 import { NEEDS_REPORT } from "@/constants/labels";
 import { colors, fonts, mapStyle, radius, space } from "@/constants/theme";
@@ -29,8 +29,11 @@ import { inspectionsRepo, type Inspection } from "@/features/inspector/inspectio
 import { squareNumbers } from "@/features/inspector/requestStyle";
 import { StatusLabel } from "@/features/inspector/StatusLabel";
 import { dayAndTime } from "@/lib/dates";
-import { shown } from "@/lib/names";
+import { ApiError } from "@/lib/api";
+import { both, shown } from "@/lib/names";
+import { outbox } from "@/lib/offline/outbox";
 import { CropAfter, CropQuestion } from "./CropQuestion";
+import { ReportMarks } from "./ReportMarks";
 import { otherCrop, useReports } from "./reports";
 
 const READY = ["dark", "unclear", "place"] as const; // the usual reasons to reject
@@ -80,10 +83,16 @@ function Report({ report }: { report: Inspection }) {
     setBusy(true);
     setFailed(false);
     try {
-      await inspectionsRepo.review(report.id, approve, approve ? undefined : reason);
-    } catch {
-      setFailed(true);
+      await inspectionsRepo.review(report.id, report.parcelName, approve, approve ? undefined : reason);
+    } catch (e) {
       setBusy(false);
+      const theirs = e instanceof ApiError && e.message === "changed" ? e.now : undefined;
+      if (!theirs) return setFailed(true);
+      // Another admin was faster: the first decision counts.
+      const change = outbox.list().find((c) => c.kind === "review" && c.state === "choose" && c.path.includes(report.id));
+      if (change) await outbox.throwAway(change);
+      tell({ tone: "warning", icon: "info", title: t("admin.photos.decidedBy", { name: shown(both(theirs.by ?? "", theirs.byEn)) }), body: t(theirs.value === "approved" ? "admin.photos.decidedApproved" : "admin.photos.decidedRejected", { when: dayAndTime(theirs.at ?? "", i18n.language) }) });
+      await refresh();
       return;
     }
     if (approve && different && field) {
@@ -104,6 +113,9 @@ function Report({ report }: { report: Inspection }) {
         <View style={{ gap: space.sm }}>
           <AppText variant="secondary">{number ? t("admin.photos.squareOf", { farm: report.farmName, n: number }) : report.farmName}</AppText>
           {waits || !report.requestId ? null : <StatusLabel status={report.review ?? "pending"} forAdmin />}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+            <ReportMarks report={report} />
+          </View>
           {report.review === "rejected" && report.reviewNote ? <AppText variant="body" raw>{t("admin.photos.rejectedBecause", { reason: report.reviewNote })}</AppText> : null}
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>

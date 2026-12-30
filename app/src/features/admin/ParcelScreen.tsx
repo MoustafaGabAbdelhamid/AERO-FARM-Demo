@@ -12,6 +12,7 @@ import { CropField, CropSheet, NOTHING_PLANTED, useCropName } from "@/components
 import { EnglishNameField, TextField } from "@/components/Form";
 import { FormScroll } from "@/components/FormScroll";
 import { Banner } from "@/components/Label";
+import { Lead, List, ListRow } from "@/components/List";
 import { LoadingScreen } from "@/components/Motion";
 import { showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
@@ -55,13 +56,14 @@ function ParcelForm({ parcel, farmName }: { parcel: ParcelRow; farmName: string 
     setNameError(null);
     setFailed(false);
     try {
-      const { result } = await adminRepo.updateParcel(parcel.id, { name, english: shownEnglish, cropId: cropId === NOTHING_PLANTED ? null : cropId });
+      const { result, how } = await adminRepo.updateParcel(parcel, { name, english: shownEnglish, cropId: cropId === NOTHING_PLANTED ? null : cropId });
       await queryClient.invalidateQueries({ queryKey: ["admin"] });
       await queryClient.invalidateQueries({ queryKey: ["fields"] });
-      showToast({ text: result ? t(`admin.crop.${result}`, { crop: nameOf(crops, cropId) }) : t("admin.saved") });
+      showToast({ text: how === "queued" ? t("queue.kept") : result ? t(`admin.crop.${result}`, { crop: nameOf(crops, cropId) }) : t("admin.saved") });
       if (router.canGoBack()) router.back();
       else router.replace({ pathname: "/admin/farm", params: { id: parcel.farmId } });
     } catch (e) {
+      if (errorCode(e) === "changed") return router.push("/waiting"); // somebody else was faster: choose one
       if (errorCode(e) === "exists") setNameError(t("admin.farm.parcelNameTaken"));
       else setFailed(true);
       setBusy(false);
@@ -76,6 +78,9 @@ function ParcelForm({ parcel, farmName }: { parcel: ParcelRow; farmName: string 
         <TextField label={t("admin.farm.parcelName")} value={name} onChangeText={setName} maxLength={80} error={nameError} />
         <EnglishNameField value={shownEnglish} onChangeText={setEnglish} />
         <CropField label={t("admin.farm.recordedCrop")} crops={choices} value={cropId} placeholder={t("inspect.chooseCrop")} onPress={() => setPicking(true)} />
+        <List>
+          <ListRow title={t("admin.border.title")} sub={t("admin.border.fromKml")} lead={<Lead icon="fields" />} onPress={() => router.push({ pathname: "/admin/border", params: { farm: parcel.farmId, parcel: parcel.id } })} />
+        </List>
         {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
       </FormScroll>
       <BottomBar>

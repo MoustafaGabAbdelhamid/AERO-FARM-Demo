@@ -17,6 +17,21 @@ export const older = (a: string, b: string): boolean => {
 
 export type App = { Variables: { person: string } };
 
+/** Somebody else changed the same thing in the meantime. The person gets both values and chooses. */
+export class Changed extends Error {
+  readonly now: { value: unknown; by: string | null; byEn: string | null; at: string | null };
+  constructor(now: Changed["now"]) {
+    super("changed");
+    this.now = now;
+  }
+}
+
+/** A time from a phone. A wrong clock can't put it in the future. */
+export function time(v: string): string {
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(Math.min(t, Date.now())).toISOString() : no(400, "bad_request");
+}
+
 /** Stops here, with a short word that the app knows how to explain. */
 export function no(status: 400 | 401 | 403 | 404 | 409 | 413 | 426 | 429, word: string): never {
   throw new HTTPException(status, { message: word });

@@ -34,6 +34,9 @@ export function AdminHomeScreen() {
   // The people the admin manages: the admin account itself isn't counted, nor who is switched off.
   const managed = people.data?.filter((p) => p.role !== "admin" && p.isActive);
 
+  const openFarms = farms.data?.filter((f) => !f.archivedAt);
+  const empty = !!openFarms && !!managed && (openFarms.length === 0 || managed.length === 0);
+
   return (
     <AdminPage
       over={profile?.full_name}
@@ -54,13 +57,14 @@ export function AdminHomeScreen() {
           <Button label={t("warn.openFarm")} kind="secondary" small inline onPress={() => router.push({ pathname: "/admin/farm", params: { id: f.id } })} />
         </Banner>
       ))}
+      {empty ? <FirstThree farm={!!openFarms?.length} person={!!managed?.length} /> : null}
       <View style={{ gap: space.md }}>
         <View style={{ flexDirection: "row", gap: space.md }}>
           <Tile icon="report" value={waiting.data?.length} label={t("admin.dashboard.toCheck")} attention={!!waiting.data?.length} href="/reports?part=check" />
           <Tile icon="note" value={suggestions.data && suggested} label={t("admin.reports.suggestions")} attention={suggested > 0} href="/reports?part=suggestions" />
         </View>
         <View style={{ flexDirection: "row", gap: space.md }}>
-          <Tile icon="fields" value={farms.data?.filter((f) => !f.archivedAt).length} label={t("admin.dashboard.farms")} href="/farms" />
+          <Tile icon="fields" value={openFarms?.length} label={t("admin.dashboard.farms")} href="/farms" />
           <Tile icon="people" value={managed?.length} label={t("admin.dashboard.people")} href="/people" />
         </View>
       </View>
@@ -92,6 +96,29 @@ export function AdminHomeScreen() {
         </>
       ) : null}
     </AdminPage>
+  );
+}
+
+/** An empty system: what to do first, second and third. */
+function FirstThree({ farm, person }: { farm: boolean; person: boolean }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const steps = [
+    { key: "farm", done: farm, href: "/admin/import" },
+    { key: "person", done: person, href: "/admin/person/new" },
+    { key: "give", done: false, href: "/people" },
+  ] as const;
+  return (
+    <View style={{ gap: space.md }}>
+      <AppText variant="section" accessibilityRole="header">
+        {t("admin.start.title")}
+      </AppText>
+      <List>
+        {steps.map((s, i) => (
+          <ListRow key={s.key} title={`${i + 1}. ${t(`admin.start.${s.key}`)}`} sub={t(`admin.start.${s.key}Body`)} lead={<Lead icon={s.done ? "gotIt" : s.key === "farm" ? "addFarm" : s.key === "person" ? "addPerson" : "fields"} tone={s.done ? "success" : "info"} />} onPress={() => router.push(s.href)} />
+        ))}
+      </List>
+    </View>
   );
 }
 

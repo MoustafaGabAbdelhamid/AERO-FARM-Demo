@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
 import { both } from "@/lib/names";
+import { make } from "@/lib/offline/outbox";
 
 export type Suggestion = {
   id: string;
@@ -28,9 +29,10 @@ export const suggestionsRepo = {
       farmName: both(s.farmName, farmNameEn),
       madeBy: both(s.madeBy, madeByEn),
     })),
-  make: (parcelId: string, squares: { x: number; y: number }[], reason: string) => api.post("/suggestions", { parcel: parcelId, squares, reason: reason.trim() }),
-  accept: async (id: string, inspectorId: string, photos: number) => (await api.post<{ made: number }>(`/admin/suggestions/${id}`, { accept: true, inspector: inspectorId, photos })).made,
-  decline: (id: string, answer: string) => api.post(`/admin/suggestions/${id}`, { accept: false, answer: answer.trim() }),
+  make: (parcelId: string, about: string, squares: { x: number; y: number }[], reason: string) => make({ kind: "suggest", about, method: "POST", path: "/suggestions", body: { parcel: parcelId, squares, reason: reason.trim() } }),
+  accept: async (s: Suggestion, inspectorId: string, photos: number): Promise<number> =>
+    ((await make({ kind: "suggestion", about: s.parcelName, method: "POST", path: `/admin/suggestions/${s.id}`, body: { accept: true, inspector: inspectorId, photos } })).answer as { made: number } | undefined)?.made ?? s.squares.length,
+  decline: (s: Suggestion, answer: string) => make({ kind: "suggestion", about: s.parcelName, method: "POST", path: `/admin/suggestions/${s.id}`, body: { accept: false, answer: answer.trim() } }),
 };
 
 export const useSuggestions = (wanted = true) => useQuery({ queryKey: ["suggestions"], queryFn: suggestionsRepo.list, enabled: wanted });

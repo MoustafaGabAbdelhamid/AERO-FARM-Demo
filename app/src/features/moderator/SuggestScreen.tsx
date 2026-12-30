@@ -43,7 +43,7 @@ export function SuggestScreen({ id }: { id: string }) {
     setBusy(true);
     setFailed(false);
     try {
-      await suggestionsRepo.make(id, picked.map(({ x, y }) => ({ x, y })), reason);
+      await suggestionsRepo.make(id, parcel.name, picked.map(({ x, y }) => ({ x, y })), reason);
       await queryClient.invalidateQueries({ queryKey: ["suggestions"] });
       showToast({ text: t("suggest.sent") });
       if (router.canGoBack()) router.back();

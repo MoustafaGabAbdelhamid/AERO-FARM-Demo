@@ -25,8 +25,8 @@ export const useCropChange = (reportId: string, wanted: boolean) => useQuery({ q
 function useDone() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  return async (crop: string, result: CropResult) => {
-    showToast({ text: t(`admin.crop.${result}`, { crop }) });
+  return async (crop: string, result: CropResult | "queued") => {
+    showToast({ text: result === "queued" ? t("queue.kept") : t(`admin.crop.${result}`, { crop }) });
     for (const key of ["admin", "fields", "inspections"]) await queryClient.invalidateQueries({ queryKey: [key] });
   };
 }
@@ -49,7 +49,7 @@ export function CropQuestion({ report, field, justApproved, onClose }: { report:
     setBusy(true);
     setFailed(false);
     try {
-      await done(name, await adminRepo.takeCrop(report.id, none ? null : picked));
+      await done(name, await adminRepo.takeCrop(report.id, report.parcelName, none ? null : picked));
       onClose();
     } catch {
       setFailed(true);
@@ -84,7 +84,7 @@ export function CropAfter({ report, field, different, onAsk }: { report: Inspect
   const undo = async () => {
     setFailed(false);
     try {
-      await done(from, await adminRepo.undoCrop(change.id));
+      await done(from, await adminRepo.undoCrop(change.id, report.parcelName));
     } catch {
       setFailed(true);
     }

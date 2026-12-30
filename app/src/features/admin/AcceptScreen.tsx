@@ -53,7 +53,7 @@ function Accept({ suggestion: s }: { suggestion: Suggestion }) {
     setBusy(true);
     setError(null);
     try {
-      const made = await suggestionsRepo.accept(s.id, chosen, photos);
+      const made = await suggestionsRepo.accept(s, chosen, photos);
       showToast({ text: t("admin.requests.made", { count: made }) });
       if (router.canGoBack()) router.back();
       else router.replace("/reports");

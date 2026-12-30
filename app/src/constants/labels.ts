@@ -98,6 +98,9 @@ export function applyStatusPalette(dark: boolean) {
   Object.assign(NEEDS_REPORT, dark ? NEEDS_REPORT_DARK : NEEDS_REPORT_LIGHT);
 }
 
+/** A state's colours on paper: always the light ones. */
+export const printColours = (s: Status) => LIGHT_CHIPS[s];
+
 // Worst first: used to sort fields so problems come to the top.
 export const SEVERITY: Record<Status, number> = {
   critical: 4,

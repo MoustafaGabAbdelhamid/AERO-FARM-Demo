@@ -6,6 +6,11 @@ import { api, ApiError, isOffline, whenLoggedOut } from "@/lib/api";
 import { keepLogin, savedLogin } from "@/lib/loginKey";
 import { both } from "@/lib/names";
 import { forgetPushToken, registerForPush } from "@/lib/push";
+import { drafts } from "@/features/inspector/drafts";
+import { DRAFTS, OFFLINE } from "@/lib/offline/mode";
+import { flush, outbox } from "@/lib/offline/outbox";
+import { safe } from "@/lib/offline/safe";
+import { restoreCopy } from "@/lib/offline/savedCopy";
 import { useSettings } from "@/lib/settings";
 
 export type Role = "admin" | "moderator" | "farm_owner" | "inspector";
@@ -53,6 +58,13 @@ type Auth = {
   lostProfile: boolean; // was logged out because the login has no profile any more
 };
 
+/** Nothing of the person stays on this phone. */
+async function forgetAll() {
+  outbox.close();
+  drafts.close();
+  if (OFFLINE || DRAFTS) await safe.clear();
+}
+
 const loadProfile = async () => toProfile((await api.get<{ person: Me | null }>("/me")).person);
 
 const AuthContext = createContext<Auth | null>(null);
@@ -77,13 +89,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     whenLoggedOut(() => {
       void keepLogin(null);
+      // Something unsent stays on the phone, encrypted: the same person may log in again and send it.
+      if (outbox.unsent().length === 0) void forgetAll();
       show(null);
     });
     savedLogin()
-      .then((login) => show(login?.id ?? null))
+      .then(async (login) => {
+        // Before the first page: what this phone kept for the person.
+        if (login && OFFLINE) {
+          await restoreCopy(queryClient);
+          await outbox.open(queryClient);
+        }
+        if (login) await drafts.open();
+        show(login?.id ?? null);
+      })
       .catch(() => show(null))
       .finally(() => setReady(true));
-  }, [show]);
+  }, [show, queryClient]);
 
   const userId = session?.id;
   const {
@@ -132,8 +154,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // The language is the person's: a new phone follows it. The first phone tells it.
     if (login.person.language) setLanguage(login.person.language);
     else void api.patch("/me", { language }).catch(() => {});
+    // Another person on this phone: nothing of the one before is left. The same one goes on with what waits.
+    if (OFFLINE || DRAFTS) {
+      if ((await safe.get<string>("person")) !== login.id) await forgetAll();
+      await safe.put("person", login.id);
+      if (OFFLINE) await outbox.open(queryClient);
+      await drafts.open();
+    }
     queryClient.setQueryData(["profile", login.id], toProfile(login.person));
     show(login.id);
+    if (OFFLINE) void flush();
     return null;
   };
 
@@ -141,6 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const leave = async () => {
     await api.post("/logout").catch(() => {});
     await keepLogin(null);
+    await forgetAll();
     show(null);
   };
   const changeMe: Auth["changeMe"] = async (what) => {

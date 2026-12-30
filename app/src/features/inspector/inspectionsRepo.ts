@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import type { LatLng } from "@/lib/geo";
 import { lists } from "@/lib/lists";
 import { both } from "@/lib/names";
+import { make } from "@/lib/offline/outbox";
 
 export type RequestStatus = "waiting" | "pending" | "approved" | "rejected" | "cancelled";
 export const REQUEST_STATUSES: RequestStatus[] = ["waiting", "pending", "rejected", "approved", "cancelled"];
@@ -25,6 +26,7 @@ export type ReportRequest = {
   status: RequestStatus;
   requestedAt: string;
   lastReviewNote: string | null; // why the latest report was rejected
+  waits?: boolean; // changed on this phone, not sent yet
   square: LatLng[] | null; // the 10 m square to report on; null = the whole parcel (old requests)
   squareKey: string | null; // its name, the same as FieldSquare.key
 };
@@ -37,6 +39,9 @@ export type Inspection = {
   farmName: string;
   inspectorName: string | null;
   photoDate: string;
+  afterCancelling: boolean;
+  afterSwitchingOff: boolean;
+  positionNotReal: boolean;
   receivedAt: string; // later than photoDate when there was no signal
   reviewedAt: string | null;
   gpsAccuracyM: number;
@@ -66,7 +71,11 @@ export type NewReport = {
   cropId: number | null;
   secondCropId: number | null;
   note: string;
-  photoPaths: string[];
+  photos: { number: string; name: string }[]; // name: in the safe store
+  inspectorId: string;
+  about: string; // the parcel's name
+  madeAt: string;
+  notReal: boolean; // an app on the phone made the position up
 };
 
 type English = { parcelNameEn: string | null; farmNameEn: string | null; inspectorNameEn: string | null };
@@ -80,16 +89,6 @@ const named = <T extends { parcelName: string; farmName: string; inspectorName: 
 
 type RequestAnswer = Omit<ReportRequest, "square" | "squareKey"> & English & { square: { type: string; coordinates: number[][][] } | null; x: number | null; y: number | null };
 const toRequest = ({ square, x, y, ...r }: RequestAnswer): ReportRequest => ({ ...named(r), square: square ? outerRing(square) : null, squareKey: x != null ? `${x}:${y}` : null });
-
-function base64ToBytes(b64: string): Uint8Array {
-  const clean = b64.replace(/^data:[^,]+,/, "");
-  const bin = atob(clean);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
-}
-
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // the backend's limit
 
 /** One square the admin picked (its centre in metres, as the database names it) = one report. */
 export type PickedSquare = { parcelId: string; x: number; y: number; photos: number };
@@ -123,37 +122,35 @@ export const inspectionsRepo = {
     return place && { distanceM: place.distance, allowedM: place.allowed, ok: place.ok };
   },
 
-  /** Uploads one photo of a request; answers its path. Sent again with the same number, it is the same photo. */
-  async uploadPhoto(requestId: string, number: string, base64: string): Promise<string> {
-    const bytes = base64ToBytes(base64);
-    if (bytes.length > MAX_PHOTO_BYTES) throw new Error("photo_too_big");
-    return (await api.upload<{ path: string }>(`/requests/${requestId}/photos/${number}`, bytes)).path;
-  },
-
-  submitReport: async (n: NewReport): Promise<string> =>
+  /** Sent at once, or kept in the send queue until there is a signal. The photos are in the phone's safe store. */
+  submitReport: async (n: NewReport): Promise<"sent" | "queued"> =>
     (
-      await api.post<{ id: string }>(`/requests/${n.requestId}/report`, {
+      await make({ kind: "report", about: n.about, method: "POST", path: `/requests/${n.requestId}/report`, photos: n.photos, body: {
         number: n.number,
+        madeAt: n.madeAt,
+        notReal: n.notReal,
         lat: n.lat,
         lng: n.lng,
         accuracy: Math.round(n.accuracyM * 10) / 10,
         crop: n.cropId,
         secondCrop: n.secondCropId,
         note: n.note,
-        photos: n.photoPaths,
-      })
-    ).id,
+        photos: n.photos.map((p) => `${n.inspectorId}/${p.number}.jpg`),
+      } })
+    ).how,
 
   /** Admin: approve, or reject with an optional reason the inspector sees. */
-  review: (reportId: string, approve: boolean, reason?: string) => api.post(`/admin/reports/${reportId}/review`, { approve, reason: reason ?? null }),
+  review: (reportId: string, about: string, approve: boolean, reason?: string) => make({ kind: "review", about, method: "POST", path: `/admin/reports/${reportId}/review`, body: { approve, reason: reason ?? null } }),
 
   /** Admin: ask an inspector for reports, one for each square. Returns how many were made. */
-  requestReports: async (inspectorId: string, squares: PickedSquare[]): Promise<number> =>
-    (await api.post<{ made: number }>("/admin/requests", { inspector: inspectorId, squares: squares.map((s) => ({ parcel: s.parcelId, x: s.x, y: s.y, photos: s.photos })) })).made,
+  requestReports: async (inspectorId: string, about: string, squares: PickedSquare[]): Promise<number> => {
+    const { answer } = await make({ kind: "ask", about, method: "POST", path: "/admin/requests", body: { inspector: inspectorId, squares: squares.map((s) => ({ parcel: s.parcelId, x: s.x, y: s.y, photos: s.photos })) } });
+    return (answer as { made: number } | undefined)?.made ?? squares.length;
+  },
 
   /** Admin: the number of photos, while nothing has been sent. */
-  setPhotos: (requestId: string, photos: number) => api.patch(`/admin/requests/${requestId}`, { photos }),
+  setPhotos: (requestId: string, about: string, photos: number) => make({ kind: "photos", about, method: "PATCH", path: `/admin/requests/${requestId}`, body: { photos } }),
 
   /** Admin: cancel an open request. It stays in the lists as cancelled. */
-  cancelRequest: (requestId: string) => api.post(`/admin/requests/${requestId}/cancel`),
+  cancelRequest: (requestId: string, about: string) => make({ kind: "cancel", about, method: "POST", path: `/admin/requests/${requestId}/cancel`, body: {} }),
 };

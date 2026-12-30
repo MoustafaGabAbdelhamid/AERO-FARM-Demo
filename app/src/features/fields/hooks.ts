@@ -10,8 +10,8 @@ const bySeverity = (fields: Field[]) =>
     (a, b) => SEVERITY[b.status.today] - SEVERITY[a.status.today] || a.name.localeCompare(b.name),
   );
 
-export function useFields() {
-  return useQuery({ queryKey: ["fields"], queryFn: fieldsRepo.list, select: bySeverity });
+export function useFields(wanted = true) {
+  return useQuery({ queryKey: ["fields"], enabled: wanted, queryFn: fieldsRepo.list, select: bySeverity });
 }
 
 /** One field. If the list already has it, it shows at once and is refreshed behind. */
