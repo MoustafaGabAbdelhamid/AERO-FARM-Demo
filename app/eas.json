@@ -4,6 +4,7 @@
     "team": {
       "distribution": "internal",
       "channel": "installed",
+      "environment": "preview",
       "env": { "APP_BUILD": "installed" },
       "android": { "buildType": "apk" }
     }
