@@ -48,6 +48,7 @@ import { UsersIcon } from "phosphor-react-native/src/icons/Users";
 import { UserPlusIcon } from "phosphor-react-native/src/icons/UserPlus";
 import { SignOutIcon } from "phosphor-react-native/src/icons/SignOut";
 import { ClipboardTextIcon } from "phosphor-react-native/src/icons/ClipboardText";
+import { QuestionIcon } from "phosphor-react-native/src/icons/Question";
 import { InfoIcon } from "phosphor-react-native/src/icons/Info";
 import { ImageIcon } from "phosphor-react-native/src/icons/Image";
 import { BroadcastIcon } from "phosphor-react-native/src/icons/Broadcast";
@@ -133,6 +134,7 @@ const ICONS = {
   info: InfoIcon,
   logOut: SignOutIcon,
   report: ClipboardTextIcon,
+  help: QuestionIcon,
 } satisfies Record<string, PhosphorIcon>;
 
 // Arrows that point "forward" flip in Arabic (right-to-left).

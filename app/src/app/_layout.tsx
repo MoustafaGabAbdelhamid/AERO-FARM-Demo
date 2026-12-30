@@ -182,6 +182,8 @@ function AppStack({
         <Stack.Protected guard={!loggedIn}>
           <Stack.Screen name="login" options={{ headerShown: false, animation: "fade" }} />
         </Stack.Protected>
+        <Stack.Screen name="+not-found" options={{ headerShown: false }} />
+        <Stack.Screen name="_sitemap" options={{ headerShown: false }} />
       </Stack>
     </ThemeProvider>
   );

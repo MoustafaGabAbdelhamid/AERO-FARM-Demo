@@ -1,17 +1,16 @@
+// Who is logged in, the language and the look (light, dark, or like the phone), and logging out.
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
-import { Button, IconButton } from "@/components/Button";
-import { LanguageList, LookList } from "@/components/SettingsLists";
-import { Icon } from "@/components/Icon";
+import { Button, ButtonRow, IconButton } from "@/components/Button";
+import { Card } from "@/components/List";
 import { askFirst } from "@/components/Popup";
-import { colors, radius, space } from "@/constants/theme";
+import { RolePage } from "@/components/RolePage";
+import { LanguageChoice, LookChoice } from "@/components/SettingsChoices";
+import { colors } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 
-// Who is logged in, the language and the look (light / dark / same as the phone), and logging out.
 export default function AccountScreen() {
   const { t } = useTranslation();
   const { profile, signOut } = useAuth();
@@ -22,70 +21,28 @@ export default function AccountScreen() {
     askFirst({ icon: "logOut", tone: "warning", title: t("account.signOutTitle"), body: t("account.signOutConfirm"), yes: t("account.signOut"), onYes: () => void signOut() });
 
   return (
-    <SafeAreaView
-      edges={["top"]}
-      style={{ flex: 1, backgroundColor: colors.page }}
+    <RolePage
+      over={profile ? t(`account.role.${profile.role}`) : undefined}
+      title={profile?.full_name ?? t("tabs.account")}
+      sub={profile?.username}
+      // The admin comes here by a button, not by the menu, so there is a button back.
+      end={
+        profile?.role === "admin" ? (
+          <IconButton icon="close" label={t("common.goBack")} color={colors.heroText} fill={colors.heroTile} onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))} />
+        ) : undefined
+      }
     >
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-          {/* The admin comes here by a button, not by the menu. */}
-          {profile?.role === "admin" ? <IconButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))} /> : null}
-          <AppText variant="title" accessibilityRole="header">
-            {t("account.title")}
-          </AppText>
-        </View>
-
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: space.md,
-            padding: space.lg,
-            borderRadius: radius.card,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.card,
-          }}
-        >
-          <Icon name="account" size={40} color={colors.brand} />
-          <View style={{ flex: 1 }}>
-            <AppText variant="bodyStrong">{profile?.full_name ?? "…"}</AppText>
-            {profile ? (
-              <AppText variant="secondary">
-                {t(`account.role.${profile.role}`)}
-              </AppText>
-            ) : null}
-            {profile ? (
-              <AppText variant="caption">
-                {t("account.username", { username: profile.username })}
-              </AppText>
-            ) : null}
-          </View>
-        </View>
-
-        <View
-          style={{
-            gap: space.lg,
-            padding: space.lg,
-            borderRadius: radius.card,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.card,
-          }}
-        >
-          <LanguageList />
-          <LookList />
-        </View>
-
-        <View style={{ flexDirection: "row" }}>
-          <Button
-            label={t("account.signOut")}
-            icon="logOut"
-            kind="secondary"
-            onPress={confirmSignOut}
-          />
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      <AppText variant="section" accessibilityRole="header">
+        {t("account.app")}
+      </AppText>
+      <Card>
+        <LanguageChoice label={t("account.language")} />
+        <LookChoice />
+      </Card>
+      <ButtonRow>
+        <Button label={t("account.signOut")} icon="logOut" kind="secondary" onPress={confirmSignOut} />
+      </ButtonRow>
+      <AppText variant="caption">{t("account.close")}</AppText>
+    </RolePage>
   );
 }
