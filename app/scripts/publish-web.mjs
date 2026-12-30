@@ -8,7 +8,13 @@ import { execSync } from "node:child_process";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 
 const OUT = ".vercel/output";
-const run = (command) => execSync(command, { stdio: "inherit" });
+// The website asks its own address (/api), and Vercel passes that on to the backend. So the login cookie
+// belongs to one site, which Safari needs too. The backend's address is in the private server/.env.release.
+process.loadEnvFile(new URL("../../server/.env.release", import.meta.url));
+const BACKEND = new URL(process.env.BACKEND_URL).origin;
+const env = { ...process.env, EXPO_PUBLIC_API_URL: "/api" };
+for (const name of ["LOGIN_SECRET", "BACKUP_PASSWORD", "BACKUP_KEY", "DATABASE_PASSWORD"]) delete env[name]; // the build doesn't need them
+const run = (command) => execSync(command, { stdio: "inherit", env });
 
 if (!existsSync(".vercel/project.json")) {
   console.error("This folder isn't linked to the Vercel project. Run: npx vercel@latest link");
@@ -37,6 +43,7 @@ writeFileSync(
         },
         // These file names change with their content, so a browser can keep them.
         { src: "/(_expo/static|assets)/(.*)", headers: forever, continue: true },
+        { src: "/api/(.*)", dest: `${BACKEND}/$1` },
         { handle: "filesystem" },
         // A missing file is an error; every other address is a page of the app.
         { src: "/(_expo|assets)/(.*)", status: 404 },
