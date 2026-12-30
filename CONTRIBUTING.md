@@ -40,6 +40,6 @@ reviewed and approved by the project leader first.
 
 - Add new packages with `npx expo install <package>`, so the versions fit together.
 - Every text people see goes in both `app/src/lib/i18n/en.json` and `ar.json`.
-- Never edit an old file in `supabase/migrations`. Add a new one.
+- Never edit an old file in `server/db`. Add a new one with the next number.
 - This repository is public. Never commit passwords, secret keys, `.env.local`, farm files (KML),
   farm locations or real people's names, also not in screenshots.
