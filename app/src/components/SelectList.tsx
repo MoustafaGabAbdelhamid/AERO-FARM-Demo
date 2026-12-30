@@ -70,8 +70,8 @@ export function SelectList<T extends string>({ label, icon, value, choices, onCh
             gap: space.sm,
             paddingHorizontal: space.md,
             borderRadius: radius.card,
-            borderWidth: 2,
-            borderColor: isOpen ? colors.brand : colors.border,
+            borderWidth: isOpen ? 2 : 1.5,
+            borderColor: isOpen ? colors.brand : colors.fieldBorder,
             backgroundColor: pressed ? colors.pressed : colors.card,
           })}
         >

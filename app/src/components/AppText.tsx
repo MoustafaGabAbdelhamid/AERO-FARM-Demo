@@ -6,7 +6,7 @@ import { Platform, Text, type TextProps } from "react-native";
 import { colors, fonts, fontSize, lineHeight, maxFontScale } from "@/constants/theme";
 import { shown, useNameFixesVersion } from "@/lib/names";
 
-type Variant = "title" | "section" | "body" | "bodyStrong" | "secondary" | "caption";
+type Variant = "title" | "section" | "body" | "bodyStrong" | "secondary" | "caption" | "small";
 
 // The colour is a palette name, looked up while drawing, so light / dark mode applies.
 const VARIANTS: Record<Variant, { size: number; font: string; color: "text" | "textSecondary" }> = {
@@ -16,6 +16,7 @@ const VARIANTS: Record<Variant, { size: number; font: string; color: "text" | "t
   bodyStrong: { size: fontSize.body, font: fonts.semibold, color: "text" },
   secondary: { size: fontSize.min, font: fonts.regular, color: "textSecondary" },
   caption: { size: fontSize.caption, font: fonts.regular, color: "textSecondary" },
+  small: { size: fontSize.small, font: fonts.regular, color: "textSecondary" },
 };
 
 // raw: show the text exactly as given (no Arabic digits, no English names), e.g. the word "العربية"

@@ -46,6 +46,7 @@ import { GearSixIcon } from "phosphor-react-native/src/icons/GearSix";
 import { CameraIcon } from "phosphor-react-native/src/icons/Camera";
 import { UsersIcon } from "phosphor-react-native/src/icons/Users";
 import { UserPlusIcon } from "phosphor-react-native/src/icons/UserPlus";
+import { InfoIcon } from "phosphor-react-native/src/icons/Info";
 import { ImageIcon } from "phosphor-react-native/src/icons/Image";
 import { BroadcastIcon } from "phosphor-react-native/src/icons/Broadcast";
 import { FileArrowUpIcon } from "phosphor-react-native/src/icons/FileArrowUp";
@@ -127,6 +128,7 @@ const ICONS = {
   eye: EyeIcon,
   eyeOff: EyeSlashIcon,
   dashboard: SquaresFourIcon,
+  info: InfoIcon,
 } satisfies Record<string, PhosphorIcon>;
 
 // Arrows that point "forward" flip in Arabic (right-to-left).

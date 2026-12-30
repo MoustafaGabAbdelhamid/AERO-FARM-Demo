@@ -1,30 +1,41 @@
-// The app's one button: big (48 dp or more), icon + word, never an icon alone.
-// "primary" = the one main action of a card; "secondary" = outlined, for the second choice.
-import { Pressable } from "react-native";
+// The app's one button: big (52 dp), and always with words. An icon alone is an IconButton.
+//   primary    the one main action of a page
+//   secondary  outlined: the second choice
+//   soft       a helpful extra
+//   danger     something that can't be undone
+//   dangerQuiet  the way to a danger, before the question
+//   quiet      only words: "Go back", "Not now"
+import { Pressable, View } from "react-native";
 
 import { colors, radius, space, touch } from "@/constants/theme";
 import { AppText } from "./AppText";
 import { Icon, type IconName } from "./Icon";
 
+export type ButtonKind = "primary" | "secondary" | "soft" | "danger" | "dangerQuiet" | "quiet";
+
+const look = (kind: ButtonKind) =>
+  ({
+    primary: { fill: colors.brand, edge: colors.brand, words: colors.onBrand },
+    secondary: { fill: colors.card, edge: colors.brand, words: colors.brand },
+    soft: { fill: colors.selectedTint, edge: colors.selectedTint, words: colors.brand },
+    danger: { fill: colors.danger, edge: colors.danger, words: colors.onDanger },
+    dangerQuiet: { fill: colors.card, edge: colors.dangerText, words: colors.dangerText },
+    quiet: { fill: "transparent", edge: "transparent", words: colors.brand },
+  })[kind];
+
 type Props = {
   label: string;
-  icon: IconName;
+  icon?: IconName;
   onPress: () => void;
-  kind?: "primary" | "secondary";
+  kind?: ButtonKind;
   hint?: string; // read by screen readers: what happens on tap
   disabled?: boolean; // e.g. while saving
+  small?: boolean; // 44 dp: inside a card or a row
+  inline?: boolean; // as wide as its words, instead of the whole row
 };
 
-export function Button({
-  label,
-  icon,
-  onPress,
-  kind = "primary",
-  hint,
-  disabled,
-}: Props) {
-  const primary = kind === "primary";
-  const fg = primary ? colors.onBrand : colors.brand;
+export function Button({ label, icon, onPress, kind = "primary", hint, disabled, small, inline }: Props) {
+  const c = disabled ? { fill: colors.sunk, edge: colors.sunk, words: colors.textSecondary } : look(kind);
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
@@ -33,28 +44,66 @@ export function Button({
       accessibilityHint={hint}
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => ({
-        flex: 1,
-        minHeight: touch.min + 4,
+        ...(inline ? { alignSelf: "flex-start" as const } : { flex: 1 }),
+        minHeight: small ? touch.small : touch.min + 4,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
         gap: space.sm,
-        paddingHorizontal: space.md,
+        paddingHorizontal: inline ? space.lg : small ? space.sm : space.md,
+        paddingVertical: space.xs,
         borderRadius: radius.card,
-        borderWidth: 2,
-        borderColor: colors.brand,
-        backgroundColor: primary
-          ? colors.brand
-          : pressed
-            ? colors.selectedTint
-            : colors.card,
-        opacity: disabled ? 0.45 : primary && pressed ? 0.85 : 1,
+        borderWidth: 1.5,
+        borderColor: c.edge,
+        backgroundColor: c.fill,
+        opacity: pressed ? 0.8 : 1,
       })}
     >
-      <AppText variant="bodyStrong" color={fg}>
+      {icon ? <Icon name={icon} size={small ? 20 : 22} color={c.words} /> : null}
+      <AppText variant="bodyStrong" color={c.words} style={{ textAlign: "center", flexShrink: 1 }}>
         {label}
       </AppText>
-      <Icon name={icon} size={22} color={fg} />
+    </Pressable>
+  );
+}
+
+/** Buttons beside each other, equally wide. */
+export function ButtonRow({ children }: { children: React.ReactNode }) {
+  return <View style={{ flexDirection: "row", gap: space.sm }}>{children}</View>;
+}
+
+/** A button that is only a picture, for things everybody knows: back, close, my place. */
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  color = colors.text,
+  fill = "transparent",
+  size = 24,
+}: {
+  icon: IconName;
+  label: string; // for screen readers
+  onPress: () => void;
+  color?: string;
+  fill?: string;
+  size?: number;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        width: touch.small,
+        height: touch.small,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: radius.card,
+        backgroundColor: fill,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon name={icon} size={size} color={color} weight="bold" />
     </Pressable>
   );
 }

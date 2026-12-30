@@ -16,6 +16,7 @@ const LIGHT = {
   fieldBorder: "#7C8C90", // text fields: strong enough to see where to tap
   pressed: "#E8EDE6", // card background while pressed
   selectedTint: "#DCEBF1", // light brand tint behind a selected option
+  chosen: "#FFFFFF", // the chosen one in a row of choices (on "sunk")
   placeholder: "#E8EDE6", // loading cards and map placeholder
   warningText: "#823700", // "out of date" messages
   warningTint: "#FFF0DE",
@@ -58,6 +59,7 @@ const DARK: Palette = {
   fieldBorder: "#6F858D",
   pressed: "#1B2E35",
   selectedTint: "#1B3844",
+  chosen: "#1B3844",
   placeholder: "#1B2E35",
   warningText: "#FFC08A",
   warningTint: "#3A2715",
@@ -104,6 +106,7 @@ export const fontSize = {
   body: 17,
   min: 16, // smallest size for anything a farm owner must read
   caption: 15, // captions only
+  small: 14, // labels of a few words, and the names in the menu
 } as const;
 
 export const lineHeight = (size: number) => Math.round(size * 1.6);
@@ -113,9 +116,9 @@ export const maxFontScale = 1.3;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
-export const radius = { card: 12, pill: 999 } as const;
+export const radius = { card: 12, chip: 8, pill: 999 } as const;
 
-export const touch = { min: 48, gap: 8 } as const; // dp
+export const touch = { min: 48, small: 44, gap: 8 } as const; // dp
 
 // Things drawn on the satellite picture. The picture is the same by day and by night, so these don't
 // change in dark mode. Squares: the state's colour at 65% with a white and a dark outline.

@@ -56,6 +56,7 @@ const TEXT = [
   ["brand", "selectedTint"],
   ["textSecondary", "sunk"],
   ["brand", "sunk"],
+  ["brand", "chosen"],
   ["onBrand", "brand"],
   ["warningText", "warningTint"],
   ["successText", "successTint"],
