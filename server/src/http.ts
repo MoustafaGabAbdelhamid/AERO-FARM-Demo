@@ -31,7 +31,10 @@ export function answerOf(e: unknown): { status: 400 | 401 | 403 | 404 | 409 | 41
   if (e instanceof HTTPException) return { status: e.status as 400, error: e.message || "bad_request" };
   const { code = "", message = "" } = e as { code?: string; message?: string };
   if (code === "42501") return { status: 403, error: "not_allowed" }; // no right, or an access rule says no
-  if (code === "P0001") return { status: 400, error: /^[a-z_]+$/.test(message) ? message : "bad_request" }; // our own words
+  if (code === "P0001" || code === "23514") {
+    if (/^[a-z_]+$/.test(message)) return { status: 400, error: message }; // our own words
+    return { status: 400, error: /too big/.test(message) ? "bad_shape" : /Too many parcels/.test(message) ? "too_many_parcels" : "bad_request" };
+  }
   if (code === "P0002") return { status: 404, error: "not_found" };
   if (code === "23505") return { status: 409, error: "exists" };
   if (/^(22|23)/.test(code)) return { status: 400, error: "bad_request" };

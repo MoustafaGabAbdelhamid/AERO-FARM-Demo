@@ -17,23 +17,31 @@ const OUT = join(tmpdir(), "aerofarm-tests-web");
 const SHOTS = fileURLToPath(new URL("../shots/", import.meta.url));
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".ico": "image/x-icon", ".ttf": "font/ttf", ".css": "text/css" };
 
-/** Builds the web app with the copy's address. These settings win over app/.env.local. */
+/** Builds the web app. These settings win over app/.env.local. */
 export function build() {
-  const copy = running();
-  onlyLocal(copy.url);
   rmSync(OUT, { recursive: true, force: true });
   const r = spawnSync("npx", ["expo", "export", "--platform", "web", "--output-dir", `"${OUT}"`], {
     cwd: APP,
     shell: true,
     encoding: "utf8",
-    env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: copy.url, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: copy.publicKey },
+    env: { ...process.env, EXPO_PUBLIC_API_URL: "/api" },
   });
   if (r.status !== 0 || !existsSync(join(OUT, "index.html"))) throw new Error(`The web app couldn't be built:\n${r.stdout}\n${r.stderr}`);
 }
 
 /** Serves the built app and opens browsers for it. Every address outside this computer is blocked. */
 export async function open() {
+  const backend = onlyLocal(running().url);
   const server = http.createServer(async (request, response) => {
+    // As on Vercel: everything under /api goes to the backend, so its cookie belongs to this address.
+    if (request.url.startsWith("/api/")) {
+      const passed = http.request(backend + request.url.slice(4), { method: request.method, headers: request.headers }, (answer) => {
+        response.writeHead(answer.statusCode, answer.headers);
+        answer.pipe(response);
+      });
+      passed.on("error", () => response.writeHead(502).end());
+      return void request.pipe(passed);
+    }
     let file = join(OUT, decodeURIComponent(new URL(request.url, "http://x").pathname));
     if (!file.startsWith(OUT) || !(await stat(file).then((s) => s.isFile(), () => false))) file = join(OUT, "index.html");
     response.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Cache-Control": "no-store" });

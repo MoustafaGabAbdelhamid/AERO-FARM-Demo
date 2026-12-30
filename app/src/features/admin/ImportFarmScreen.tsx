@@ -2,7 +2,7 @@
 //   1. Choose the .kml file (drawn in Google Earth / My Maps, or walked with SW Maps), the name and place.
 //   2. Check the borders on a map.
 //   3. Check each parcel's name and crop, and save: the farm, its parcels and their 10 m squares are made
-//      at once. Then the cloud gets the real satellite pictures of the last 13 weeks by itself.
+//      at once. Then the backend gets the real satellite pictures of the last 13 weeks by itself.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import { Stack, useRouter } from "expo-router";
@@ -23,10 +23,11 @@ import { PickField } from "@/components/PickField";
 import { tell } from "@/components/Popup";
 import { colors, radius, space } from "@/constants/theme";
 import { useCrops } from "@/features/inspector/hooks";
+import { errorCode } from "@/features/inspector/inspectionsRepo";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
 import { HA_PER_FEDDAN, type LatLng } from "@/lib/geo";
 import { shown } from "@/lib/names";
-import { adminRepo, type ImportProgress } from "./adminRepo";
+import { adminRepo } from "./adminRepo";
 import { parseKml, type KmlParcel } from "./kml";
 
 // Other words people write for a crop in a KML file (English names come from the database).
@@ -73,7 +74,6 @@ export function ImportFarmScreen() {
   const [fileError, setFileError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<ImportProgress | null>(null);
 
   const ar = i18n.language === "ar";
   const cropChoices = [...(crops.data ?? []), { id: NOTHING_PLANTED, crop: "none" as const, nameEn: "", nameAr: "" }];
@@ -129,18 +129,16 @@ export function ImportFarmScreen() {
         farmName,
         governorateId,
         parcels: parcels.map((p) => ({ ...p, name: p.name.trim(), cropId: p.cropId === NOTHING_PLANTED ? null : p.cropId })),
-        onProgress: setProgress,
       });
       await queryClient.invalidateQueries();
       tell({ icon: "healthy", tone: "success", title: t("admin.import.savedTitle"), body: t("admin.import.savedBody", { count: parcels.length }) });
       if (router.canGoBack()) router.back();
       else router.replace("/farms");
     } catch (e) {
-      const msg = String((e as { message?: string })?.message ?? e);
-      setSaveError(msg.includes("already exists") ? t("admin.import.exists") : msg.includes("too big") ? t("admin.import.tooBig") : t("admin.import.failed"));
+      const word = errorCode(e);
+      setSaveError(t(word === "exists" ? "admin.import.exists" : word === "bad_shape" ? "admin.import.tooBig" : "admin.import.failed"));
     } finally {
       setSaving(false);
-      setProgress(null);
     }
   };
 
@@ -215,15 +213,15 @@ export function ImportFarmScreen() {
         )}
       </FormScroll>
       <BottomBar>
-        {saving && progress ? (
+        {saving ? (
           <View style={{ flex: 1 }}>
-            <Banner title={progress.step === "squares" ? t("admin.import.progressSquares", { done: progress.done + 1, total: progress.total }) : t("admin.import.progressShapes")} />
+            <Banner title={t("admin.import.progressShapes")} />
           </View>
         ) : (
           <>
-            {step > 1 ? <Button label={t("common.goBack")} kind="secondary" onPress={() => setStep(step - 1)} disabled={saving} /> : null}
+            {step > 1 ? <Button label={t("common.goBack")} kind="secondary" onPress={() => setStep(step - 1)} /> : null}
             <Button
-              label={saving ? t("admin.saving") : t(step === 1 ? "admin.import.nextBorders" : step === 2 ? "admin.import.nextCrops" : "admin.import.save")}
+              label={t(step === 1 ? "admin.import.nextBorders" : step === 2 ? "admin.import.nextCrops" : "admin.import.save")}
               onPress={() => (step < 3 ? setStep(step + 1) : void save())}
               disabled={!ready}
             />

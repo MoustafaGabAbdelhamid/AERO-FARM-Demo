@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 
 import { build, onTop, open, readable } from "../lib/app.mjs";
 import { farm, parcel } from "../lib/names.mjs";
-import { login } from "../lib/server.mjs";
+import { login, Refused } from "../lib/server.mjs";
 
 const unique = () => Math.random().toString(36).slice(2, 8);
 let app;
@@ -120,14 +120,18 @@ test("a new person: the login is shown once with Copy buttons, then they get par
   await page.keyboard.press("Escape");
   await secret.getByRole("button", { name: "Copy Password" }).click();
   await secret.getByText("Password · Copied").waitFor();
-  assert.notEqual(await page.evaluate(() => navigator.clipboard.readText()), password);
+  const second = await page.evaluate(() => navigator.clipboard.readText());
+  assert.notEqual(second, password);
+  await assert.rejects(me.parcels(), Refused); // logged out at once
+  const again = await login(username, second);
+  assert.equal((await again.parcels()).length, 1);
   await secret.getByRole("button", { name: "I've written it down" }).click();
   await secret.waitFor({ state: "hidden" });
 
   // Off, and deleted.
   await page.getByRole("switch", { name: "Can use the app" }).click();
   await page.getByText(/^Switched off:/).waitFor();
-  assert.deepEqual(await me.parcels(), []);
+  assert.deepEqual(await again.parcels(), []);
   await press(page, "Delete person");
   await page.getByRole("dialog").getByRole("button", { name: "Delete person" }).click();
   await readable(page, /people$/);

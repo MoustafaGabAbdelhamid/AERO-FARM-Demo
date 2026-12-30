@@ -19,6 +19,7 @@ import { StateMessage } from "@/components/StateMessage";
 import { colors, space } from "@/constants/theme";
 import { toCrop } from "@/features/fields/fieldsRepo";
 import { useFields } from "@/features/fields/hooks";
+import { errorCode } from "@/features/inspector/inspectionsRepo";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
 import { shortDate } from "@/lib/dates";
 import { localName } from "@/lib/i18n";
@@ -35,7 +36,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
   const fields = (useFields().data ?? []).filter((f) => f.farmId === id);
   const farm = farms.data?.find((f) => f.id === id);
   const [naming, setNaming] = useState(false);
-  const [deleting, setDeleting] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [failed, setFailed] = useState(false);
 
   if (farms.isPending) return <LoadingScreen map />;
@@ -57,14 +58,14 @@ export function AdminFarmScreen({ id }: { id: string }) {
       onYes: () =>
         void (async () => {
           setFailed(false);
-          setDeleting(0);
+          setDeleting(true);
           try {
-            await adminRepo.deleteFarm(id, setDeleting);
+            await adminRepo.deleteFarm(id);
             await refresh();
             if (router.canGoBack()) router.back();
             else router.replace("/farms");
           } catch {
-            setDeleting(null);
+            setDeleting(false);
             setFailed(true);
           }
         })(),
@@ -93,7 +94,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
           </View>
           <Button label={t("admin.farm.editName")} icon="manage" kind="soft" small inline onPress={() => setNaming(true)} />
 
-          <Pictures farmId={id} disabled={deleting !== null} />
+          <Pictures farmId={id} disabled={deleting} />
 
           <View style={{ gap: space.md }}>
             <AppText variant="section" accessibilityRole="header">
@@ -119,8 +120,8 @@ export function AdminFarmScreen({ id }: { id: string }) {
 
           {failed ? <Banner tone="danger" title={t("admin.farm.deleteFailed")} /> : null}
           <View style={{ gap: space.sm }}>
-            {deleting !== null ? (
-              <Working text={t("admin.farm.deleting", { n: deleting })} />
+            {deleting ? (
+              <Working text={t("admin.farm.deleting")} />
             ) : (
               <Button label={t("admin.farm.delete")} icon="remove" kind="dangerQuiet" small inline onPress={remove} />
             )}
@@ -142,12 +143,12 @@ const Working = ({ text }: { text: string }) => (
   </View>
 );
 
-/** The satellite pictures: the cloud gets them by itself; the admin can ask for a check now. */
+/** The satellite pictures: the backend gets them by itself; the admin can ask for a check now. */
 function Pictures({ farmId, disabled }: { farmId: string; disabled: boolean }) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [failed, setFailed] = useState(false);
-  // While the cloud reads, look every few seconds how far it is.
+  // While the backend reads, look every few seconds how far it is.
   const job = useQuery({
     queryKey: ["admin", "pictureJob", farmId],
     queryFn: () => adminRepo.pictureJob(farmId),
@@ -217,7 +218,7 @@ function NameSheet({ farm, onClose, onSaved }: { farm: FarmRow; onClose: () => v
       showToast({ text: t("admin.saved") });
       onClose();
     } catch (e) {
-      setError(String((e as { code?: string })?.code) === "23505" ? t("admin.farm.nameTaken") : t("admin.person.failed"));
+      setError(errorCode(e) === "exists" ? t("admin.farm.nameTaken") : t("admin.person.failed"));
       setBusy(false);
     }
   };

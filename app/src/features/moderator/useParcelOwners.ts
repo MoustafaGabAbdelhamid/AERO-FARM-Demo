@@ -1,16 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { supabase } from "@/lib/supabase";
+import { api } from "@/lib/api";
 
-/** Farm owner names per parcel of a farm (moderators and admins only; see parcel_owners). */
+/** Farm owner names per parcel of a farm (moderators and admins only). */
 export function useParcelOwners(farmId: string) {
   return useQuery({
     queryKey: ["parcelOwners", farmId],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("parcel_owners", { p_farm: farmId });
-      if (error) throw error;
+      const { owners } = await api.get<{ owners: { parcel: string; name: string }[] }>(`/farms/${farmId}/owners`);
       const names = new Map<string, string[]>();
-      for (const r of (data ?? []) as { parcel_id: string; owner_name: string }[]) names.set(r.parcel_id, [...(names.get(r.parcel_id) ?? []), r.owner_name]);
+      for (const o of owners) names.set(o.parcel, [...(names.get(o.parcel) ?? []), o.name]);
       return names;
     },
   });

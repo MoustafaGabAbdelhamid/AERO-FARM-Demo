@@ -70,10 +70,11 @@ test("a new parcel says that its first picture is on its way, with no broken dat
 test("an old picture says: look first", async () => {
   const phone = await app.phone();
   // The same answer from the server, as if the picture was three weeks old.
-  await phone.page.route("**/parcel_latest_status*", async (route) => {
+  await phone.page.route("**/v1/parcels", async (route) => {
     const answer = await route.fetch();
-    const old = new Date(Date.now() - 21 * 86_400_000).toISOString().slice(0, 10);
-    await route.fulfill({ response: answer, json: (await answer.json()).map((r) => ({ ...r, picture_date: old })) });
+    const picture = new Date(Date.now() - 21 * 86_400_000).toISOString().slice(0, 10);
+    const { parcels } = await answer.json();
+    await route.fulfill({ response: answer, json: { parcels: parcels.map((p) => ({ ...p, states: p.states.map((s) => ({ ...s, picture })) })) } });
   });
   await phone.logIn("owner.one");
   await readable(phone.page, "This picture is 21 days old. Look at the parcel first.");

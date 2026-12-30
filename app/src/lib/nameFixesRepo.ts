@@ -1,13 +1,13 @@
-// The admin's English spellings of Arabic names (table name_fixes). See names.ts.
+// The admin's English spellings of Arabic names. See names.ts.
 import { guessEnglish, key, nameToEnglish, setNameFixes } from "./names";
-import { supabase } from "./supabase";
+import { api } from "./api";
+import { lists } from "./lists";
 
 export const nameFixesRepo = {
   async load() {
-    const { data, error } = await supabase.from("name_fixes").select("ar, en");
-    if (error) throw error;
-    setNameFixes(data ?? []);
-    return data ?? [];
+    const { names } = await lists();
+    setNameFixes(names);
+    return names;
   },
 
   /** The English the app shows for this Arabic name now (the admin's fix, or the built-in guess). */
@@ -24,13 +24,7 @@ export const nameFixesRepo = {
     const en = english.trim();
     if (!ar) return;
     const guess = guessEnglish(arabic);
-    if (!en || en === guess) {
-      const { error } = await supabase.from("name_fixes").delete().eq("ar", ar);
-      if (error) throw error;
-    } else {
-      const { error } = await supabase.from("name_fixes").upsert({ ar, en, updated_at: new Date().toISOString() });
-      if (error) throw error;
-    }
+    await api.put("/admin/names", { ar, en: en && en !== guess ? en : null });
     await nameFixesRepo.load();
   },
 };

@@ -44,7 +44,7 @@ test("a parcel without a picture is grey, never green", async () => {
 
 test("when the squares can't load, the parcel keeps its shape in its state's colour", async () => {
   const phone = await app.phone();
-  await phone.page.route("**/rpc/parcel_pixel_map", (route) => route.abort());
+  await phone.page.route("**/v1/parcels/*/squares*", (route) => route.abort());
   await phone.logIn("moderator.one");
   await phone.page.getByRole("tab").first().waitFor();
   await phone.go(`/farm?id=${farm.green}`);

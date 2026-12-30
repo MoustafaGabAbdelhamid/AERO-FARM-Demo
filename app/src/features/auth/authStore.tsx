@@ -1,12 +1,11 @@
-// Who is logged in. The session lives in Supabase (kept on the phone); the profile says
-// the person's name and role. Logging in = the username and password the admin gave you.
-import type { Session } from "@supabase/supabase-js";
+// Who is logged in, and that person's name and role. Logging in = the username and password the admin gave.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { forgetPushToken, registerForPush } from "@/lib/push";
+import { api, ApiError, isOffline, whenLoggedOut } from "@/lib/api";
+import { keepLogin, savedLogin } from "@/lib/loginKey";
 import { nameFixesRepo } from "@/lib/nameFixesRepo";
-import { supabase } from "@/lib/supabase";
+import { forgetPushToken, registerForPush } from "@/lib/push";
 
 export type Role = "admin" | "moderator" | "farm_owner" | "inspector";
 export type Profile = {
@@ -18,59 +17,55 @@ export type Profile = {
   is_active: boolean;
 };
 
-// Behind the scenes each username is a login e-mail that can never receive mail.
-export const loginEmail = (username: string) => `${username.trim().toLowerCase()}@people.aerofarm.invalid`;
+type Me = { id: string; fullName: string; username: string; role: Role; language: "en" | "ar"; isActive: boolean };
+const toProfile = (me: Me | null): Profile | null =>
+  me && { id: me.id, full_name: me.fullName, username: me.username, role: me.role, language: me.language, is_active: me.isActive };
 
 // The error words the login screen knows how to explain.
 export type LoginError = "bad_login" | "too_many_tries" | "inactive" | "offline" | "server_error";
 
 type Auth = {
   ready: boolean; // false until we know whether a session is saved on this phone
-  session: Session | null;
+  session: { id: string } | null;
   profile: Profile | null;
-  profileFailed: boolean; // logged in, but the cloud did not say who this is
+  profileFailed: boolean; // logged in, but the backend did not say who this is
   retryProfile: () => void;
   signIn: (username: string, password: string) => Promise<LoginError | null>;
   signOut: () => Promise<void>;
 };
 
-async function loadProfile(userId: string): Promise<Profile | null> {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, full_name, username, role, language, is_active") // listed: some columns are hidden from the app
-    .eq("id", userId)
-    .maybeSingle();
-  if (error) throw error;
-  return data as Profile | null;
-}
+const loadProfile = async () => toProfile((await api.get<{ person: Me | null }>("/me")).person);
 
 const AuthContext = createContext<Auth | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<{ id: string } | null>(null);
   const [ready, setReady] = useState(false);
   const person = useRef<string | null>(null); // whose data is loaded now
 
-  useEffect(() => {
-    const show = (s: Session | null) => {
-      const id = s?.user.id ?? null;
+  const show = useCallback(
+    (id: string | null) => {
       // A different person (or nobody) after someone: forget everything loaded for the old one.
       // Done before the new person's screens start loading, never while they load.
       if (person.current && person.current !== id) queryClient.clear();
       person.current = id;
-      setSession(s);
-    };
-    supabase.auth
-      .getSession()
-      .then(({ data }) => show(data.session))
+      setSession(id ? { id } : null);
+    },
+    [queryClient],
+  );
+  useEffect(() => {
+    whenLoggedOut(() => {
+      void keepLogin(null);
+      show(null);
+    });
+    savedLogin()
+      .then((login) => show(login?.id ?? null))
       .catch(() => show(null))
       .finally(() => setReady(true));
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => show(s));
-    return () => data.subscription.unsubscribe();
-  }, [queryClient]);
+  }, [show]);
 
-  const userId = session?.user.id;
+  const userId = session?.id;
   const {
     data: profile,
     isError,
@@ -79,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryKey: ["profile", userId],
     enabled: !!userId,
     retry: 2,
-    queryFn: () => loadProfile(userId!),
+    queryFn: loadProfile,
   });
 
   // The admin's English spellings of names, used when the app is in English.
@@ -92,30 +87,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [role]);
 
   const signIn = async (username: string, password: string): Promise<LoginError | null> => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail(username), password });
-    if (error) {
-      if (error.status === 400) return "bad_login";
-      if (error.status === 429) return "too_many_tries";
-      if (!error.status || error.name === "AuthRetryableFetchError") return "offline";
-      return "server_error";
-    }
-    // A person the admin turned off can't use the app.
-    let me: Profile | null;
+    let login: { id: string; person: Me | null; key?: string };
     try {
-      me = await queryClient.fetchQuery({ queryKey: ["profile", data.user.id], queryFn: () => loadProfile(data.user.id), retry: 2 });
-    } catch {
-      return null; // logged in; the home screen says the connection failed and offers to try again
+      login = await api.post("/login", { username, password });
+    } catch (e) {
+      if (isOffline(e)) return "offline";
+      const word = (e as ApiError).message;
+      return word === "bad_login" || word === "too_many_tries" ? word : "server_error";
     }
-    if (!me?.is_active) {
-      await supabase.auth.signOut();
+    await keepLogin({ id: login.id, key: login.key ?? null });
+    // A person the admin switched off can't use the app.
+    if (!login.person?.isActive) {
+      await leave();
       return "inactive";
     }
+    queryClient.setQueryData(["profile", login.id], toProfile(login.person));
+    show(login.id);
     return null;
   };
 
+  /** The phone forgets the login at once, also without a connection. */
+  const leave = async () => {
+    await api.post("/logout").catch(() => {});
+    await keepLogin(null);
+    show(null);
+  };
   const signOut = async () => {
     await forgetPushToken().catch(() => {});
-    await supabase.auth.signOut();
+    await leave();
   };
 
   return (

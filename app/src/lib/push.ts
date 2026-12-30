@@ -1,14 +1,13 @@
 // Push alerts: after a farm owner logs in, ask the phone for permission and save its Expo push
-// token in the database (register_push_token). The database sends the push itself when a
-// new alert is made. Nothing happens on the web, in a simulator, or in builds without an
+// token in the backend, which sends a push when a new alert is made. Nothing happens on the web, in a simulator, or in builds without an
 // EAS project id (Expo Go on Android cannot receive pushes since SDK 53): the Alerts tab
 // still works there, only the phone notification is missing.
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
 
+import { api } from "./api";
 import i18n from "./i18n";
-import { supabase } from "./supabase";
 
 // Push works only in our own installed app. In Expo Go (and on the web) the push library is not
 // even loaded: it can't work there and only prints warnings.
@@ -60,11 +59,7 @@ export async function registerForPush(): Promise<"saved" | "skipped" | "denied">
     if (status !== "granted") status = (await Notifications.requestPermissionsAsync()).status;
     if (status !== "granted") return "denied";
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-    const { error } = await supabase.rpc("register_push_token", {
-      p_token: token,
-      p_platform: Platform.OS === "ios" ? "ios" : "android",
-    });
-    if (error) throw error;
+    await api.put("/push", { token, platform: Platform.OS === "ios" ? "ios" : "android" });
     savedToken = token;
     return "saved";
   } catch (e) {
@@ -76,6 +71,6 @@ export async function registerForPush(): Promise<"saved" | "skipped" | "denied">
 /** On log out: this phone should stop getting the person's alerts. */
 export async function forgetPushToken() {
   if (!savedToken) return;
-  await supabase.from("push_tokens").delete().eq("token", savedToken);
+  await api.remove("/push", { token: savedToken });
   savedToken = null;
 }

@@ -17,6 +17,7 @@ import { showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, space } from "@/constants/theme";
 import { useCrops } from "@/features/inspector/hooks";
+import { errorCode } from "@/features/inspector/inspectionsRepo";
 import { nameFixesRepo } from "@/lib/nameFixesRepo";
 import { nameToEnglish, shown } from "@/lib/names";
 import { adminRepo, type ParcelRow } from "./adminRepo";
@@ -62,7 +63,7 @@ function ParcelForm({ parcel, farmName }: { parcel: ParcelRow; farmName: string 
       if (router.canGoBack()) router.back();
       else router.replace({ pathname: "/admin/farm", params: { id: parcel.farmId } });
     } catch (e) {
-      if (String((e as { code?: string })?.code) === "23505") setNameError(t("admin.farm.parcelNameTaken"));
+      if (errorCode(e) === "exists") setNameError(t("admin.farm.parcelNameTaken"));
       else setFailed(true);
       setBusy(false);
     }

@@ -19,5 +19,5 @@ spawn("npx", ["expo", "start", "--go", "--localhost", "--no-dev", "--minify", "-
   cwd: fileURLToPath(new URL("../app/", import.meta.url)),
   shell: true,
   stdio: "inherit",
-  env: { ...process.env, CI: "1", EXPO_PUBLIC_SUPABASE_URL: copy.url, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: copy.publicKey },
+  env: { ...process.env, CI: "1", EXPO_PUBLIC_API_URL: copy.url },
 });
