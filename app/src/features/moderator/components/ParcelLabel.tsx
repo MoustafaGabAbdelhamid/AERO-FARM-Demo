@@ -5,16 +5,15 @@ import { View } from "react-native";
 import { AppText } from "@/components/AppText";
 import { CropIcon } from "@/components/CropIcon";
 import { STATUS } from "@/constants/labels";
-import { fonts } from "@/constants/theme";
+import { fonts, mapStyle } from "@/constants/theme";
 import type { MapParcel } from "./farmMapShared";
 import type { LabelMode } from "./labelLayout";
 
 // Tags sit on the satellite picture, so they stay dark text on white in light and dark mode.
-const TAG_TEXT = "#14202B";
-const TAG_BORDER = "#0B3C5D";
+const cropColor = (crop: MapParcel["crop"]) => (crop === "none" ? mapStyle.tagCropNone : mapStyle.tagCrop);
 
 export function ParcelLabel({ parcel, mode = "full", size = 22 }: { parcel: MapParcel; mode?: LabelMode; size?: number }) {
-  const border = parcel.outlineOnly ? "#FFFFFF" : (parcel.paint?.border ?? STATUS[parcel.status].border);
+  const border = parcel.outlineOnly ? mapStyle.line : (parcel.paint?.border ?? STATUS[parcel.status].border);
   if (mode === "icon")
     return (
       <View
@@ -28,10 +27,10 @@ export function ParcelLabel({ parcel, mode = "full", size = 22 }: { parcel: MapP
           justifyContent: "center",
           borderWidth: 1.5,
           borderColor: border,
-          backgroundColor: "rgba(255,255,255,0.94)",
+          backgroundColor: mapStyle.tag,
         }}
       >
-        <CropIcon crop={parcel.crop} size={Math.round(size * 0.6)} color={parcel.crop === "none" ? "#7A7A72" : "#3F6B2A"} />
+        <CropIcon crop={parcel.crop} size={Math.round(size * 0.6)} color={cropColor(parcel.crop)} />
       </View>
     );
   return (
@@ -48,11 +47,11 @@ export function ParcelLabel({ parcel, mode = "full", size = 22 }: { parcel: MapP
         borderRadius: 8,
         borderWidth: 1.5,
         borderColor: border,
-        backgroundColor: "rgba(255,255,255,0.94)",
+        backgroundColor: mapStyle.tag,
       }}
     >
-      <CropIcon crop={parcel.crop} size={14} color={parcel.crop === "none" ? "#7A7A72" : "#3F6B2A"} />
-      <AppText style={{ fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, color: TAG_TEXT, flexShrink: 1 }} numberOfLines={1}>
+      <CropIcon crop={parcel.crop} size={14} color={cropColor(parcel.crop)} />
+      <AppText style={{ fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, color: mapStyle.tagText, flexShrink: 1 }} numberOfLines={1}>
         {parcel.cropLabel}
       </AppText>
     </View>
@@ -62,8 +61,8 @@ export function ParcelLabel({ parcel, mode = "full", size = 22 }: { parcel: MapP
 /** A number on a parcel: how many squares are chosen in it. */
 export function CountBadge({ count }: { count: number }) {
   return (
-    <View style={{ minWidth: 26, height: 26, paddingHorizontal: 6, borderRadius: 13, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#FFFFFF", backgroundColor: TAG_BORDER }}>
-      <AppText style={{ fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: "#FFFFFF" }}>{String(count)}</AppText>
+    <View style={{ minWidth: 26, height: 26, paddingHorizontal: 6, borderRadius: 13, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: mapStyle.line, backgroundColor: mapStyle.tagBorder }}>
+      <AppText style={{ fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: mapStyle.line }}>{String(count)}</AppText>
     </View>
   );
 }
@@ -78,11 +77,11 @@ export function FarmTag({ name }: { name: string }) {
         paddingVertical: 3,
         borderRadius: 12,
         borderWidth: 1.5,
-        borderColor: TAG_BORDER,
-        backgroundColor: "rgba(255,255,255,0.95)",
+        borderColor: mapStyle.tagBorder,
+        backgroundColor: mapStyle.tag,
       }}
     >
-      <AppText style={{ fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: TAG_TEXT }} numberOfLines={1}>
+      <AppText style={{ fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: mapStyle.tagText }} numberOfLines={1}>
         {name}
       </AppText>
     </View>

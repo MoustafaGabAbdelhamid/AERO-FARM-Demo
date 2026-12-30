@@ -47,7 +47,7 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, mark
 
   return (
     <View
-      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#6E6450" }}
+      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: mapStyle.ground }}
       onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
     >
       {size.w > 0 && pts.length > 0 ? (
@@ -58,19 +58,19 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, mark
               points={toPoints(sq.corners)}
               fill={STATUS[sq.status].solid}
               fillOpacity={sq.status === "noData" ? mapStyle.noDataFillOpacity : mapStyle.fillOpacity}
-              stroke="rgba(255,255,255,0.6)"
+              stroke={mapStyle.gridLine}
               strokeWidth={0.5}
               onClick={() => onSelect(sq)}
               style={{ cursor: "pointer" }}
             />
           ))}
           <polygon points={toPoints(field.boundary)} fill="none" stroke={mapStyle.outerOutline} strokeWidth={5} />
-          <polygon points={toPoints(field.boundary)} fill="none" stroke="#FFFFFF" strokeWidth={2.5} />
+          <polygon points={toPoints(field.boundary)} fill="none" stroke={mapStyle.line} strokeWidth={2.5} />
           {marks.map((m) => (
-            <polygon key={`mark-${m.key}`} points={toPoints(m.corners)} fill={m.color} fillOpacity={0.8} stroke="#FFFFFF" strokeWidth={3} pointerEvents="none" />
+            <polygon key={`mark-${m.key}`} points={toPoints(m.corners)} fill={m.color} fillOpacity={0.8} stroke={mapStyle.line} strokeWidth={3} pointerEvents="none" />
           ))}
           {selected ? (
-            <polygon points={toPoints(selected.corners)} fill="none" stroke="#FFFFFF" strokeWidth={3} />
+            <polygon points={toPoints(selected.corners)} fill="none" stroke={mapStyle.line} strokeWidth={3} />
           ) : null}
         </svg>
       ) : null}

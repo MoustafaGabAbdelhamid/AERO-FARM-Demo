@@ -55,6 +55,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "check:colours": "node --test scripts/check-colours.mjs",
     "publish:team": "expo export --platform ios --platform android --output-dir dist && npx eas-cli@latest update --skip-bundler --input-dir dist --branch preview --environment preview",
     "publish:web": "node scripts/publish-web.mjs"
   },

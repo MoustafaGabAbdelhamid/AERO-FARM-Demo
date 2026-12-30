@@ -20,7 +20,7 @@ import { CropLabel } from "@/components/CropIcon";
 import { Icon } from "@/components/Icon";
 import { StateMessage } from "@/components/StateMessage";
 import { NEEDS_REPORT } from "@/constants/labels";
-import { colors, fonts, radius, space, touch } from "@/constants/theme";
+import { colors, fonts, mapStyle, radius, space, touch } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { openInMaps } from "@/features/fields/advice";
 import { FieldMap } from "@/features/fields/components/FieldMap";
@@ -110,10 +110,12 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
                 selected={null}
                 onSelect={() => {}}
                 bottomInset={0}
-                marks={here
-                  .filter((r) => r.id !== request.id)
-                  .map((r) => ({ key: r.id, corners: r.square!, color: "#8A8F94" }))
-                  .concat({ key: request.id, corners: request.square, color: NEEDS_REPORT.solid })}
+                marks={[
+                  ...here
+                    .filter((r) => r.id !== request.id)
+                    .map((r) => ({ key: r.id, corners: r.square!, color: mapStyle.asked })),
+                  { key: request.id, corners: request.square, color: NEEDS_REPORT.solid },
+                ]}
                 showMe
               />
             </View>

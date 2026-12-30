@@ -1,51 +1,87 @@
 // AeroFarm design system: every screen takes its colours, sizes and spacing from here.
-// Light: "Nile Ink" (contrast and colour-blind safe).
+// Approved on 30 December 2026. `npm run check:colours` checks that the text can be read and that
+// no colour is written anywhere else.
+// Light: Nile blue on cool limestone, so that photos and maps stand out.
 
 const LIGHT = {
-  brand: "#0B3C5D", // Nile Ink: buttons, selected tab, links. Never used on the map.
+  brand: "#0A4F6E", // Nile: buttons, selected tab, links
   onBrand: "#FFFFFF",
-  onBrandLink: "#9FD3F0", // a link on a brand-coloured bar (the "Undo" toast)
-  text: "#14202B",
-  textSecondary: "#4A5560",
-  page: "#F4F1E8", // warm paper
+  onBrandLink: "#9FD9F0", // a link on a brand-coloured bar (the "Undo" toast)
+  text: "#0F2027",
+  textSecondary: "#475A61",
+  page: "#F3F5F0", // limestone
   card: "#FFFFFF",
-  border: "#E2DCCB", // cards get a border instead of a shadow (shadows vanish in sun)
-  pressed: "#ECE8DC", // card background while pressed
-  selectedTint: "#E3ECF2", // light brand tint behind a selected option
-  placeholder: "#EAE6DA", // loading cards and map placeholder
-  warningText: "#8A3A00", // "out of date" messages
-  warningTint: "#FFF4E8",
-  successText: "#1E6B34",
+  sunk: "#E8EDE6", // behind a row of choices, a bar, or a quiet label
+  border: "#D3DAD0", // cards get a border instead of a shadow (shadows vanish in sun)
+  fieldBorder: "#7C8C90", // text fields: strong enough to see where to tap
+  pressed: "#E8EDE6", // card background while pressed
+  selectedTint: "#DCEBF1", // light brand tint behind a selected option
+  placeholder: "#E8EDE6", // loading cards and map placeholder
+  warningText: "#823700", // "out of date" messages
+  warningTint: "#FFF0DE",
+  successText: "#14513A",
+  successTint: "#E3F4EA",
+  dangerText: "#8E1B1B", // something went wrong, or can't be undone
+  dangerTint: "#FDECEC",
+  danger: "#9E1B1B", // a button for something that can't be undone
+  onDanger: "#FFFFFF",
   attention: "#E4731A", // dashboard tiles that wait for the admin
+  hero: "#0A4F6E", // the blue top of a role's main page
+  heroText: "#FFFFFF",
+  heroTextSecondary: "#C6E1EC",
+  heroTile: "#0E6187", // the squares on it
+  heroButton: "#FFFFFF",
+  onHeroButton: "#0A4F6E",
+  toast: "#0F2027", // the short message at the bottom
+  onToast: "#FFFFFF",
+  toastLink: "#9FD9F0",
   crop: "#3F6B2A", // crop icons
-  cropNone: "#7A7A72",
-  pictureBg: "#EEF0E6", // behind a parcel's small picture
+  cropNone: "#475A61",
+  pictureBg: "#E8EDE6", // behind a parcel's small picture
+  scrim: "rgba(6, 20, 27, 0.6)", // over the page, behind a window
+  shadow: "rgba(8, 28, 38, 0.22)", // under something that floats
 };
 
 export type Palette = typeof LIGHT;
 
-// Dark: "Warm Earth". Warm charcoal and sand text, the night
-// version of the warm paper; the same Nile Ink blue (lightened) for buttons. No pure black or pure
-// white, to avoid glare. Contrast on cards: text 13.1:1, secondary 7.5:1, button text 9.1:1.
+// Dark: the same blue at night. No pure black or pure white, to avoid glare.
 const DARK: Palette = {
-  brand: "#9CC4E2",
-  onBrand: "#0B1F2E",
-  onBrandLink: "#0B3C5D",
-  text: "#EDE5D3",
-  textSecondary: "#B8AE9B",
-  page: "#171512",
-  card: "#221F1B",
-  border: "#3A342C",
-  pressed: "#2C2823",
-  selectedTint: "#23303A",
-  placeholder: "#2B2722",
-  warningText: "#F4B07C",
-  warningTint: "#3A2A1C",
-  successText: "#8FCB9B",
+  brand: "#8ACDE8",
+  onBrand: "#06222E",
+  onBrandLink: "#0A4F6E",
+  text: "#EAF1F0",
+  textSecondary: "#A9BABF",
+  page: "#0C171B",
+  card: "#152429",
+  sunk: "#101D22",
+  border: "#2C4048",
+  fieldBorder: "#6F858D",
+  pressed: "#1B2E35",
+  selectedTint: "#1B3844",
+  placeholder: "#1B2E35",
+  warningText: "#FFC08A",
+  warningTint: "#3A2715",
+  successText: "#8FE0B5",
+  successTint: "#173226",
+  dangerText: "#FFA3A3",
+  dangerTint: "#3D1A1A",
+  danger: "#FF9C9C",
+  onDanger: "#3A0A0A",
   attention: "#F0954A",
+  hero: "#0B3548",
+  heroText: "#F2F8FA",
+  heroTextSecondary: "#B4D3E0",
+  heroTile: "#12475F",
+  heroButton: "#8ACDE8",
+  onHeroButton: "#06222E",
+  toast: "#EAF1F0",
+  onToast: "#0C171B",
+  toastLink: "#0A4F6E",
   crop: "#A9C98A",
-  cropNone: "#9E968A",
-  pictureBg: "#2B2722",
+  cropNone: "#A9BABF",
+  pictureBg: "#101D22",
+  scrim: "rgba(6, 20, 27, 0.6)",
+  shadow: "rgba(0, 0, 0, 0.5)",
 };
 
 // Screens read colours from here while they draw. applyPalette swaps them all at once, and the
@@ -81,7 +117,8 @@ export const radius = { card: 12, pill: 999 } as const;
 
 export const touch = { min: 48, gap: 8 } as const; // dp
 
-// Map squares (used from step 2): status colour at 65% with a white + dark double outline.
+// Things drawn on the satellite picture. The picture is the same by day and by night, so these don't
+// change in dark mode. Squares: the state's colour at 65% with a white and a dark outline.
 export const mapStyle = {
   fillOpacity: 0.65,
   noDataFillOpacity: 0.5,
@@ -89,6 +126,17 @@ export const mapStyle = {
   innerOutlineWidth: 1.5,
   outerOutline: "rgba(0, 0, 0, 0.4)",
   outerOutlineWidth: 1,
+  line: "#FFFFFF", // borders of parcels and of the chosen square
+  gridLine: "rgba(255, 255, 255, 0.6)", // between the squares, in the browser's drawing
+  ground: "#6E6450", // the browser's drawing, instead of a satellite picture
+  farmFill: "rgba(255, 255, 255, 0.45)", // a farm as one shape, on farm cards
+  asked: "#8A8F94", // a square that already has an open request
+  tag: "rgba(255, 255, 255, 0.94)", // name and crop tags: dark text on white
+  tagSolid: "#FFFFFF",
+  tagText: "#0F2027",
+  tagBorder: "#0A4F6E",
+  tagCrop: "#3F6B2A",
+  tagCropNone: "#475A61",
 } as const;
 
 // Data older than this many days is shown as out of date.

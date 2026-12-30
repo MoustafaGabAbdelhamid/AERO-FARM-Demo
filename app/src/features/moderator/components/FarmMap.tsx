@@ -73,7 +73,7 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "
             key={p.id}
             coordinates={p.boundary}
             fillColor={outline ? OUTLINE_FILL : withAlpha(paint.solid, paint.opacity)}
-            strokeColor={outline ? "transparent" : "#FFFFFF"}
+            strokeColor={outline ? "transparent" : mapStyle.line}
             strokeWidth={outline ? 0 : 2}
             tappable={canTap}
             onPress={() => (canTap ? onPressParcel?.(p.id) : undefined)}

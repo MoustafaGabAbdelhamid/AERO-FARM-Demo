@@ -55,7 +55,7 @@ export const STATUS: Record<Status, StatusStyle> = {
   // Satellites miss days (clouds). Missing data must never look like Healthy.
   noData: {
     solid: "#8A8F94",
-    tint: "#EFEFEC",
+    tint: "#EBECEA",
     text: "#3F4541",
     border: "#8A8F94",
     dashed: true,
@@ -64,7 +64,7 @@ export const STATUS: Record<Status, StatusStyle> = {
   // Seasonal transition (between crops or seasons). Soil colour, so it never looks like Healthy or like a problem.
   transition: {
     solid: "#A08C68",
-    tint: "#F4EFE6",
+    tint: "#F1EBDF",
     text: "#4A3F2C",
     border: "#8C7A55",
     dashed: false,
@@ -79,14 +79,14 @@ const DARK_CHIPS: Record<Status, { tint: string; text: string }> = {
   watch: { tint: "#3A3214", text: "#F5D86A" },
   stressed: { tint: "#3D2614", text: "#FFB27A" },
   critical: { tint: "#3D1A1A", text: "#FF9C9C" },
-  noData: { tint: "#2A2D30", text: "#C4C8CC" },
+  noData: { tint: "#2A3236", text: "#C4CCD0" },
   transition: { tint: "#332C20", text: "#D8C7A4" },
 };
 
 // An inspector's parcel that still needs a report: blue, so it never looks like a condition
 // (green to red) or like missing satellite data (grey).
-const NEEDS_REPORT_LIGHT = { solid: "#2F7FC1", tint: "#E4EFF9", text: "#174A73", border: "#2F7FC1" };
-const NEEDS_REPORT_DARK = { solid: "#6FA8DC", tint: "#182A3A", text: "#A9CDEE", border: "#6FA8DC" };
+const NEEDS_REPORT_LIGHT = { solid: "#2F7FC1", tint: "#E1EEF9", text: "#174A73", border: "#2F7FC1" };
+const NEEDS_REPORT_DARK = { solid: "#6FA8DC", tint: "#16303F", text: "#A9D3F2", border: "#6FA8DC" };
 export const NEEDS_REPORT: StatusStyle = { ...NEEDS_REPORT_LIGHT, dashed: false, icon: "photo" };
 
 // A report waiting for the admin's review: amber, with an eye.

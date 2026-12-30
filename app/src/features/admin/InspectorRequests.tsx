@@ -14,7 +14,7 @@ import { Card, ChoiceChips, Notice } from "@/components/Form";
 import { Icon, type IconName } from "@/components/Icon";
 import { StateLegend } from "@/components/StateLegend";
 import { NEEDS_REPORT, STATUS, stateOf } from "@/constants/labels";
-import { colors, fonts, radius, space, touch } from "@/constants/theme";
+import { colors, fonts, mapStyle, radius, space, touch } from "@/constants/theme";
 import { FieldMap } from "@/features/fields/components/FieldMap";
 import { useField, useFields, useFieldSquares } from "@/features/fields/hooks";
 import type { FieldSquare } from "@/features/fields/types";
@@ -28,7 +28,7 @@ type Named = { id: string; name: string };
 type ParcelRef = { id: string; farmId: string; name: string };
 
 const MAP_HEIGHT = 360;
-const ASKED = "#8A8F94"; // squares he already has an open request for
+const ASKED = mapStyle.asked; // squares with an open request already
 const PHOTO_CHOICES = [1, 2, 3, 4, 5, 6, 8, 10];
 const MAX_PHOTOS = 10;
 
@@ -345,7 +345,7 @@ function SquarePicker({
 function Key({ color, text }: { color: string; text: string }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-      <View style={{ width: 16, height: 16, borderRadius: 4, borderWidth: 2, borderColor: "#FFFFFF", backgroundColor: color }} />
+      <View style={{ width: 16, height: 16, borderRadius: 4, borderWidth: 2, borderColor: mapStyle.line, backgroundColor: color }} />
       <AppText variant="caption">{text}</AppText>
     </View>
   );

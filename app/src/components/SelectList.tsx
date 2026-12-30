@@ -101,7 +101,7 @@ export function SelectList<T extends string>({ label, icon, value, choices, onCh
                 borderWidth: 1,
                 borderColor: colors.border,
                 backgroundColor: colors.card,
-                boxShadow: "0 6px 20px rgba(0, 0, 0, 0.25)",
+                boxShadow: `0 6px 20px ${colors.shadow}`,
               }}
             >
               <ScrollView scrollEnabled={height < full} bounces={false}>

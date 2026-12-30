@@ -1,5 +1,6 @@
 // Shared by the phone and web versions of the farm map.
 import type { Status } from "@/constants/labels";
+import { mapStyle } from "@/constants/theme";
 import type { Crop } from "@/features/fields/types";
 import type { LatLng } from "@/lib/geo";
 
@@ -47,11 +48,11 @@ export function middleOf(points: LatLng[]): LatLng {
 }
 
 // The farm shape on farm cards: plain white so it shows on the satellite picture.
-export const OUTLINE_FILL = "rgba(255,255,255,0.45)";
+export const OUTLINE_FILL = mapStyle.farmFill;
 
 /** Fill colour, label border and opacity of a parcel on the map. */
 export function paintOf(p: MapParcel, statusSolid: string, statusBorder: string, fillOpacity: number, noDataOpacity: number) {
-  if (p.outlineOnly) return { solid: "#FFFFFF", border: "#FFFFFF", opacity: 0.08 };
+  if (p.outlineOnly) return { solid: mapStyle.line, border: mapStyle.line, opacity: 0.08 };
   if (p.paint) return { solid: p.paint.solid, border: p.paint.border, opacity: fillOpacity };
   return { solid: statusSolid, border: statusBorder, opacity: p.status === "noData" ? noDataOpacity : fillOpacity };
 }

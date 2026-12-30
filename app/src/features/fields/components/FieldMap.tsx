@@ -79,17 +79,17 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
         strokeWidth={5}
         zIndex={2}
       />
-      <Polygon coordinates={field.boundary} fillColor="transparent" strokeColor="#FFFFFF" strokeWidth={2.5} zIndex={3} />
+      <Polygon coordinates={field.boundary} fillColor="transparent" strokeColor={mapStyle.line} strokeWidth={2.5} zIndex={3} />
 
       {marks.map((m) => (
-        <Polygon key={`mark-${m.key}-${m.color}`} coordinates={m.corners} fillColor={withAlpha(m.color, 0.8)} strokeColor="#FFFFFF" strokeWidth={3} zIndex={9} />
+        <Polygon key={`mark-${m.key}-${m.color}`} coordinates={m.corners} fillColor={withAlpha(m.color, 0.8)} strokeColor={mapStyle.line} strokeWidth={3} zIndex={9} />
       ))}
 
       {selected ? (
         <Polygon
           coordinates={selected.corners}
           fillColor="transparent"
-          strokeColor="#FFFFFF"
+          strokeColor={mapStyle.line}
           strokeWidth={4}
           zIndex={10}
         />

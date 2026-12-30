@@ -36,7 +36,7 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "
 
   return (
     <View
-      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#6E6450" }}
+      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: mapStyle.ground }}
       onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
     >
       {size.w > 0 && pts.length > 0 ? (
@@ -51,7 +51,7 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "
                   points={toPoints(p.boundary)}
                   fill={outline ? OUTLINE_FILL : paint.solid}
                   fillOpacity={outline ? 1 : paint.opacity}
-                  stroke={outline ? "none" : "#FFFFFF"}
+                  stroke={outline ? "none" : mapStyle.line}
                   strokeWidth={outline ? 0 : 2}
                   onClick={canTap ? () => onPressParcel?.(p.id) : undefined}
                   style={{ cursor: canTap ? "pointer" : undefined }}

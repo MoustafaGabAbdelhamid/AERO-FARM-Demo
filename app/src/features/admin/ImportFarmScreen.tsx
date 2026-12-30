@@ -14,7 +14,7 @@ import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, Notice, TextField } from "@/components/Form";
-import { space } from "@/constants/theme";
+import { colors, space } from "@/constants/theme";
 import { showMessage } from "@/lib/confirm";
 import { HA_PER_FEDDAN } from "@/lib/geo";
 import { adminRepo, type ImportProgress } from "./adminRepo";
@@ -171,7 +171,7 @@ export function ImportFarmScreen() {
           <Card>
             <AppText variant="section">{t("admin.import.step3", { count: parcels.length })}</AppText>
             {parcels.map((p, i) => (
-              <View key={i} style={{ gap: space.sm, paddingTop: space.sm, borderTopWidth: i === 0 && parcels.length === 1 ? 0 : 1, borderTopColor: "#E2DCCB" }}>
+              <View key={i} style={{ gap: space.sm, paddingTop: space.sm, borderTopWidth: i === 0 && parcels.length === 1 ? 0 : 1, borderTopColor: colors.border }}>
                 <TextField label={t("admin.import.parcelName", { n: i + 1 })} value={p.name} onChangeText={(v) => rename(i, v)} maxLength={80} />
                 <AppText variant="caption">{t("admin.farms.feddan", { value: (p.areaHa / HA_PER_FEDDAN).toFixed(2) })}</AppText>
                 <ChoiceChips label={t("admin.import.crop")} value={p.cropId} onChange={(v) => setCrop(i, v)} choices={cropChoices} />
