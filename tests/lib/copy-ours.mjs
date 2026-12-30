@@ -24,7 +24,7 @@ export const SETTINGS = {
   FILES_DIR: FILES,
   HTTPS: "off",
   WORKER: process.env.WORKER ?? "off",
-  HOST: "127.0.0.1",
+  HOST: process.env.PHONES ? "0.0.0.0" : "127.0.0.1", // PHONES=1: phones on the same Wi-Fi can use it (npm run phones)
   PORT: String(PORTS.backend),
 };
 
