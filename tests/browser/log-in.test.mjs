@@ -25,6 +25,14 @@ test("an owner logs in and reads what needs them, in Arabic", async () => {
   assert.equal(await phone.page.evaluate(() => document.documentElement.dir), "rtl");
 });
 
+test("the plain address opens the login page for a visitor", async () => {
+  const phone = await app.phone();
+  for (const address of ["/", "/account", "/admin/people"]) {
+    await phone.go(address);
+    await readable(phone.page, "See how your land is doing");
+  }
+});
+
 test("a wrong password says so", async () => {
   const phone = await app.phone();
   await phone.logIn("owner.one", "wrong-password");
