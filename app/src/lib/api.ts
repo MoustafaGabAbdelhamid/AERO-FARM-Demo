@@ -1,8 +1,8 @@
 // The only file that talks to our backend. Phones need its address (EXPO_PUBLIC_API_URL); the website
 // uses its own address and /api, so its login cookie belongs to one address only.
-import Constants from "expo-constants";
 import { Platform } from "react-native";
 
+import manifest from "../../app.json"; // not expo-constants: the build may keep an older version of it
 import { savedLogin } from "./loginKey";
 
 const WEB = Platform.OS === "web";
@@ -11,7 +11,7 @@ if (!address) throw new Error("EXPO_PUBLIC_API_URL is missing in .env.local");
 const BASE = `${address.replace(/\/$/, "")}/v1`;
 
 const HEADERS = {
-  "x-aerofarm-version": Constants.expoConfig?.version ?? "0",
+  "x-aerofarm-version": manifest.expo.version,
   "x-aerofarm-client": WEB ? "web" : "phone",
 };
 
@@ -35,6 +35,12 @@ let onLoggedOut: () => void = () => {};
 /** Called when the backend no longer knows this login: it ended, or the password was changed. */
 export function whenLoggedOut(tell: () => void) {
   onLoggedOut = tell;
+}
+
+let onTooOld: () => void = () => {};
+/** Called when the backend no longer takes changes from this version. */
+export function whenTooOld(tell: () => void) {
+  onTooOld = tell;
 }
 
 async function headers(): Promise<Record<string, string>> {
@@ -64,6 +70,7 @@ async function ask<T>(method: string, path: string, { body, bytes, long }: Optio
   }
   const word = await answer.json().then((a: { error?: unknown }) => (typeof a?.error === "string" ? a.error : "server_error"), () => "server_error");
   if (answer.status === 401 && word === "log_in") onLoggedOut();
+  if (answer.status === 426) onTooOld();
   throw new ApiError(answer.status, word);
 }
 

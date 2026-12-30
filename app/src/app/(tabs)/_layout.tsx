@@ -10,7 +10,9 @@ import { colors, fonts } from "@/constants/theme";
 import { useAlerts } from "@/features/alerts/alertsStore";
 import { useAuth } from "@/features/auth/authStore";
 import { useFields } from "@/features/fields/hooks";
+import { useMyRequests } from "@/features/inspector/hooks";
 import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
+import { isToDo } from "@/features/inspector/requestStyle";
 import { useSettings } from "@/lib/settings";
 import { shown } from "@/lib/names";
 
@@ -24,6 +26,7 @@ export default function TabsLayout() {
   const isAdmin = role === "admin";
   const newAlerts = useAlerts().fresh.length;
   const reports = useQuery({ queryKey: ["inspections", "waiting"], queryFn: () => inspectionsRepo.list({ waitingOnly: true }), enabled: isAdmin });
+  const toDo = (useMyRequests(role === "inspector").data ?? []).filter(isToDo).length;
   // Farm owners with one farm see "My farm"; with several, "My farms".
   const farmCount = new Set((useFields().data ?? []).map((f) => f.farmId)).size;
   const home: { title: string; icon: IconName } =
@@ -69,7 +72,7 @@ export default function TabsLayout() {
         },
       }}
     >
-      <Tabs.Screen name="index" options={place(home.title, home.icon)} />
+      <Tabs.Screen name="index" options={place(home.title, home.icon, role === "inspector" ? toDo : 0)} />
       <Tabs.Protected guard={isAdmin}>
         <Tabs.Screen name="reports" options={place(t("tabs.reports"), "report", reports.data?.length)} />
         <Tabs.Screen name="farms" options={place(t("tabs.farms"), "fields")} />

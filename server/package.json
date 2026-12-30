@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node src/main.ts",
     "admin": "node src/admin.ts",
+    "backup": "node src/backup.ts",
     "check": "tsc --noEmit"
   },
   "dependencies": {

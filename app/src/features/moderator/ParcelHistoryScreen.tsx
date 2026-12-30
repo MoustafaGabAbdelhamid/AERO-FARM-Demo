@@ -25,7 +25,7 @@ export function ParcelHistoryScreen({ id }: { id: string }) {
   const { data: field } = useField(id);
   const { data: weeks = [], isPending, isError, refetch } = useFieldHistory(id);
   const trend = trendOf(weeks);
-  const newest = weeks[weeks.length - 1];
+  const newest = weeks.filter((w) => w.status !== "noData").at(-1);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.page }}>
@@ -48,7 +48,7 @@ export function ParcelHistoryScreen({ id }: { id: string }) {
           </AppText>
           <List>
             {[...weeks].reverse().map((w) => (
-              <WeekRow key={w.runId} week={w} onPress={() => router.push({ pathname: "/field/[id]", params: w === newest ? { id } : { id, week: w.runId } })} />
+              <WeekRow key={w.weekStart} week={w} onPress={w.runId && w.status !== "noData" ? () => router.push({ pathname: "/field/[id]", params: w === newest ? { id } : { id, week: w.runId! } }) : undefined} />
             ))}
           </List>
           {field ? <TrialNote parcels={[field]} /> : null}
@@ -58,15 +58,16 @@ export function ParcelHistoryScreen({ id }: { id: string }) {
   );
 }
 
-function WeekRow({ week, onPress }: { week: WeekStatus; onPress: () => void }) {
+function WeekRow({ week, onPress }: { week: WeekStatus; onPress?: () => void }) {
   const { t, i18n } = useTranslation();
   const date = shortDate(dayOf(week), 0, i18n.language);
   const score = week.score === undefined ? "" : String(Math.round(week.score));
-  const words = week.status === "noData" ? t("moderator.noClear") : t(`state.${stateOf(week.status)}`);
+  const words = week.status === "noData" ? t("moderator.clouds") : t(`state.${stateOf(week.status)}`);
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : "text"}
       accessibilityLabel={[date, words, score].filter(Boolean).join(", ")}
       style={({ pressed }) => ({
         minHeight: 56,
@@ -89,7 +90,7 @@ function WeekRow({ week, onPress }: { week: WeekStatus; onPress: () => void }) {
           {score}
         </AppText>
       ) : null}
-      <Icon name="forward" size={18} color={colors.textSecondary} weight="bold" />
+      <View style={{ width: 18 }}>{onPress ? <Icon name="forward" size={18} color={colors.textSecondary} weight="bold" /> : null}</View>
     </Pressable>
   );
 }

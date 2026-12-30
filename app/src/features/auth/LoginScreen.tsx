@@ -21,7 +21,7 @@ const LTR = { direction: "ltr", textAlign: "left", writingDirection: "ltr" } as 
 
 export function LoginScreen() {
   const { t } = useTranslation();
-  const { signIn } = useAuth();
+  const { signIn, lostProfile } = useAuth();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [username, setUsername] = useState("");
@@ -29,7 +29,8 @@ export function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false); // after the first try, an empty box says what is missing
-  const [error, setError] = useState<LoginError | null>(null);
+  const [failed, setError] = useState<LoginError | null>(null);
+  const error = failed ?? (lostProfile ? "no_profile" : null);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const submit = async () => {

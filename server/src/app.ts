@@ -2,9 +2,14 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 
+import { newestBackup } from "./backup.ts";
+import { config } from "./config.ts";
 import { owner } from "./db.ts";
+import { keepError } from "./errors.ts";
 import { addressOf, answerOf, bodyOf, loggedIn, no, type App } from "./http.ts";
 import { logIn, logOut } from "./login.ts";
 import { admin } from "./routes-admin.ts";
@@ -22,7 +27,10 @@ app.use(async (c, next) => (/\/v1\/(admin\/farms|photos)$/.test(c.req.path) ? ne
 
 app.onError((e, c) => {
   const { status, error } = answerOf(e);
-  if (status === 500) console.error(c.req.method, c.req.path, e);
+  if (status === 500) {
+    console.error(c.req.method, c.req.path, e);
+    void keepError("backend", e, `${c.req.method} ${c.req.path}`);
+  }
   return c.json({ error }, status);
 });
 app.notFound((c) => c.json({ error: "not_found" }, 404));
@@ -31,6 +39,32 @@ app.notFound((c) => c.json({ error: "not_found" }, 404));
 app.get("/health", async (c) => {
   await owner("select 1");
   return c.json({ ok: true });
+});
+
+/** An app tells what went wrong in it. Also before a login: that can be the thing that fails. */
+app.post("/errors", async (c) => {
+  const b = await bodyOf(c);
+  await keepError(c.req.header("x-aerofarm-client") === "phone" ? "phone" : "web", b.text("what", 2000), b.textOrNull("place", 200) ?? "", c.req.header("x-aerofarm-version") ?? "");
+  return c.body(null, 204);
+});
+
+/** The newest nightly backup, for the second place that keeps it. It is encrypted. */
+app.get("/backup", async (c) => {
+  const key = c.req.header("x-backup-key") ?? "";
+  const right = config.backupKey ?? "";
+  if (!right || key.length !== right.length || !timingSafeEqual(Buffer.from(key), Buffer.from(right))) no(404, "not_found");
+  const file = await newestBackup();
+  if (!file) no(404, "no_backup");
+  c.header("content-type", "application/octet-stream");
+  c.header("content-length", String(file.bytes));
+  c.header("content-disposition", `attachment; filename="${file.name}"`);
+  return c.body(Readable.toWeb(createReadStream(file.path)) as ReadableStream);
+});
+/** The second place says that it has it. */
+app.post("/backup/kept", async (c) => {
+  if (!config.backupKey || c.req.header("x-backup-key") !== config.backupKey) no(404, "not_found");
+  await owner("update upkeep.backups set fetched_at = now() where made_at = (select max(made_at) from upkeep.backups)");
+  return c.body(null, 204);
 });
 
 app.post("/login", async (c) => {

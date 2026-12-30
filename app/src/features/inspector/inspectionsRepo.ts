@@ -8,6 +8,7 @@ import type { Crop } from "@/features/fields/types";
 import { api } from "@/lib/api";
 import type { LatLng } from "@/lib/geo";
 import { lists } from "@/lib/lists";
+import { both } from "@/lib/names";
 
 export type RequestStatus = "waiting" | "pending" | "approved" | "rejected";
 export const REQUEST_STATUSES: RequestStatus[] = ["waiting", "pending", "rejected", "approved"];
@@ -65,8 +66,17 @@ export type NewReport = {
   photoPaths: string[];
 };
 
-type RequestAnswer = Omit<ReportRequest, "square" | "squareKey"> & { square: { type: string; coordinates: number[][][] } | null; x: number | null; y: number | null };
-const toRequest = ({ square, x, y, ...r }: RequestAnswer): ReportRequest => ({ ...r, square: square ? outerRing(square) : null, squareKey: x != null ? `${x}:${y}` : null });
+type English = { parcelNameEn: string | null; farmNameEn: string | null; inspectorNameEn: string | null };
+/** The names with their own English. */
+const named = <T extends { parcelName: string; farmName: string; inspectorName: string | null }>({ parcelNameEn, farmNameEn, inspectorNameEn, ...r }: T & English) => ({
+  ...r,
+  parcelName: both(r.parcelName, parcelNameEn),
+  farmName: both(r.farmName, farmNameEn),
+  inspectorName: r.inspectorName && both(r.inspectorName, inspectorNameEn),
+});
+
+type RequestAnswer = Omit<ReportRequest, "square" | "squareKey"> & English & { square: { type: string; coordinates: number[][][] } | null; x: number | null; y: number | null };
+const toRequest = ({ square, x, y, ...r }: RequestAnswer): ReportRequest => ({ ...named(r), square: square ? outerRing(square) : null, squareKey: x != null ? `${x}:${y}` : null });
 
 function base64ToBytes(b64: string): Uint8Array {
   const clean = b64.replace(/^data:[^,]+,/, "");
@@ -91,7 +101,7 @@ export const inspectionsRepo = {
 
   /** Every report the caller may see. waitingOnly: sent but not reviewed yet. */
   async list(opts: { waitingOnly?: boolean } = {}): Promise<Inspection[]> {
-    const { reports } = await api.get<{ reports: Inspection[] }>("/reports");
+    const reports = (await api.get<{ reports: (Inspection & English)[] }>("/reports")).reports.map((r) => named(r) as Inspection);
     return opts.waitingOnly ? reports.filter((r) => !r.review && r.requestId) : reports;
   },
 

@@ -23,8 +23,7 @@ import { errorCode } from "@/features/inspector/inspectionsRepo";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
 import { shortDate } from "@/lib/dates";
 import { localName } from "@/lib/i18n";
-import { nameFixesRepo } from "@/lib/nameFixesRepo";
-import { nameToEnglish, shown } from "@/lib/names";
+import { guessEnglish, shown } from "@/lib/names";
 import { adminRepo, jobActive, type FarmRow } from "./adminRepo";
 
 export function AdminFarmScreen({ id }: { id: string }) {
@@ -202,18 +201,17 @@ function Pictures({ farmId, disabled }: { farmId: string; disabled: boolean }) {
 
 function NameSheet({ farm, onClose, onSaved }: { farm: FarmRow; onClose: () => void; onSaved: () => Promise<void> }) {
   const { t } = useTranslation();
-  const [name, setName] = useState(farm.name);
-  const [english, setEnglish] = useState<string | null>(null); // null = the app's own English
+  const [name, setName] = useState(farm.nameAr);
+  const [english, setEnglish] = useState(farm.nameEn); // null = the app's own English
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const shownEnglish = english ?? nameToEnglish(name);
+  const shownEnglish = english ?? guessEnglish(name);
 
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      if (name.trim() !== farm.name) await adminRepo.renameFarm(farm.id, name);
-      await nameFixesRepo.save(name, shownEnglish);
+      await adminRepo.renameFarm(farm.id, name, shownEnglish);
       await onSaved();
       showToast({ text: t("admin.saved") });
       onClose();
@@ -227,7 +225,7 @@ function NameSheet({ farm, onClose, onSaved }: { farm: FarmRow; onClose: () => v
       <TextField label={t("admin.farm.name")} value={name} onChangeText={setName} maxLength={80} error={error} />
       <EnglishNameField value={shownEnglish} onChangeText={setEnglish} />
       <ButtonRow>
-        <Button label={busy ? t("admin.saving") : t("admin.save")} onPress={() => void save()} disabled={busy || name.trim().length < 2 || (name.trim() === farm.name && english === null)} />
+        <Button label={busy ? t("admin.saving") : t("admin.save")} onPress={() => void save()} disabled={busy || name.trim().length < 2 || (name.trim() === farm.nameAr && english === farm.nameEn)} />
       </ButtonRow>
       <ButtonRow>
         <Button label={t("common.goBack")} kind="quiet" onPress={onClose} />

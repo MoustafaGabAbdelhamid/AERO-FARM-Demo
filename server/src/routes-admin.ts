@@ -15,6 +15,9 @@ admin.use(async (c, next) => {
   await next();
 });
 
+/** The English spelling of a name: given or not, and what. Empty brings back the app's own. */
+const english = (b: Awaited<ReturnType<typeof bodyOf>>): [boolean, string | null] => (b.has("nameEn") ? [true, b.textOrNull("nameEn", 120)?.trim() || null] : [false, null]);
+
 // ---- People -------------------------------------------------------------------------------------------
 
 const ROLES = ["moderator", "farm_owner", "inspector"]; // the app never makes admins
@@ -48,9 +51,10 @@ admin.patch("/people/:id", async (c) => {
   changed(
     await as(c.var.person, (ask) =>
       ask(
-        `update public.profiles set full_name = coalesce($2, full_name), phone = case when $3 then $4 else phone end, is_active = coalesce($5, is_active)
+        `update public.profiles set full_name = coalesce($2, full_name), phone = case when $3 then $4 else phone end, is_active = coalesce($5, is_active),
+                name_en = case when $6 then $7 else name_en end
          where id = $1 returning id`,
-        [person, b.has("fullName") ? b.text("fullName", 80).trim() : null, b.has("phone"), b.has("phone") ? b.textOrNull("phone", 20)?.trim() || null : null, active],
+        [person, b.has("fullName") ? b.text("fullName", 80).trim() : null, b.has("phone"), b.has("phone") ? b.textOrNull("phone", 20)?.trim() || null : null, active, ...english(b)],
       ),
     ),
   );
@@ -90,19 +94,6 @@ admin.delete("/access/:id", async (c) => {
   return c.body(null, 204);
 });
 
-/** The admin's English for an Arabic name; null brings back the app's own. */
-admin.put("/names", async (c) => {
-  const b = await bodyOf(c);
-  const ar = b.text("ar", 120);
-  const en = b.textOrNull("en", 120);
-  await as(c.var.person, (ask) =>
-    en
-      ? ask("insert into public.name_fixes (ar, en) values ($1, $2) on conflict (ar) do update set en = excluded.en, updated_at = now(), updated_by = private.person()", [ar, en])
-      : ask("delete from public.name_fixes where ar = $1", [ar]),
-  );
-  return c.body(null, 204);
-});
-
 // ---- Farms ----------------------------------------------------------------------------------------------
 
 /** A new farm: its parcels and their 10 m squares together, or nothing. The worker then gets its pictures. */
@@ -128,8 +119,12 @@ admin.post("/farms", async (c) => {
 });
 
 admin.patch("/farms/:id", async (c) => {
-  const name = (await bodyOf(c)).text("name", 80).trim();
-  changed(await as(c.var.person, (ask) => ask("update public.farms set name = $2 where id = $1 returning id", [id(c.req.param("id")), name])));
+  const b = await bodyOf(c);
+  changed(
+    await as(c.var.person, (ask) =>
+      ask("update public.farms set name = coalesce($2, name), name_en = case when $3 then $4 else name_en end where id = $1 returning id", [id(c.req.param("id")), b.has("name") ? b.text("name", 80).trim() : null, ...english(b)]),
+    ),
+  );
   return c.body(null, 204);
 });
 
@@ -161,7 +156,8 @@ admin.post("/farms/:id/pictures", async (c) => {
 admin.get("/parcels", async (c) =>
   c.json({
     parcels: await as(c.var.person, (ask) =>
-      ask(`select id, farm_id as "farmId", name, crop_en as "cropEn", crop_id as "cropId", coalesce(area_feddan, 0) as "areaFeddan" from public.parcel_shapes order by name`),
+      ask(`select p.id, p.farm_id as "farmId", p.name, p.name_en as "nameEn", c.name_en as "cropEn", p.crop_id as "cropId", coalesce(p.area_feddan, 0) as "areaFeddan"
+           from public.parcels p left join public.crops c on c.id = p.crop_id order by p.name`),
     ),
   }),
 );
@@ -169,16 +165,31 @@ admin.patch("/parcels/:id", async (c) => {
   const b = await bodyOf(c);
   changed(
     await as(c.var.person, (ask) =>
-      ask("update public.parcels set name = coalesce($2, name), crop_id = case when $3 then $4::smallint else crop_id end where id = $1 returning id", [
+      ask("update public.parcels set name = coalesce($2, name), crop_id = case when $3 then $4::smallint else crop_id end, name_en = case when $5 then $6 else name_en end where id = $1 returning id", [
         id(c.req.param("id")),
         b.has("name") ? b.text("name", 80).trim() : null,
         b.has("crop"),
         b.has("crop") ? b.numberOrNull("crop") : null,
+        ...english(b),
       ]),
     ),
   );
   return c.body(null, 204);
 });
+
+/** What the admin must know: a farm without its pictures, a missing backup, errors since yesterday. */
+admin.get("/warnings", async (c) => {
+  const farms = await owner(`select f.id, f.name, f.name_en as "nameEn" from public.sat_jobs j join public.farms f on f.id = j.farm_id where j.state = 'failed' order by f.name`);
+  const [backup] = await owner("select max(made_at) as made, max(fetched_at) as kept, (select min(ran_at) from upkeep.done) as since from upkeep.backups");
+  const [errors] = await owner("select count(*)::int as kinds, coalesce(sum(times), 0)::int as times from upkeep.errors where last_at > now() - interval '1 day'");
+  const wanted = !!process.env.BACKUP_PASSWORD && Date.now() - Date.parse(backup!.since) > 2 * 86_400_000;
+  return c.json({ warnings: { farmsWithoutPictures: farms, backup: { missing: wanted && !(Date.parse(backup!.made ?? 0) > Date.now() - 2 * 86_400_000), last: backup!.made, kept: backup!.kept }, errors } });
+});
+
+/** The errors themselves, the newest first. */
+admin.get("/errors", async (c) =>
+  c.json({ errors: await owner(`select source, version, what, place, times, first_at as "firstAt", last_at as "lastAt" from upkeep.errors order by last_at desc limit 200`) }),
+);
 
 // ---- Requests and reports ----------------------------------------------------------------------------------
 
@@ -227,10 +238,11 @@ admin.patch("/sensors/:id", async (c) => {
   const b = await bodyOf(c);
   changed(
     await as(c.var.person, (ask) =>
-      ask("update public.devices set name = coalesce($2, name), is_active = coalesce($3, is_active) where id = $1 returning id", [
+      ask("update public.devices set name = coalesce($2, name), is_active = coalesce($3, is_active), name_en = case when $4 then $5 else name_en end where id = $1 returning id", [
         id(c.req.param("id")),
         b.has("name") ? b.text("name", 60).trim() : null,
         b.has("active") ? b.yes("active") : null,
+        ...english(b),
       ]),
     ),
   );

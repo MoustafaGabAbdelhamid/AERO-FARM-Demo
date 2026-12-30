@@ -4,7 +4,6 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 
 import { api, ApiError, isOffline, whenLoggedOut } from "@/lib/api";
 import { keepLogin, savedLogin } from "@/lib/loginKey";
-import { nameFixesRepo } from "@/lib/nameFixesRepo";
 import { forgetPushToken, registerForPush } from "@/lib/push";
 
 export type Role = "admin" | "moderator" | "farm_owner" | "inspector";
@@ -22,7 +21,7 @@ const toProfile = (me: Me | null): Profile | null =>
   me && { id: me.id, full_name: me.fullName, username: me.username, role: me.role, language: me.language, is_active: me.isActive };
 
 // The error words the login screen knows how to explain.
-export type LoginError = "bad_login" | "too_many_tries" | "inactive" | "offline" | "server_error";
+export type LoginError = "bad_login" | "too_many_tries" | "no_profile" | "offline" | "server_error";
 
 type Auth = {
   ready: boolean; // false until we know whether a session is saved on this phone
@@ -32,6 +31,7 @@ type Auth = {
   retryProfile: () => void;
   signIn: (username: string, password: string) => Promise<LoginError | null>;
   signOut: () => Promise<void>;
+  lostProfile: boolean; // was logged out because the login has no profile any more
 };
 
 const loadProfile = async () => toProfile((await api.get<{ person: Me | null }>("/me")).person);
@@ -77,8 +77,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryFn: loadProfile,
   });
 
-  // The admin's English spellings of names, used when the app is in English.
-  useQuery({ queryKey: ["nameFixes", userId], enabled: !!userId, queryFn: nameFixesRepo.load });
+  // A login whose person is gone: log out, and say why.
+  const [lostProfile, setLostProfile] = useState(false);
+  useEffect(() => {
+    if (!userId || profile !== null) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the answer of the backend decides
+    setLostProfile(true);
+    void api.post("/logout").catch(() => {});
+    void keepLogin(null);
+    show(null);
+  }, [userId, profile, show]);
 
   // Farm owners get push alerts on this phone.
   const role = profile?.role;
@@ -87,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [role]);
 
   const signIn = async (username: string, password: string): Promise<LoginError | null> => {
+    setLostProfile(false);
     let login: { id: string; person: Me | null; key?: string };
     try {
       login = await api.post("/login", { username, password });
@@ -96,10 +105,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return word === "bad_login" || word === "too_many_tries" ? word : "server_error";
     }
     await keepLogin({ id: login.id, key: login.key ?? null });
-    // A person the admin switched off can't use the app.
-    if (!login.person?.isActive) {
+    if (!login.person) {
       await leave();
-      return "inactive";
+      return "no_profile";
     }
     queryClient.setQueryData(["profile", login.id], toProfile(login.person));
     show(login.id);
@@ -127,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         retryProfile: () => void refetch(),
         signIn,
         signOut,
+        lostProfile,
       }}
     >
       {children}

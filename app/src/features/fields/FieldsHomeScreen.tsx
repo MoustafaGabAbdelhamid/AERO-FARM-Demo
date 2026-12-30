@@ -6,6 +6,7 @@ import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button, ButtonRow } from "@/components/Button";
+import { CloudsTag } from "@/components/CloudsTag";
 import { Icon } from "@/components/Icon";
 import { Card } from "@/components/List";
 import { Appear, Skeleton } from "@/components/Motion";
@@ -81,7 +82,10 @@ function ParcelCard({ parcel, farmName, withSquares, onOpen }: { parcel: Field; 
         <View style={{ flex: 1, gap: 5 }}>
           <AppText variant="section">{parcel.name}</AppText>
           {farmName ? <AppText variant="caption">{farmName}</AppText> : null}
-          <StatusChip status={status} size="sm" />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            <StatusChip status={status} size="sm" />
+            <CloudsTag clouds={parcel.clouds} />
+          </View>
           <PictureDate day={parcel.updatedAt} />
         </View>
         {needsMe ? null : <Icon name="forward" size={20} color={colors.textSecondary} />}

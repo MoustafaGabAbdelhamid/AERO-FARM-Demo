@@ -47,5 +47,5 @@ test("an owner changes nothing about farms, crops, people or requests", async ()
   await assert.rejects(me.addPerson({ fullName: "x", role: "moderator", username: "made.by.owner" }), Refused);
   await assert.rejects(me.newPassword(who["owner.two"]), Refused);
   await assert.rejects(me.askForReports(who["inspector.one"], []), Refused);
-  await assert.rejects(me.setEnglishName("المزرعة الخضراء", "x"), Refused);
+  await assert.rejects(me.nameInEnglish("farms", farm.green, "x"), Refused);
 });

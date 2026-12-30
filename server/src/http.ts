@@ -4,12 +4,21 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 
+import { config } from "./config.ts";
 import { whoIs } from "./login.ts";
+
+const parts = (v: string) => v.split(".").map((n) => Number.parseInt(n, 10) || 0);
+/** Is version a older than b? ("2.10.0" is newer than "2.9.1") */
+export const older = (a: string, b: string): boolean => {
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0);
+  return false;
+};
 
 export type App = { Variables: { person: string } };
 
 /** Stops here, with a short word that the app knows how to explain. */
-export function no(status: 400 | 401 | 403 | 404 | 409 | 413 | 429, word: string): never {
+export function no(status: 400 | 401 | 403 | 404 | 409 | 413 | 426 | 429, word: string): never {
   throw new HTTPException(status, { message: word });
 }
 
@@ -20,14 +29,17 @@ export const loggedIn = createMiddleware<App>(async (c, next) => {
   const who = await whoIs(c.req.raw.headers);
   if (!who) no(401, "log_in");
   // Another website can make a browser send its cookie, but it can't add this header.
-  if (c.req.method !== "GET" && !c.req.header("x-aerofarm-version")) no(400, "bad_request");
+  const version = c.req.header("x-aerofarm-version");
+  if (c.req.method !== "GET" && !version) no(400, "bad_request");
+  // An old app still shows everything, but what it sends might be wrong by now.
+  if (c.req.method !== "GET" && older(version!, config.lowestVersion)) no(426, "update_needed");
   c.set("person", who.id);
   await next();
   for (const cookie of who.cookie) c.header("set-cookie", cookie, { append: true }); // renewed with use
 });
 
 /** What the database says, as an answer of the API. */
-export function answerOf(e: unknown): { status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500; error: string } {
+export function answerOf(e: unknown): { status: 400 | 401 | 403 | 404 | 409 | 413 | 426 | 429 | 500; error: string } {
   if (e instanceof HTTPException) return { status: e.status as 400, error: e.message || "bad_request" };
   const { code = "", message = "" } = e as { code?: string; message?: string };
   if (code === "42501") return { status: 403, error: "not_allowed" }; // no right, or an access rule says no

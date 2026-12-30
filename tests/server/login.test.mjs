@@ -1,4 +1,4 @@
-// The login of the new backend. (Today's server has its own rules, so these tests skip it.)
+// The login.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
@@ -9,12 +9,11 @@ import { SETTINGS, sql } from "../lib/copy-ours.mjs";
 import { login, PASSWORD, Refused } from "../lib/server.mjs";
 
 const copy = running();
-const ours = { skip: copy.kind !== "ours" && "only for the new backend" };
 const post = (path, body, headers = {}) =>
-  fetch(`${copy.url}/v1${path}`, { method: "POST", headers: { "content-type": "application/json", "x-aerofarm-version": "tests", ...headers }, body: JSON.stringify(body) });
+  fetch(`${copy.url}/v1${path}`, { method: "POST", headers: { "content-type": "application/json", "x-aerofarm-version": "9.0.0", ...headers }, body: JSON.stringify(body) });
 const DAY = 86_400_000;
 
-test("the browser gets a cookie that scripts can't read, and never the key", ours, async () => {
+test("the browser gets a cookie that scripts can't read, and never the key", async () => {
   const r = await post("/login", { username: "owner.one", password: PASSWORD });
   const answer = await r.json();
   assert.equal(answer.key, undefined);
@@ -32,7 +31,7 @@ test("the browser gets a cookie that scripts can't read, and never the key", our
   assert.equal((await fetch(`${copy.url}/v1/me`, { headers: mine })).status, 401);
 });
 
-test("a login lasts 90 days and is renewed with use", ours, async () => {
+test("a login lasts 90 days and is renewed with use", async () => {
   const me = await login("moderator.one");
   const ends = () => Date.parse(sql(`select max("expiresAt") at time zone 'UTC' from login.session where "userId" = '${me.id}'`).trim().replace(" ", "T") + "Z");
   assert.ok(Math.abs(ends() - Date.now() - 90 * DAY) < 60_000);
@@ -43,7 +42,7 @@ test("a login lasts 90 days and is renewed with use", ours, async () => {
   await assert.rejects(me.parcels(), Refused);
 });
 
-test("guessing a password is stopped, for that person only, and the right one works again later", ours, async () => {
+test("guessing a password is stopped, for that person only, and the right one works again later", async () => {
   for (let i = 0; i < 8; i++) assert.equal((await post("/login", { username: "moderator.two", password: `guess ${i}` })).status, 401);
   const r = await post("/login", { username: "moderator.two", password: PASSWORD });
   assert.deepEqual([r.status, (await r.json()).error], [429, "too_many_tries"]);
@@ -52,7 +51,7 @@ test("guessing a password is stopped, for that person only, and the right one wo
   await login("moderator.two");
 });
 
-test("a wrong password and an unknown name get the same answer", ours, async () => {
+test("a wrong password and an unknown name get the same answer", async () => {
   const answers = [];
   for (const username of ["owner.two", "no.such.name"]) {
     const r = await post("/login", { username, password: "wrong" });
@@ -61,7 +60,7 @@ test("a wrong password and an unknown name get the same answer", ours, async () 
   assert.deepEqual(answers[0], answers[1]);
 });
 
-test("only a command on the server makes an admin or changes an admin's password", ours, async () => {
+test("only a command on the server makes an admin or changes an admin's password", async () => {
   const admin = await login("admin.one");
   await assert.rejects(admin.newPassword(admin.id), Refused);
   const command = (...args) => spawnSync(process.execPath, ["src/admin.ts", ...args], { cwd: fileURLToPath(new URL("../../server/", import.meta.url)), env: { ...process.env, ...SETTINGS }, encoding: "utf8" });
@@ -76,11 +75,11 @@ test("only a command on the server makes an admin or changes an admin's password
   sql(`delete from login."user" where username = '${name}'`);
 });
 
-test("strange input gets a clear no, never a crash", ours, async () => {
+test("strange input gets a clear no, never a crash", async () => {
   const me = await login("owner.one");
   assert.ok(me);
   for (const body of ["", "[]", "null", '{"username":1,"password":2}', `{"username":"${"x".repeat(5000)}","password":"x"}`]) {
-    const r = await fetch(`${copy.url}/v1/login`, { method: "POST", headers: { "x-aerofarm-version": "tests" }, body });
+    const r = await fetch(`${copy.url}/v1/login`, { method: "POST", headers: { "x-aerofarm-version": "9.0.0" }, body });
     assert.equal(r.status, 400, body.slice(0, 40));
   }
   await assert.rejects(me.squares("not-an-id"), /bad_request/);

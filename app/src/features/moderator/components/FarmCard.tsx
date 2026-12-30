@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { CloudsTag } from "@/components/CloudsTag";
 import { Icon } from "@/components/Icon";
 import { Tag } from "@/components/Label";
 import { STATUS, stateOf } from "@/constants/labels";
@@ -46,6 +47,7 @@ export function FarmCard({ farm }: { farm: Farm }) {
           ) : (
             <Tag tone="success" icon="healthy" text={t("moderator.allFine")} />
           )}
+          <CloudsTag clouds={farm.parcels.some((p) => p.clouds)} />
           <PictureDate day={picture} />
         </>
       ) : (

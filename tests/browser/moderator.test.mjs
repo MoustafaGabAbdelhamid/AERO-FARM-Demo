@@ -85,7 +85,7 @@ test("the history has a line of the score, broken where there was no clear pictu
   const line = await page.getByTestId("score-line").getAttribute("d");
   assert.equal(line.match(/M/g).length, 3); // 13 weeks, clouds in two of them: three pieces
   await readable(page, "Every picture");
-  await readable(page, "No clear picture");
+  await readable(page, "Clouds");
   await onTop(page, page.getByText(TRIAL)).waitFor();
   // An earlier week opens the parcel as it was then, without forecasts.
   await onTop(page, page.getByRole("button", { name: /, Healthy, \d+$/ })).first().click();

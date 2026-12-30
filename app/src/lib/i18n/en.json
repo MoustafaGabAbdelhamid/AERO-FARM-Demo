@@ -38,8 +38,8 @@
     "ok": "OK"
   },
   "home": {
-    "emptyTitle": "No parcels yet",
-    "emptyBody": "The Admin must add your parcels first. They appear here by themselves.",
+    "emptyTitle": "Waiting for the Admin",
+    "emptyBody": "Nothing is broken. The Admin must add your parcels first. They appear here by themselves.",
     "errorTitle": "Couldn't load your parcels",
     "errorBody": "Check your internet connection and try again."
   },
@@ -62,8 +62,10 @@
     "movedToDone": "Moved to Done",
     "undo": "Undo",
     "coloursNote": "The colours change with the next satellite picture.",
-    "forecastWhen": "May not be healthy next week",
-    "forecastTodo": "Check the parcel this week, so the problem doesn't grow."
+    "failedTitle": "Couldn’t load your alerts",
+    "failedBody": "There may be new ones. Check the internet and try again.",
+    "notSaved": "“I did it” wasn’t saved. Tap it again.",
+    "better": "Better now"
   },
   "account": {
     "signOut": "Log out",
@@ -88,10 +90,10 @@
     "submit": "Log in",
     "error": {
       "too_many_tries": "Too many tries. Wait a few minutes, then try again.",
-      "inactive": "This account is switched off. Ask the Admin.",
       "offline": "No internet. Check your connection and try again.",
       "server_error": "Something went wrong. Try again in a minute.",
-      "bad_login": "Wrong username or password. Check them, or ask the Admin."
+      "bad_login": "Wrong username or password. Check them, or ask the Admin.",
+      "no_profile": "This login has no profile any more. You were logged out. Ask the Admin to add you again."
     },
     "username": "Username",
     "password": "Password",
@@ -151,7 +153,10 @@
     "steady": "The score stays near {{to}}",
     "noScore": "No score yet",
     "chart": "The score week by week, from {{from}} to {{to}}. Newest: {{score}}",
-    "noClear": "No clear picture"
+    "passed": "This day has already passed",
+    "passedBody": "Clouds hid the newer pictures. Don’t use this forecast to decide.",
+    "passedShort": "already passed",
+    "clouds": "Clouds"
   },
   "inspect": {
     "loadErrorTitle": "Couldn't load your requests",
@@ -233,7 +238,9 @@
     "chooseCrop": "Choose the crop",
     "nextPlace": "Next place: {{name}}",
     "toList": "Back to the list",
-    "placeSquare": "{{name}}, square {{n}}"
+    "placeSquare": "{{name}}, square {{n}}",
+    "away": "{{km}} km away",
+    "awayM": "{{m}} m away"
   },
   "sensors": {
     "title": "What the field sensor says",
@@ -639,11 +646,38 @@
     "squareSize": "10 × 10 m",
     "didIt": "You did it",
     "myPlace": "Where am I",
-    "alertTitle": "{{name}} is not healthy"
+    "alertTitle": "{{name}} is not healthy",
+    "clouds": "Clouds this week",
+    "cloudsBody": "This is how it looked in the last clear picture, {{date}}. Clouds covered the newer one.",
+    "squaresFailed": "The squares couldn’t load",
+    "squaresFailedBody": "The state is right, but the map can’t show the place yet."
   },
   "notFound": {
     "title": "This page doesn’t exist",
     "body": "The address may be old or written wrong.",
     "start": "Go to the start"
+  },
+  "update": {
+    "title": "Update the app before you send",
+    "body": "This version is too old to send changes. You can still see everything, and nothing is lost.",
+    "now": "Update the app",
+    "look": "Go on without sending",
+    "failed": "The new version isn’t here yet. Close the app fully and open it again."
+  },
+  "off": {
+    "title": "This account is switched off. Ask the Admin.",
+    "body": "You can’t see farms or send reports. Your earlier reports are kept."
+  },
+  "broken": {
+    "title": "Something went wrong",
+    "body": "We were told about it. Try again; nothing you sent is lost."
+  },
+  "warn": {
+    "backup": "No backup since two days",
+    "backupLast": "The last good one is from {{date}}. Tell the project owner.",
+    "backupNever": "There is none yet. Tell the project owner.",
+    "pictures": "{{name}}: pictures failed",
+    "picturesBody": "The satellite job stopped. It tries again tonight.",
+    "openFarm": "Open the farm"
   }
 }

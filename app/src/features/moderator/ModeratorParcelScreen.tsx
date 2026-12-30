@@ -9,6 +9,7 @@ import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button, ButtonRow, IconButton } from "@/components/Button";
+import { CloudsTag } from "@/components/CloudsTag";
 import { CropLabel } from "@/components/CropIcon";
 import { Icon } from "@/components/Icon";
 import { Banner, Tag } from "@/components/Label";
@@ -24,7 +25,7 @@ import { FieldMap } from "@/features/fields/components/FieldMap";
 import { PictureDate } from "@/features/fields/components/PictureDate";
 import { useField, useFieldHistory, useFieldSquares } from "@/features/fields/hooks";
 import { PERIOD_OFFSET_DAYS, PERIODS, type Cause, type Field, type FieldSquare, type Health, type Period } from "@/features/fields/types";
-import { shortDate } from "@/lib/dates";
+import { isPast, shortDate } from "@/lib/dates";
 import { MeasureBars } from "./components/MeasureBars";
 import { TrialNote } from "./components/TrialNote";
 import { feddan } from "./farms";
@@ -51,7 +52,7 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
   const [period, setPeriod] = useState<Period>("today");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [tapped, setTapped] = useState(false); // the note is only for the first time
-  const { data: squares = NO_SQUARES } = useFieldSquares(field.id, runId);
+  const { data: squares = NO_SQUARES, isError: squaresFailed, refetch: loadSquares } = useFieldSquares(field.id, runId);
   const { data: history } = useFieldHistory(field.id);
   const owners = useParcelOwners(field.farmId).data;
   const past = !!runId;
@@ -98,11 +99,17 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
                 {field.name}
               </AppText>
               <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
-                <StatusChip status={status} text={past && status === "noData" ? t("moderator.noClear") : undefined} />
+                <StatusChip status={status} />
+                {past ? null : <CloudsTag clouds={field.clouds} />}
                 {cause ? <Tag tone={status === "critical" ? "danger" : "warning"} icon={CAUSE_ICON[cause]} text={t(`problem.${cause}`)} /> : null}
               </View>
               <CropLabel crop={field.crop} label={`${t(`crop.${field.crop}`)} · ${t("farms.feddan", { n: feddan(field.areaHa) })} · ${field.farmName}`} />
               {past ? null : <PictureDate day={field.updatedAt} />}
+              {squaresFailed ? (
+                <Banner tone="warning" icon="offline" title={t("owner.squaresFailed")} body={t("owner.squaresFailedBody")}>
+                  <Button label={t("common.retry")} kind="secondary" small inline onPress={() => void loadSquares()} />
+                </Banner>
+              ) : null}
               {bad > 0 ? (
                 <AppText variant="secondary" color={colors.text} style={{ fontFamily: fonts.semibold }}>
                   {t("moderator.squaresBad", { count: bad, all: shownSquares.length })}
@@ -119,7 +126,7 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
               <Part title={t("moderator.next")}>
                 <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: space.sm }}>
                   {PERIODS.map((p) => (
-                    <NextCard key={p} period={p} status={field.status[p]} date={shortDate(field.updatedAt, PERIOD_OFFSET_DAYS[p], i18n.language)} on={p === period} onPress={() => setPeriod(p)} />
+                    <NextCard key={p} period={p} status={field.status[p]} date={shortDate(field.updatedAt, PERIOD_OFFSET_DAYS[p], i18n.language)} passed={p !== "today" && isPast(field.updatedAt, PERIOD_OFFSET_DAYS[p])} on={p === period} onPress={() => setPeriod(p)} />
                   ))}
                 </View>
               </Part>
@@ -156,7 +163,7 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
 }
 
 /** Now, next week or in 2 weeks: its state. A tap shows it on the map. */
-function NextCard({ period, status, date, on, onPress }: { period: Period; status: Status; date: string; on: boolean; onPress: () => void }) {
+function NextCard({ period, status, date, passed, on, onPress }: { period: Period; status: Status; date: string; passed: boolean; on: boolean; onPress: () => void }) {
   const { t } = useTranslation();
   const s = STATUS[status];
   return (
@@ -184,7 +191,7 @@ function NextCard({ period, status, date, on, onPress }: { period: Period; statu
         {t(`state.${stateOf(status)}`)}
       </AppText>
       <AppText variant="small" color={s.text} style={{ textAlign: "center" }}>
-        {date}
+        {passed ? `${date}, ${t("moderator.passedShort")}` : date}
       </AppText>
     </Pressable>
   );

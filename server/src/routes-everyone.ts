@@ -2,7 +2,7 @@
 import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 
-import { as, owner } from "./db.ts";
+import { as, owner, type Ask } from "./db.ts";
 import { MAX_PHOTO, pictureType, readPhoto, saveFile } from "./files.ts";
 import { bodyOf, changed, id, no, type App } from "./http.ts";
 
@@ -10,7 +10,7 @@ export const everyone = new Hono<App>();
 
 export const meOf = async (person: string) => {
   const [me] = await owner(
-    `select id, full_name as "fullName", username, role, language, is_active as "isActive" from public.profiles where id = $1`, // is switched off: the app says so
+    `select id, full_name as "fullName", name_en as "nameEn", username, role, phone, language, is_active as "isActive" from public.profiles where id = $1`, // is switched off: the app says so
     [person],
   );
   return me ?? null;
@@ -26,61 +26,88 @@ everyone.patch("/me", async (c) => {
   return c.body(null, 204);
 });
 
-/** The fixed lists, and the admin's English spellings of names. */
+/** The fixed lists. */
 everyone.get("/lists", async (c) =>
   c.json(
     await as(c.var.person, async (ask) => ({
       crops: await ask(`select id, name_en as "nameEn", name_ar as "nameAr" from public.crops order by name_en`),
       governorates: await ask(`select id, name_en as "nameEn", name_ar as "nameAr" from public.governorates order by name_en`),
-      names: await ask("select ar, en from public.name_fixes"),
     })),
   ),
 );
 
 // ---- Farms, parcels and results -------------------------------------------------------------------
 
-const PARCELS = `
-  select p.id, p.farm_id as "farmId", f.name as "farmName", p.name, p.crop_en as crop, p.area_feddan as "areaFeddan", p.boundary,
-         coalesce(s.states, '[]'::json) as states
-  from public.parcel_shapes p
-  join public.farms f on f.id = p.farm_id
-  left join lateral (
-    select json_agg(json_build_object('when', x.horizon, 'state', x.status, 'cause', x.main_cause, 'score', x.score, 'vegetation', x.vegetation,
-             'chlorophyll', x.chlorophyll, 'water', x.water, 'salinity', x.salinity, 'picture', x.picture_date, 'week', x.week_start, 'source', x.source)) as states
-    from public.parcel_latest_status x where x.parcel_id = p.id
-  ) s on true`;
+const roleOf = async (ask: Ask): Promise<string | null> => (await ask("select private.my_role() as role"))[0]!.role;
 
-everyone.get("/parcels", async (c) => c.json({ parcels: await as(c.var.person, (ask) => ask(PARCELS)) }));
+const STATE = `json_build_object('when', x.horizon, 'state', x.status, 'cause', x.main_cause, 'score', x.score, 'vegetation', x.vegetation, 'chlorophyll', x.chlorophyll,
+  'water', x.water, 'salinity', x.salinity, 'picture', coalesce(x.picture_date, x.week_start), 'source', x.source)`;
+
+/**
+ * The parcels a person sees, each with what that person may know:
+ *   moderator, admin   states with their numbers, now and the forecasts
+ *   farm owner         only the current state, in one of two levels
+ *   inspector          nothing of the model, and not the recorded crop
+ */
+async function parcelsFor(ask: Ask, only: string | null) {
+  const role = await roleOf(ask);
+  const results =
+    role === "moderator" || role === "admin"
+      ? `select x.parcel_id, json_agg(${STATE}) as states, bool_or(x.clouds) as clouds from public.current_states($1) x group by x.parcel_id`
+      : role === "farm_owner"
+        ? `select parcel_id, json_build_array(json_build_object('when', 'now', 'state', state, 'level', level, 'cause', cause, 'picture', picture, 'source', source)) as states, clouds from public.owner_states()`
+        : "select null::uuid as parcel_id, null::json as states, false as clouds where false";
+  return ask(
+    `select p.id, p.farm_id as "farmId", f.name as "farmName", f.name_en as "farmNameEn", p.name, p.name_en as "nameEn", ${role === "inspector" ? "null" : "c.name_en"} as crop,
+            p.area_feddan as "areaFeddan", extensions.st_asgeojson(p.boundary)::json as boundary, coalesce(s.states, '[]'::json) as states, coalesce(s.clouds, false) as clouds
+     from public.parcels p
+     join public.farms f on f.id = p.farm_id
+     left join public.crops c on c.id = p.crop_id
+     left join (${results}) s on s.parcel_id = p.id
+     where $1::uuid is null or p.id = $1`,
+    [only],
+  );
+}
+
+everyone.get("/parcels", async (c) => c.json({ parcels: await as(c.var.person, (ask) => parcelsFor(ask, null)) }));
 everyone.get("/parcels/:id", async (c) => {
-  const [parcel] = await as(c.var.person, (ask) => ask(`${PARCELS} where p.id = $1`, [id(c.req.param("id"))]));
+  const [parcel] = await as(c.var.person, (ask) => parcelsFor(ask, id(c.req.param("id"))));
   return c.json({ parcel: parcel ?? null });
 });
 
-/** Every 10 m square of a parcel, all of them, for the newest week or an older one. */
+/** Every 10 m square of a parcel, all of them: of the current state, or of an older week for moderators. */
 everyone.get("/parcels/:id/squares", async (c) => {
+  const parcel = id(c.req.param("id"));
   const run = c.req.query("week");
   return c.json({
-    squares: await as(c.var.person, (ask) =>
-      ask(
-        `select pixel_x as x, pixel_y as y, centre_lat as lat, centre_lng as lng, square, now, week_1 as "week1", week_2 as "week2",
-                cause, cause_week_1 as "causeWeek1", cause_week_2 as "causeWeek2", score, vegetation, chlorophyll, water, salinity
-         from public.parcel_pixel_map($1, $2)`,
-        [id(c.req.param("id")), run ? id(run) : null],
-      ),
+    squares: await as(c.var.person, async (ask) =>
+      (await roleOf(ask)) === "farm_owner"
+        ? ask("select x, y, lat, lng, square, state as now, level, cause from public.owner_squares($1)", [parcel])
+        : ask(
+            `select x, y, lat, lng, square, now, week_1 as "week1", week_2 as "week2", cause, cause_week_1 as "causeWeek1", cause_week_2 as "causeWeek2", score, vegetation, chlorophyll, water, salinity
+             from public.parcel_squares($1, $2)`,
+            [parcel, run ? id(run) : null],
+          ),
     ),
   });
 });
 
+/** Every week with its picture, the oldest first. A week under clouds has no state. */
 everyone.get("/parcels/:id/weeks", async (c) =>
   c.json({
-    weeks: await as(c.var.person, (ask) =>
-      ask(
-        `select s.run_id as run, r.week_start as week, r.picture_date as picture, s.status as state, s.main_cause as cause, s.score
+    weeks: await as(c.var.person, async (ask) => {
+      if (!["moderator", "admin"].includes((await roleOf(ask)) ?? "")) no(403, "not_allowed");
+      return ask(
+        `select s.run_id as run, r.week_start as week, r.picture_date as picture, s.status::text as state, s.main_cause as cause, s.score
          from public.parcel_status s join public.weekly_runs r on r.id = s.run_id
-         where s.parcel_id = $1 and s.horizon = 'now' and r.is_published order by r.week_start`,
+         where s.parcel_id = $1 and s.horizon = 'now' and r.is_published
+         union all
+         select null, w.week_start, null, 'no_data', null, null from public.cloudy_weeks w join public.parcels p on p.farm_id = w.farm_id
+         where p.id = $1 and not exists (select 1 from public.weekly_runs r where r.farm_id = w.farm_id and r.week_start = w.week_start and r.is_published)
+         order by week`,
         [id(c.req.param("id"))],
-      ),
-    ),
+      );
+    }),
   }),
 );
 
@@ -88,7 +115,7 @@ everyone.get("/farms", async (c) =>
   c.json({
     farms: await as(c.var.person, (ask) =>
       ask(
-        `select f.id, f.name, g.name_en as "governorateEn", g.name_ar as "governorateAr", count(p.id)::int as parcels, coalesce(sum(p.area_feddan), 0) as "areaFeddan"
+        `select f.id, f.name, f.name_en as "nameEn", f.archived_at as "archivedAt", g.name_en as "governorateEn", g.name_ar as "governorateAr", count(p.id)::int as parcels, coalesce(sum(p.area_feddan), 0) as "areaFeddan"
          from public.farms f left join public.governorates g on g.id = f.governorate_id left join public.parcels p on p.farm_id = f.id
          group by f.id, g.id order by f.name`,
       ),
@@ -96,7 +123,7 @@ everyone.get("/farms", async (c) =>
   }),
 );
 everyone.get("/farms/:id/owners", async (c) =>
-  c.json({ owners: await as(c.var.person, (ask) => ask(`select parcel_id as parcel, owner_name as name from public.parcel_owners($1)`, [id(c.req.param("id"))])) }),
+  c.json({ owners: await as(c.var.person, (ask) => ask(`select parcel_id as parcel, owner_id as owner, name, name_en as "nameEn" from public.parcel_owners($1)`, [id(c.req.param("id"))])) }),
 );
 
 // ---- People this person may see ---------------------------------------------------------------------
@@ -104,7 +131,7 @@ everyone.get("/farms/:id/owners", async (c) =>
 everyone.get("/people", async (c) =>
   c.json({
     people: await as(c.var.person, (ask) =>
-      ask(`select id, full_name as "fullName", username, role, phone, is_active as "isActive", created_at as "createdAt" from public.profiles order by full_name`),
+      ask(`select id, full_name as "fullName", name_en as "nameEn", username, role, phone, is_active as "isActive", created_at as "createdAt" from public.profiles order by full_name`),
     ),
   }),
 );
@@ -123,9 +150,8 @@ everyone.get("/alerts", async (c) =>
   c.json({
     alerts: await as(c.var.person, (ask) =>
       ask(
-        `select a.id, a.parcel_id as parcel, a.owner_id as owner, a.kind, a.main_cause as cause, a.created_at as "madeAt", a.read_at as "doneAt",
-                coalesce(r.picture_date, r.week_start) as picture
-         from public.alerts a left join public.weekly_runs r on r.id = a.run_id order by a.created_at desc limit 500`,
+        `select id, parcel_id as parcel, owner_id as owner, main_cause as cause, picture, created_at as "madeAt", read_at as "doneAt", better_at as "betterAt"
+         from public.alerts order by created_at desc limit 500`,
       ),
     ),
   }),
@@ -154,8 +180,8 @@ everyone.get("/requests", async (c) => {
   return c.json({
     requests: await as(c.var.person, (ask) =>
       ask(
-        `select id, parcel_id as "parcelId", parcel_name as "parcelName", farm_id as "farmId", farm_name as "farmName", inspector_id as "inspectorId",
-                inspector_name as "inspectorName", photos_needed as "photosNeeded", status, requested_at as "requestedAt", last_review_note as "lastReviewNote",
+        `select id, parcel_id as "parcelId", parcel_name as "parcelName", parcel_name_en as "parcelNameEn", farm_id as "farmId", farm_name as "farmName", farm_name_en as "farmNameEn",
+                inspector_id as "inspectorId", inspector_name as "inspectorName", inspector_name_en as "inspectorNameEn", photos_needed as "photosNeeded", status, requested_at as "requestedAt", last_review_note as "lastReviewNote",
                 square, pixel_x as x, pixel_y as y
          from public.report_request_list where $1::uuid is null or inspector_id = $1 order by requested_at desc`,
         [inspector ? id(inspector) : null],
@@ -223,8 +249,8 @@ everyone.get("/reports", async (c) =>
   c.json({
     reports: await as(c.var.person, (ask) =>
       ask(
-        `select id, request_id as "requestId", parcel_id as "parcelId", parcel_name as "parcelName", farm_name as "farmName", inspector_id as "inspectorId",
-                inspector_name as "inspectorName", photo_date as "photoDate", gps_accuracy_m as "gpsAccuracyM", distance_to_parcel_m as "distanceM", lat, lng,
+        `select id, request_id as "requestId", parcel_id as "parcelId", parcel_name as "parcelName", parcel_name_en as "parcelNameEn", farm_name as "farmName", farm_name_en as "farmNameEn",
+                inspector_id as "inspectorId", inspector_name as "inspectorName", inspector_name_en as "inspectorNameEn", photo_date as "photoDate", gps_accuracy_m as "gpsAccuracyM", distance_to_parcel_m as "distanceM", lat, lng,
                 crop_id as "cropId", second_crop_id as "secondCropId", is_mixed_parcel as "isMixed", note, review, review_note as "reviewNote",
                 photo_paths as "photoPaths", for_square as "forSquare"
          from public.inspection_list order by photo_date desc`,
@@ -240,7 +266,7 @@ everyone.get("/sensors", async (c) => {
   return c.json({
     sensors: await as(c.var.person, (ask) =>
       ask(
-        `select d.id, d.parcel_id as "parcelId", d.name, d.is_active as "isActive", d.last_seen_at as "lastSeenAt", r.latest
+        `select d.id, d.parcel_id as "parcelId", d.name, d.name_en as "nameEn", d.is_active as "isActive", d.last_seen_at as "lastSeenAt", r.latest
          from public.devices d left join lateral (
            select json_build_object('measuredAt', measured_at, 'soilMoisturePct', soil_moisture_pct, 'airTempC', air_temp_c, 'airHumidityPct', air_humidity_pct, 'batteryV', battery_v) as latest
            from public.sensor_readings where device_id = d.id order by measured_at desc limit 1) r on true

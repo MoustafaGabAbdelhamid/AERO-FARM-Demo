@@ -2,6 +2,7 @@
 // a farm owner gets only their own parcels, a moderator the ones they follow, the admin all.
 import { api } from "@/lib/api";
 import { HA_PER_FEDDAN, type LatLng } from "@/lib/geo";
+import { both } from "@/lib/names";
 import { statusOf, type Status } from "@/constants/labels";
 import { CAUSES, type Cause, type Crop, type Field, type FieldSquare, type Health, type Period, type WeekStatus } from "./types";
 
@@ -27,7 +28,7 @@ export const toCause = (c: string | null | undefined): Cause | undefined =>
   CAUSES.includes(c as Cause) ? (c as Cause) : undefined;
 
 type Numbers = { score: number | null } & Record<Cause, number | null>;
-const toHealth = (r: Numbers | undefined): Health | undefined =>
+const toHealth = (r: Partial<Numbers> | undefined): Health | undefined =>
   r && r.score != null
     ? {
         score: r.score,
@@ -47,16 +48,20 @@ export function outerRing(geo: { type: string; coordinates: any }): LatLng[] {
   return ring.slice(0, -1).map(toLatLng); // GeoJSON repeats the first point at the end
 }
 
-type StateRow = Numbers & { when: string; state: string; cause: string | null; picture: string | null; week: string; source: string };
+// Farm owners get only { when, state, level, cause, picture, source }.
+type StateRow = Partial<Numbers> & { when: string; state: string; level?: number; cause: string | null; picture: string; source: string };
 type ParcelAnswer = {
   id: string;
   farmId: string;
   farmName: string;
+  farmNameEn: string | null;
   name: string;
+  nameEn: string | null;
   crop: string | null;
   areaFeddan: number | null;
   boundary: { type: string; coordinates: any };
-  states: StateRow[]; // from the newest published week
+  states: StateRow[]; // from the newest clear picture
+  clouds: boolean;
 };
 
 function toField(p: ParcelAnswer): Field {
@@ -65,15 +70,15 @@ function toField(p: ParcelAnswer): Field {
   for (const s of p.states) {
     const period = PERIOD_OF[s.when];
     if (!period) continue;
-    status[period] = statusOf(s.state, s.score);
+    status[period] = statusOf(s.state, s.score, s.level);
     problems[period] = toCause(s.cause);
   }
   const now = p.states.find((s) => s.when === "now");
   return {
     id: p.id,
     farmId: p.farmId,
-    farmName: p.farmName,
-    name: p.name,
+    farmName: both(p.farmName, p.farmNameEn),
+    name: both(p.name, p.nameEn),
     crop: toCrop(p.crop),
     cropName: p.crop ?? undefined,
     areaHa: (p.areaFeddan ?? 0) * HA_PER_FEDDAN, // rounded only when shown
@@ -81,25 +86,27 @@ function toField(p: ParcelAnswer): Field {
     status,
     problems,
     health: toHealth(now),
-    updatedAt: now?.picture ?? now?.week ?? "",
+    updatedAt: now?.picture ?? "",
+    clouds: p.clouds,
     isTrialModel: !!now && now.source !== "model",
   };
 }
 
-type SquareAnswer = Numbers & {
+type SquareAnswer = Partial<Numbers> & {
   x: number;
   y: number;
   lat: number;
   lng: number;
   square: { type: string; coordinates: number[][][] };
   now: string;
-  week1: string | null;
-  week2: string | null;
+  level?: number;
+  week1?: string | null;
+  week2?: string | null;
   cause: string | null;
-  causeWeek1: string | null;
-  causeWeek2: string | null;
+  causeWeek1?: string | null;
+  causeWeek2?: string | null;
 };
-type WeekAnswer = { run: string; week: string; picture: string | null; state: string; cause: string | null; score: number | null };
+type WeekAnswer = { run: string | null; week: string; picture: string | null; state: string; cause: string | null; score: number | null };
 
 export const fieldsRepo = {
   list: async (): Promise<Field[]> => (await api.get<{ parcels: ParcelAnswer[] }>("/parcels")).parcels.map(toField),
@@ -113,7 +120,7 @@ export const fieldsRepo = {
   async squares(id: string, runId?: string): Promise<FieldSquare[]> {
     const { squares } = await api.get<{ squares: SquareAnswer[] }>(`/parcels/${id}/squares${runId ? `?week=${runId}` : ""}`);
     return squares.map((r) => {
-      const status = statusOf(r.now, r.score);
+      const status = statusOf(r.now, r.score, r.level);
       return {
         key: `${r.x}:${r.y}`,
         x: r.x,

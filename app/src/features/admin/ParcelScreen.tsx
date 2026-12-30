@@ -18,8 +18,7 @@ import { StateMessage } from "@/components/StateMessage";
 import { colors, space } from "@/constants/theme";
 import { useCrops } from "@/features/inspector/hooks";
 import { errorCode } from "@/features/inspector/inspectionsRepo";
-import { nameFixesRepo } from "@/lib/nameFixesRepo";
-import { nameToEnglish, shown } from "@/lib/names";
+import { guessEnglish, shown } from "@/lib/names";
 import { adminRepo, type ParcelRow } from "./adminRepo";
 
 export function ParcelScreen({ id }: { id: string }) {
@@ -39,24 +38,23 @@ function ParcelForm({ parcel, farmName }: { parcel: ParcelRow; farmName: string 
   const router = useRouter();
   const queryClient = useQueryClient();
   const crops = useCrops().data ?? [];
-  const [name, setName] = useState(parcel.name);
-  const [english, setEnglish] = useState<string | null>(null); // null = the app's own English
+  const [name, setName] = useState(parcel.nameAr);
+  const [english, setEnglish] = useState(parcel.nameEn); // null = the app's own English
   const [cropId, setCropId] = useState(parcel.cropId ?? NOTHING_PLANTED);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const shownEnglish = english ?? nameToEnglish(name);
+  const shownEnglish = english ?? guessEnglish(name);
   const choices = [...crops, { id: NOTHING_PLANTED, crop: "none" as const, nameEn: "", nameAr: "" }];
-  const changed = name.trim() !== parcel.name || english !== null || cropId !== (parcel.cropId ?? NOTHING_PLANTED);
+  const changed = name.trim() !== parcel.nameAr || english !== parcel.nameEn || cropId !== (parcel.cropId ?? NOTHING_PLANTED);
 
   const save = async () => {
     setBusy(true);
     setNameError(null);
     setFailed(false);
     try {
-      await adminRepo.updateParcel(parcel.id, { name, cropId: cropId === NOTHING_PLANTED ? null : cropId });
-      await nameFixesRepo.save(name, shownEnglish);
+      await adminRepo.updateParcel(parcel.id, { name, english: shownEnglish, cropId: cropId === NOTHING_PLANTED ? null : cropId });
       await queryClient.invalidateQueries({ queryKey: ["admin"] });
       await queryClient.invalidateQueries({ queryKey: ["fields"] });
       showToast({ text: t("admin.saved") });

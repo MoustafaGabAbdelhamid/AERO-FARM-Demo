@@ -18,8 +18,7 @@ import { askFirst, Sheet, tell } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, space } from "@/constants/theme";
 import { listSensors, minutesSince, SENSOR_QUIET_MINUTES, type Sensor } from "@/features/sensors/sensorsRepo";
-import { nameFixesRepo } from "@/lib/nameFixesRepo";
-import { nameToEnglish } from "@/lib/names";
+import { guessEnglish } from "@/lib/names";
 import { adminRepo, type FarmRow, type ParcelRow } from "./adminRepo";
 import { SecretSheet } from "./SecretSheet";
 
@@ -154,11 +153,11 @@ function AddSheet({ farms, parcels, onClose, onMade }: { farms: FarmRow[]; parce
 
 function BoxSheet({ box, onClose, onChanged, onKey }: { box: Sensor; onClose: () => void; onChanged: () => Promise<void>; onKey: (secret: Secret) => void }) {
   const { t } = useTranslation();
-  const [name, setName] = useState(box.name);
-  const [english, setEnglish] = useState<string | null>(null); // null = the app's own English
+  const [name, setName] = useState(box.nameAr);
+  const [english, setEnglish] = useState(box.nameEn); // null = the app's own English
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const shownEnglish = english ?? nameToEnglish(name);
+  const shownEnglish = english ?? guessEnglish(name);
 
   const run = async (work: () => Promise<unknown>, close = false) => {
     setBusy(true);
@@ -173,10 +172,7 @@ function BoxSheet({ box, onClose, onChanged, onKey }: { box: Sensor; onClose: ()
       setBusy(false);
     }
   };
-  const save = async () => {
-    await adminRepo.renameSensor(box.id, name);
-    await nameFixesRepo.save(name, shownEnglish);
-  };
+  const save = () => adminRepo.renameSensor(box.id, name, shownEnglish);
   // The question is a window of its own, so this one closes first.
   const ask = (question: Parameters<typeof askFirst>[0]) => {
     onClose();
@@ -189,7 +185,7 @@ function BoxSheet({ box, onClose, onChanged, onKey }: { box: Sensor; onClose: ()
       <EnglishNameField value={shownEnglish} onChangeText={setEnglish} />
       {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
       <ButtonRow>
-        <Button label={t("admin.save")} onPress={() => void run(save, true)} disabled={busy || !name.trim() || (name === box.name && english === null)} />
+        <Button label={t("admin.save")} onPress={() => void run(save, true)} disabled={busy || !name.trim() || (name === box.nameAr && english === box.nameEn)} />
       </ButtonRow>
       <ButtonRow>
         <Button

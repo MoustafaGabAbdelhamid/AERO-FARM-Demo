@@ -1,7 +1,6 @@
 // npm test            starts a throwaway copy of the server with made-up farms, runs all tests, removes it
 // npm run test:server | test:browser    only one kind
 // npm run up | down   keeps the copy, to look at the app or to run tests again and again
-// SERVER=supabase in front: with today's server instead of the new backend
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 

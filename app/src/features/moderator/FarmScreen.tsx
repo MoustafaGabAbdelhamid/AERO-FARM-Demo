@@ -6,8 +6,9 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { CloudsTag } from "@/components/CloudsTag";
 import { ChoiceChips, Segments } from "@/components/Form";
-import { Tag } from "@/components/Label";
+import { Banner, Tag } from "@/components/Label";
 import { List, ListRow } from "@/components/List";
 import { MapButton, MapPanel, usePanelInset } from "@/components/MapParts";
 import { LoadingScreen } from "@/components/Motion";
@@ -19,7 +20,7 @@ import { colors, space } from "@/constants/theme";
 import { PictureDate } from "@/features/fields/components/PictureDate";
 import { useFields } from "@/features/fields/hooks";
 import { PERIOD_OFFSET_DAYS, PERIODS, type Period } from "@/features/fields/types";
-import { shortDate } from "@/lib/dates";
+import { isPast, shortDate } from "@/lib/dates";
 import { FarmMap } from "./components/FarmMap";
 import { TrialNote } from "./components/TrialNote";
 import { badParcels, feddan, groupFarms, newestPicture, type Farm } from "./farms";
@@ -73,6 +74,7 @@ function FarmDetail({ farm }: { farm: Farm }) {
         </View>
 
         {picture ? <Segments value={period} onChange={setPeriod} choices={PERIODS.map((p) => ({ value: p, label: t(`moderator.period.${p}`) }))} /> : null}
+        {picture && isPast(picture, PERIOD_OFFSET_DAYS[period]) && period !== "today" ? <Banner tone="warning" icon="oldData" title={t("moderator.passed")} body={t("moderator.passedBody")} /> : null}
         {period === "today" && bad.length > 0 ? (
           <ChoiceChips
             value={onlyBad}
@@ -94,6 +96,7 @@ function FarmDetail({ farm }: { farm: Farm }) {
               labels={
                 <>
                   <StatusChip status={f.status[period]} size="sm" />
+                  {period === "today" ? <CloudsTag clouds={f.clouds} /> : null}
                   {period !== "today" && needsAttention(f.status[period]) && !needsAttention(f.status.today) && f.status.today !== "noData" ? (
                     <Tag tone="warning" text={t("moderator.nowHealthy")} />
                   ) : null}

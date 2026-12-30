@@ -62,10 +62,10 @@ export function ScoreLine({ weeks }: { weeks: WeekStatus[] }) {
             ))}
             <Path testID="score-line" d={line} fill="none" stroke={colors.brand} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
             {scored.map((w) => (
-              <Circle key={w.runId} cx={x(w)} cy={y(w.score!)} r={w === newest ? 6 : 3} fill={w === newest ? STATUS[w.status].solid : colors.brand} />
+              <Circle key={w.weekStart} cx={x(w)} cy={y(w.score!)} r={w === newest ? 6 : 3} fill={w === newest ? STATUS[w.status].solid : colors.brand} />
             ))}
             {[...new Set([highest, newest])].map((w) => (
-              <SvgText key={`n-${w.runId}`} x={x(w)} y={y(w.score!) - 11} textAnchor="middle" fontFamily={fonts.semibold} fontSize={14} fill={colors.text}>
+              <SvgText key={`n-${w.weekStart}`} x={x(w)} y={y(w.score!) - 11} textAnchor="middle" fontFamily={fonts.semibold} fontSize={14} fill={colors.text}>
                 {shown(String(Math.round(w.score!)))}
               </SvgText>
             ))}

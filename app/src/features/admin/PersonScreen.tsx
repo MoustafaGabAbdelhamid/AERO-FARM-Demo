@@ -21,8 +21,7 @@ import { StateMessage } from "@/components/StateMessage";
 import { colors, space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { useFields } from "@/features/fields/hooks";
-import { nameFixesRepo } from "@/lib/nameFixesRepo";
-import { nameToEnglish, shown } from "@/lib/names";
+import { guessEnglish, shown } from "@/lib/names";
 import { adminRepo, type Assignment, type FarmRow, type NewLogin, type ParcelRow, type Person } from "./adminRepo";
 import { InspectorRequests } from "./InspectorRequests";
 import { SecretSheet } from "./SecretSheet";
@@ -219,19 +218,18 @@ function PersonPage({ person }: { person: Person }) {
 
 function DetailsSheet({ person, onClose, onSaved }: { person: Person; onClose: () => void; onSaved: () => Promise<void> }) {
   const { t } = useTranslation();
-  const [name, setName] = useState(person.fullName);
-  const [english, setEnglish] = useState<string | null>(null); // null = the app's own English
+  const [name, setName] = useState(person.nameAr);
+  const [english, setEnglish] = useState(person.nameEn); // null = the app's own English
   const [phone, setPhone] = useState(person.phone ?? "");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const shownEnglish = english ?? nameToEnglish(name);
+  const shownEnglish = english ?? guessEnglish(name);
 
   const save = async () => {
     setBusy(true);
     setFailed(false);
     try {
-      await adminRepo.updatePerson(person.id, { fullName: name, phone });
-      await nameFixesRepo.save(name, shownEnglish);
+      await adminRepo.updatePerson(person.id, { fullName: name, english: shownEnglish, phone });
       await onSaved();
       showToast({ text: t("admin.saved") });
       onClose();

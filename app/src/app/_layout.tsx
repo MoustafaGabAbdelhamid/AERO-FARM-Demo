@@ -10,19 +10,24 @@ import {
   useRouter,
 } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, View } from "react-native";
+import { AppState, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 
+import { Button, ButtonRow } from "@/components/Button";
+import { FullPage } from "@/components/FullPage";
 import { LoadingScreen } from "@/components/Motion";
 import { PopupHost } from "@/components/Popup";
+import { UpdateNeeded } from "@/components/UpdateNeeded";
 import { colors, fonts } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/features/auth/authStore";
+import { ApiError, isOffline, whenTooOld } from "@/lib/api";
 import "@/lib/i18n";
 import { onAlertTapped } from "@/lib/push";
+import { reportError, watchErrors } from "@/lib/report";
 import { SettingsProvider, useSettings } from "@/lib/settings";
 
 // The drag-up panel library (@gorhom/bottom-sheet 5.2.14, the newest) makes Reanimated print the same
@@ -31,7 +36,30 @@ configureReanimatedLogger({ level: ReanimatedLogLevel.error });
 
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
+watchErrors();
+
+// Data is loaded again each time the app comes back to the front.
+AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
+
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: (e, query) => reportError(e, String(query.queryKey[0])) }),
+  mutationCache: new MutationCache({ onError: (e) => reportError(e, "change") }),
+  defaultOptions: {
+    // Without internet, "Try again" is on the screen after about four seconds.
+    queries: { retry: (times, e) => times < (isOffline(e) ? 2 : 1) && !(e instanceof ApiError && e.status >= 400 && e.status < 500), retryDelay: (times) => 1000 * (times + 1) },
+  },
+});
+
+/** A page that breaks shows this instead of a white screen. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  const { t } = useTranslation();
+  useEffect(() => reportError(error, "page"), [error]);
+  return (
+    <FullPage icon="notFound" tone="warning" title={t("broken.title")} body={t("broken.body")}>
+      <Button label={t("common.retry")} onPress={() => void retry()} inline />
+    </FullPage>
+  );
+}
 
 export default function RootLayout() {
   // Fonts are bundled inside the app, so this works without internet.
@@ -64,6 +92,8 @@ function Screens() {
   const { ready, session, profile, profileFailed } = useAuth();
   const { dark, rtl, version, consumeReturn } = useSettings();
   const router = useRouter();
+  const [tooOld, setTooOld] = useState(false);
+  useEffect(() => whenTooOld(() => setTooOld(true)), []);
   useOpenAlertsFromPush();
   // After a light/dark change the screens are drawn again from the start; go back to where it was changed.
   useEffect(() => {
@@ -76,6 +106,7 @@ function Screens() {
   // Which pages exist depends on the role, so wait for it: otherwise a page opened by its address is lost.
   const waiting = loggedIn && !profile && !profileFailed;
   const isAdmin = loggedIn && profile?.role === "admin";
+  const switchedOff = loggedIn && profile?.is_active === false;
   // Arabic: the whole app is laid out right to left from this top view down.
   return (
     <LocaleProvider direction={rtl ? "rtl" : "ltr"}>
@@ -85,6 +116,10 @@ function Screens() {
             header take the new colours: the colours are read once per drawing. */}
         {waiting ? (
           <LoadingScreen />
+        ) : switchedOff ? (
+          <SwitchedOff />
+        ) : tooOld ? (
+          <UpdateNeeded onClose={() => setTooOld(false)} />
         ) : (
           <AppStack
             key={version}
@@ -97,6 +132,19 @@ function Screens() {
         <PopupHost />
       </View>
     </LocaleProvider>
+  );
+}
+
+/** The admin switched this person off: one page says so, at every start. */
+function SwitchedOff() {
+  const { t } = useTranslation();
+  const { signOut } = useAuth();
+  return (
+    <FullPage icon="off" tone="warning" title={t("off.title")} body={t("off.body")}>
+      <ButtonRow>
+        <Button label={t("account.signOut")} icon="logOut" kind="secondary" onPress={() => void signOut()} />
+      </ButtonRow>
+    </FullPage>
   );
 }
 

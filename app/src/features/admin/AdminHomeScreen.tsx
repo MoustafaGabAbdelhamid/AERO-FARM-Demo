@@ -8,19 +8,22 @@ import { Pressable, View } from "react-native";
 import { AppText } from "@/components/AppText";
 import { Button, ButtonRow } from "@/components/Button";
 import { Icon, type IconName } from "@/components/Icon";
+import { Banner } from "@/components/Label";
 import { colors, fonts, radius, space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
+import { shortDate } from "@/lib/dates";
 import { AdminPage } from "./AdminPage";
 import { adminRepo } from "./adminRepo";
 
 export function AdminHomeScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { profile } = useAuth();
   const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms });
   const people = useQuery({ queryKey: ["admin", "people"], queryFn: adminRepo.people });
   const waiting = useQuery({ queryKey: ["inspections", "waiting"], queryFn: () => inspectionsRepo.list({ waitingOnly: true }) });
+  const warnings = useQuery({ queryKey: ["admin", "warnings"], queryFn: adminRepo.warnings }).data;
   // The people the admin manages: the admin account itself isn't counted, nor who is switched off.
   const managed = people.data?.filter((p) => p.role !== "admin" && p.isActive);
 
@@ -35,6 +38,14 @@ export function AdminHomeScreen() {
         void waiting.refetch();
       }}
     >
+      {warnings?.backup.missing ? (
+        <Banner tone="danger" title={t("warn.backup")} body={warnings.backup.last ? t("warn.backupLast", { date: shortDate(warnings.backup.last.slice(0, 10), 0, i18n.language) }) : t("warn.backupNever")} />
+      ) : null}
+      {warnings?.farmsWithoutPictures.map((f) => (
+        <Banner key={f.id} tone="warning" title={t("warn.pictures", { name: f.name })} body={t("warn.picturesBody")}>
+          <Button label={t("warn.openFarm")} kind="secondary" small inline onPress={() => router.push({ pathname: "/admin/farm", params: { id: f.id } })} />
+        </Banner>
+      ))}
       <View style={{ gap: space.md }}>
         <Tile icon="report" value={waiting.data?.length} label={t("admin.dashboard.toCheck")} attention={!!waiting.data?.length} href="/reports" />
         <View style={{ flexDirection: "row", gap: space.md }}>

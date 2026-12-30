@@ -1,5 +1,5 @@
-// The farm owner's alerts. They are made automatically when
-// a new satellite week arrives: "not healthy" now, or "may not be healthy next week".
+// The farm owner's alerts: at most one open alert for a parcel. It follows the newest clear picture, and
+// closes by itself when the parcel is healthy again.
 // "I did it" saves the time, so it is kept on every phone and the moderator can see it.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -9,20 +9,19 @@ import { useAuth } from "@/features/auth/authStore";
 import { useFields } from "@/features/fields/hooks";
 import { toCause } from "@/features/fields/fieldsRepo";
 import type { Cause, Field } from "@/features/fields/types";
-import { api } from "@/lib/api";
-
-export type AlertKind = "now_not_healthy" | "forecast_not_healthy";
+import { tell } from "@/components/Popup";
+import { api, type ApiError } from "@/lib/api";
+import i18n from "@/lib/i18n";
 
 export type Alert = {
   id: string;
-  kind: AlertKind;
-  date: string; // satellite picture date of the week the alert is about
+  date: string; // the picture the alert is about
   field: Field;
   status: Status;
   cause?: Cause; // the main reason when the alert was made
 };
 
-type Row = { id: string; parcel: string; kind: AlertKind; cause: string | null; madeAt: string; doneAt: string | null; picture: string | null };
+type Row = { id: string; parcel: string; cause: string | null; picture: string; madeAt: string; doneAt: string | null; betterAt: string | null };
 
 export function useAlertRows() {
   const { profile } = useAuth();
@@ -35,9 +34,9 @@ export function useAlertRows() {
   });
 }
 
-/** New alerts (newest first), done alerts with their done day, and ways to mark done or undo. */
+/** Open alerts (newest first), closed ones with their day, and ways to mark done or undo. */
 export function useAlerts() {
-  const { data: rows } = useAlertRows();
+  const { data: rows, isPending, isError, refetch } = useAlertRows();
   const { data: fields } = useFields();
   const queryClient = useQueryClient();
 
@@ -49,31 +48,35 @@ export function useAlerts() {
         old?.map((r) => (r.id === id ? { ...r, doneAt: read ? new Date().toISOString() : null } : r)),
       );
     },
+    // Too old to send: the update page says that by itself.
+    onError: (e) => (e as ApiError).status !== 426 && tell({ tone: "danger", icon: "critical", title: i18n.t("alerts.notSaved") }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["alerts"] }),
   });
 
   return useMemo(() => {
     const fieldById = new Map((fields ?? []).map((f) => [f.id, f]));
-    const all: (Alert & { readAt: string | null })[] = [];
+    const all: (Alert & { doneAt: string | null; betterAt: string | null })[] = [];
     for (const r of rows ?? []) {
       const field = fieldById.get(r.parcel);
       if (!field) continue;
       all.push({
         id: r.id,
-        kind: r.kind,
-        date: r.picture ?? r.madeAt.slice(0, 10),
+        date: r.picture,
         field,
-        // The colour follows the parcel's score today; a forecast has no score.
-        status: r.kind === "now_not_healthy" && needsAttention(field.status.today) ? field.status.today : "stressed",
+        status: needsAttention(field.status.today) ? field.status.today : "stressed",
         cause: toCause(r.cause),
-        readAt: r.doneAt,
+        doneAt: r.doneAt,
+        betterAt: r.betterAt,
       });
     }
     return {
-      fresh: all.filter((a) => !a.readAt),
-      done: all.filter((a) => a.readAt).map((a) => ({ alert: a as Alert, doneOn: a.readAt!.slice(0, 10) })),
+      isPending,
+      isError,
+      refetch,
+      fresh: all.filter((a) => !a.doneAt && !a.betterAt),
+      done: all.filter((a) => a.doneAt || a.betterAt).map((a) => ({ alert: a as Alert, doneOn: (a.doneAt ?? a.betterAt)!.slice(0, 10), better: !a.doneAt })),
       markDone: (id: string) => setRead.mutate({ id, read: true }),
       undoDone: (id: string) => setRead.mutate({ id, read: false }),
     };
-  }, [rows, fields, setRead]);
+  }, [rows, fields, setRead, isPending, isError, refetch]);
 }

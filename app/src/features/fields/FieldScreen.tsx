@@ -9,8 +9,10 @@ import { Platform, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button, ButtonRow, IconButton } from "@/components/Button";
+import { CloudsTag } from "@/components/CloudsTag";
 import { CropLabel } from "@/components/CropIcon";
 import { Icon, type IconName } from "@/components/Icon";
+import { Banner } from "@/components/Label";
 import { MapButton, MapNote, MapPanel, usePanelInset } from "@/components/MapParts";
 import { LoadingScreen } from "@/components/Motion";
 import { showToast } from "@/components/Popup";
@@ -20,7 +22,7 @@ import { StatusChip } from "@/components/StatusChip";
 import { needsAttention, STATUS, stateOf, type Status } from "@/constants/labels";
 import { colors, radius, space } from "@/constants/theme";
 import { useAlerts } from "@/features/alerts/alertsStore";
-import { isStale } from "@/lib/dates";
+import { isStale, shortDate } from "@/lib/dates";
 import { areaLabelValues } from "@/lib/geo";
 import { CAUSE_ICON, openInMaps, problemOf, todoKey, todoSentence } from "./advice";
 import { FieldMap } from "./components/FieldMap";
@@ -44,7 +46,7 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
   const router = useRouter();
   const panel = useRef<ComponentRef<typeof BottomSheet>>(null);
   const { onLayout, inset } = usePanelInset();
-  const { data: squares = [] } = useFieldSquares(field.id);
+  const { data: squares = [], isError: squaresFailed, refetch: loadSquares } = useFieldSquares(field.id);
   const [selected, setSelected] = useState<FieldSquare | null>(null);
   const [tapped, setTapped] = useState(false); // the note is only for the first time
   const [showMe, setShowMe] = useState(false);
@@ -79,14 +81,14 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
       {!tapped && squares.length > 0 ? <MapNote icon="tapHint" text={t("field.tapHint")} bottom={inset} /> : null}
 
       <MapPanel ref={panel}>
-        {selected ? <SquarePart square={selected} name={field.name} onClose={() => setSelected(null)} /> : <ParcelPart field={field} />}
+        {selected ? <SquarePart square={selected} name={field.name} onClose={() => setSelected(null)} /> : <ParcelPart field={field} onRetrySquares={squaresFailed ? () => void loadSquares() : undefined} />}
       </MapPanel>
     </View>
   );
 }
 
-function ParcelPart({ field }: { field: Field }) {
-  const { t } = useTranslation();
+function ParcelPart({ field, onRetrySquares }: { field: Field; onRetrySquares?: () => void }) {
+  const { t, i18n } = useTranslation();
   const { fresh, markDone, undoDone } = useAlerts();
   const status = field.status.today;
   const cause = problemOf(field);
@@ -101,10 +103,18 @@ function ParcelPart({ field }: { field: Field }) {
         <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26 }}>
           {field.name}
         </AppText>
-        <StatusChip status={status} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
+          <StatusChip status={status} />
+          <CloudsTag clouds={field.clouds} />
+        </View>
         <CropLabel crop={field.crop} label={`${t(`crop.${field.crop}`)} · ${t("common.area", areaLabelValues(field.areaHa))}`} />
       </View>
 
+      {onRetrySquares ? (
+        <Banner tone="warning" icon="offline" title={t("owner.squaresFailed")} body={t("owner.squaresFailedBody")}>
+          <Button label={t("common.retry")} kind="secondary" small inline onPress={onRetrySquares} />
+        </Banner>
+      ) : null}
       {/* Old picture: look first, before any advice. */}
       {field.updatedAt && isStale(field.updatedAt) ? <LookFirst updatedAt={field.updatedAt} /> : null}
       {!field.updatedAt ? (
@@ -126,6 +136,7 @@ function ParcelPart({ field }: { field: Field }) {
       {field.updatedAt ? <StateLegend /> : null}
       <View style={{ gap: space.xs }}>
         <PictureDate day={field.updatedAt} />
+        {field.clouds ? <AppText variant="caption">{t("owner.cloudsBody", { date: shortDate(field.updatedAt, 0, i18n.language) })}</AppText> : null}
         {field.isTrialModel ? <AppText variant="caption">{t("field.trialModel")}</AppText> : null}
       </View>
     </>

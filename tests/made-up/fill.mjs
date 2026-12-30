@@ -13,7 +13,7 @@ export async function fill(copy) {
   const { connect, ownerOf } = await import(`../lib/server-${copy.kind}.mjs`);
   const owner = ownerOf(copy);
   const id = await owner.makePeople([
-    ...Object.entries(PEOPLE).map(([username, [role, full_name, , phone]]) => ({ username, role, full_name, phone })),
+    ...Object.entries(PEOPLE).map(([username, [role, full_name, name_en, phone]]) => ({ username, role, full_name, name_en, phone })),
     { username: NO_PROFILE },
   ], PASSWORD);
 
@@ -30,12 +30,13 @@ export async function fill(copy) {
       governorate: governorate[f.governorate],
       parcels: Object.values(f.parcels).map((p) => ({ name: p.name, crop_id: p.crop && crop[p.crop], geometry: border(f.at, p.corners) })),
     });
-    await admin.setEnglishName(f.name, f.en);
-    for (const p of Object.values(f.parcels)) await admin.setEnglishName(p.name, p.en);
+    await admin.nameInEnglish("farms", farm[key], f.en);
   }
-  for (const [, name, en] of Object.values(PEOPLE)) await admin.setEnglishName(name, en);
   for (const p of await admin.parcels())
-    for (const [key, f] of Object.entries(FARMS)) for (const [k, made] of Object.entries(f.parcels)) if (p.farm === farm[key] && p.name === made.name) parcel[k] = p.id;
+    for (const [key, f] of Object.entries(FARMS)) for (const [k, made] of Object.entries(f.parcels)) if (p.farm === farm[key] && p.name === made.name) {
+        parcel[k] = p.id;
+        await admin.nameInEnglish("parcels", p.id, made.en);
+      }
 
   await results(owner, farm.green, parcel);
   for (const [who, f, p] of GIVEN) await admin.give(id[who], farm[f], p ? parcel[p] : null);

@@ -56,7 +56,3 @@ jobs:
       - run: npm ci && npm run check
         working-directory: server
       - run: npm run test:server
-      # Until everything has moved, today's server must give the same answers.
-      - run: npm run test:server
-        env:
-          SERVER: supabase

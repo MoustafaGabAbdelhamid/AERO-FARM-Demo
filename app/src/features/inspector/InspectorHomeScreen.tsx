@@ -10,7 +10,10 @@ import { Skeleton } from "@/components/Motion";
 import { RolePage } from "@/components/RolePage";
 import { StateMessage } from "@/components/StateMessage";
 import { space } from "@/constants/theme";
+import { middleOf } from "@/features/moderator/components/farmMapShared";
 import { shortDate } from "@/lib/dates";
+import { distanceM } from "@/lib/geo";
+import { useLastPosition } from "@/lib/position";
 import { useMyRequests } from "./hooks";
 import type { ReportRequest } from "./inspectionsRepo";
 import { byWhatIsFirst, isToDo, squareNumbers } from "./requestStyle";
@@ -46,9 +49,21 @@ export function InspectorHomeScreen() {
   );
 }
 
+/** "320 m away" or "2.4 km away", if the phone may know where it is. */
+function useDistance() {
+  const { t } = useTranslation();
+  const me = useLastPosition();
+  return (r: ReportRequest) => {
+    if (!me || !r.square) return null;
+    const m = distanceM(me, middleOf(r.square));
+    return m < 950 ? t("inspect.awayM", { m: Math.round(m / 10) * 10 }) : t("inspect.away", { km: m < 9950 ? (m / 1000).toFixed(1) : Math.round(m / 1000) });
+  };
+}
+
 function Part({ title, requests, numbers }: { title: string; requests: ReportRequest[]; numbers: Map<string, number> }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const distance = useDistance();
   if (requests.length === 0) return null;
   return (
     <View style={{ gap: space.md }}>
@@ -63,8 +78,11 @@ function Part({ title, requests, numbers }: { title: string; requests: ReportReq
             sub={[
               r.square ? t("inspect.squareN", { n: numbers.get(r.id) }) : t("inspect.wholeParcel"),
               r.farmName,
+              isToDo(r) ? distance(r) : null,
               t("inspect.askedOn", { date: shortDate(r.requestedAt.slice(0, 10), 0, i18n.language) }),
-            ].join(" · ")}
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             lead={
               r.status === "rejected" ? <Lead icon="redo" tone="danger" size={48} /> : r.status === "waiting" ? <Lead icon="notFound" size={48} /> : <Lead icon="report" tone="plain" size={48} />
             }

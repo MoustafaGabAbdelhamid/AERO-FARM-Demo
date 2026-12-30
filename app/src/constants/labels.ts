@@ -119,9 +119,12 @@ export const stateOf = (s: Status): HealthState =>
 const LOW_HEALTHY = 60;
 const VERY_LOW = 30;
 
-/** The model's state and score -> the colour to show. */
-export function statusOf(state: string | null | undefined, score?: number | null): Status {
-  if (state === "healthy") return score != null && score < LOW_HEALTHY ? "watch" : "healthy";
-  if (state === "not_healthy") return score != null && score < VERY_LOW ? "critical" : "stressed";
+/**
+ * The model's state and score -> the colour to show. Farm owners get no score, only the level that the
+ * backend makes from it with the same limits (2 = the second shade).
+ */
+export function statusOf(state: string | null | undefined, score?: number | null, level?: number): Status {
+  if (state === "healthy") return level === 2 || (score != null && score < LOW_HEALTHY) ? "watch" : "healthy";
+  if (state === "not_healthy") return level === 2 || (score != null && score < VERY_LOW) ? "critical" : "stressed";
   return state === "transition" ? "transition" : "noData";
 }

@@ -27,8 +27,18 @@ export function ownerOf() {
   };
 }
 
+/** Asks the database itself with the rights of this person, as if there was no backend in between. */
+export function inDatabase(personId, question) {
+  try {
+    return JSON.parse(sql(`begin; set local role person; select set_config('app.person', '${personId}', true) is null; select '@@' || coalesce(json_agg(x), '[]')::text from (${question}) x; rollback;`).split("@@")[1]);
+  } catch (e) {
+    if (/permission denied/.test(e.stderr)) return "refused";
+    throw e;
+  }
+}
+
 export function connect(copy, Refused) {
-  const headers = { "x-aerofarm-version": "tests", "x-aerofarm-client": "phone" };
+  const headers = { "x-aerofarm-version": "9.0.0", "x-aerofarm-client": "phone" };
 
   function person(key, uid) {
     const ask = async (method, path, body) => {
@@ -53,17 +63,18 @@ export function connect(copy, Refused) {
       parcels: async () => (await get("/parcels")).parcels.map((p) => ({ id: p.id, name: p.name, farm: p.farmId, crop: p.crop })),
       states: async () =>
         (await get("/parcels")).parcels.flatMap((p) =>
-          p.states.map((s) => ({ parcel: p.id, when: { now: "now", week_1: "next week", week_2: "in 2 weeks" }[s.when], state: s.state, score: s.score, picture: s.picture })),
+          p.states.map((s) => ({ parcel: p.id, when: { now: "now", week_1: "next week", week_2: "in 2 weeks" }[s.when], state: s.state, score: s.score, level: s.level, picture: s.picture, clouds: p.clouds })),
         ),
       squares: async (parcel) => (await get(`/parcels/${parcel}/squares`)).squares.map((s) => ({ x: s.x, y: s.y, state: s.now, at: [s.lat, s.lng] })),
       history: async (parcel) => (await get(`/parcels/${parcel}/weeks`)).weeks,
+      everything: async (path) => get(path),
       people: async () => (await get("/people")).people.map((p) => ({ id: p.id, username: p.username, name: p.fullName, role: p.role, phone: p.phone, active: p.isActive })),
       access: async () => (await get("/access")).access,
       logOut: async () => ask("POST", "/logout"),
       setLanguage: async (language) => ask("PATCH", "/me", { language }),
 
       // Farm owner
-      alerts: async () => (await get("/alerts")).alerts.map((a) => ({ id: a.id, parcel: a.parcel, owner: a.owner, kind: a.kind, done: !!a.doneAt })),
+      alerts: async () => (await get("/alerts")).alerts.map((a) => ({ id: a.id, parcel: a.parcel, owner: a.owner, picture: a.picture, done: !!a.doneAt, better: !!a.betterAt })),
       setAlertDone: async (id, done) => ask("PUT", `/alerts/${id}`, { done }),
 
       // Inspector
@@ -98,7 +109,7 @@ export function connect(copy, Refused) {
       takeAway: async (id) => ask("DELETE", `/admin/access/${id}`),
       renameFarm: async (id, name) => ask("PATCH", `/admin/farms/${id}`, { name }),
       changeCrop: async (parcel, crop) => ask("PATCH", `/admin/parcels/${parcel}`, { crop }),
-      setEnglishName: async (ar, en) => ask("PUT", "/admin/names", { ar, en }),
+      nameInEnglish: async (kind, id, nameEn) => ask("PATCH", `/admin/${kind}/${id}`, { nameEn }),
       addFarm: async ({ name, governorate, parcels }) => (await ask("POST", "/admin/farms", { name, governorate, parcels })).farm,
       askForReports: async (inspector, squares) => (await ask("POST", "/admin/requests", { inspector, squares })).made,
       cancelRequest: async (id) => ask("POST", `/admin/requests/${id}/cancel`),

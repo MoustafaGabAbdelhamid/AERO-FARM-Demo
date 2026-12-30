@@ -2,18 +2,15 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
-import { running } from "../lib/copy.mjs";
 import { sql } from "../lib/copy-ours.mjs";
 import { who } from "../lib/names.mjs";
 import { login } from "../lib/server.mjs";
 
-const skip = running().kind !== "ours" && "only for the new backend";
 const PARCELS = 500;
 const WEEKS = 104;
 let id;
 
 before(() => {
-  if (skip) return;
   id = sql(`select gen_random_uuid()`).trim();
   sql(`
     insert into public.farms (id, name, governorate_id) values ('${id}', 'مزرعة كبيرة', 1);
@@ -30,10 +27,10 @@ before(() => {
     insert into public.assignments (profile_id, farm_id, parcel_id) select '${who["owner.new"]}', '${id}', id from public.parcels where farm_id = '${id}';
     analyze;`);
 });
-after(() => skip || sql(`delete from public.parcel_status s using public.parcels p where p.id = s.parcel_id and p.farm_id = '${id}'; delete from public.farms where id = '${id}'; delete from public.weekly_runs where farm_id = '${id}'`));
+after(() => sql(`delete from public.parcel_status s using public.parcels p where p.id = s.parcel_id and p.farm_id = '${id}'; delete from public.farms where id = '${id}'; delete from public.weekly_runs where farm_id = '${id}'`));
 
 for (const username of ["moderator.one", "owner.new", "admin.one"])
-  test(`${username} gets all ${PARCELS} parcels with the right states, fast`, { skip }, async () => {
+  test(`${username} gets all ${PARCELS} parcels with the right states, fast`, async () => {
     const me = await login(username);
     await me.farms(); // the first question opens the connection
     const from = performance.now();
@@ -42,14 +39,14 @@ for (const username of ["moderator.one", "owner.new", "admin.one"])
     const mine = new Set((await me.parcels()).filter((p) => p.farm === id).map((p) => p.id));
     const states = all.filter((s) => mine.has(s.parcel));
     assert.equal(mine.size, PARCELS);
-    assert.equal(states.length, PARCELS * 3);
+    assert.equal(states.length, PARCELS * (username === "owner.new" ? 1 : 3)); // owners get no forecasts
     const [row] = JSON.parse(sql(`select json_agg(x) from (select parcel_id, status from public.parcel_status s join public.weekly_runs r on r.id = s.run_id where r.farm_id = '${id}' and horizon = 'now' and r.week_start = '2026-12-21' limit 1) x`));
     assert.equal(states.find((s) => s.parcel === row.parcel_id && s.when === "now").state, row.status);
     console.log(`# ${username}: ${ms} ms`);
     assert.ok(ms < 500, `${ms} ms`);
   });
 
-test("the history has every week, and a large parcel every square", { skip }, async () => {
+test("the history has every week, and a large parcel every square", async () => {
   const me = await login("moderator.one");
   const wide = (await me.parcels()).find((p) => p.name === "أرض واسعة").id;
   assert.equal((await me.history(wide)).length, WEEKS);

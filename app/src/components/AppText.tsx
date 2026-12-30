@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Platform, StyleSheet, Text, type TextProps } from "react-native";
 
 import { colors, fonts, fontSize, lineHeight, maxFontScale } from "@/constants/theme";
-import { shown, useNameFixesVersion } from "@/lib/names";
+import { shown } from "@/lib/names";
 
 type Variant = "title" | "section" | "body" | "bodyStrong" | "secondary" | "caption" | "small";
 
@@ -36,7 +36,6 @@ export function AppText({ variant = "body", color, style, children, raw, ...rest
   const { i18n } = useTranslation();
   const rtl = i18n.language === "ar";
   const size = StyleSheet.flatten(style)?.fontSize ?? v.size;
-  useNameFixesVersion(); // redraw when the admin's English name fixes arrive
   return (
     <Text
       maxFontSizeMultiplier={maxFontScale}

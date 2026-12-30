@@ -16,7 +16,7 @@ if (!existsSync(".vercel/project.json")) {
 }
 
 rmSync(OUT, { recursive: true, force: true });
-run(`npx expo export --platform web --output-dir ${OUT}/static`);
+run(`npx expo export --clear --platform web --output-dir ${OUT}/static`);
 
 const forever = { "Cache-Control": "public, max-age=31536000, immutable" };
 writeFileSync(
