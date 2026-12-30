@@ -6,6 +6,26 @@ import { NO_PROFILE, PASSWORD } from "../made-up/data.mjs";
 const quiet = { auth: { persistSession: false, autoRefreshToken: false } };
 export const email = (username) => `${username}@people.aerofarm.invalid`;
 
+/** The owner of the database, who skips the access rules. Only for made-up data that no person can make. */
+export function ownerOf(copy) {
+  const c = createClient(copy.url, copy.secretKey, quiet);
+  const must = ({ data, error }) => {
+    if (error) throw new Error(error.message);
+    return data;
+  };
+  return {
+    async makePeople(people, password) {
+      const id = {};
+      for (const { username } of people) id[username] = must(await c.auth.admin.createUser({ email: email(username), password, email_confirm: true })).user.id;
+      must(await c.from("profiles").insert(people.filter((p) => p.role).map((p) => ({ id: id[p.username], ...p }))));
+      return id;
+    },
+    pixels: async (parcel) => must(await c.from("parcel_pixels").select("pixel_x, pixel_y").eq("parcel_id", parcel).limit(1000)),
+    insert: async (table, rows, back = false) => must(await (back ? c.from(table).insert(rows).select() : c.from(table).insert(rows))),
+    switchOff: async (person) => must(await c.from("profiles").update({ is_active: false }).eq("id", person)),
+  };
+}
+
 export function connect(copy, Refused) {
   const client = () => createClient(copy.url, copy.publicKey, quiet);
 

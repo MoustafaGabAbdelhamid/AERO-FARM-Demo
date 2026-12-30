@@ -1,11 +1,12 @@
 // npm test            starts a throwaway copy of the server with made-up farms, runs all tests, removes it
 // npm run test:server | test:browser    only one kind
 // npm run up | down   keeps the copy, to look at the app or to run tests again and again
+// SERVER=supabase in front: with today's server instead of the new backend
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 
 import { remove, running, start } from "./lib/copy.mjs";
-import { fill } from "./made-up/fill-supabase.mjs";
+import { fill } from "./made-up/fill.mjs";
 
 const args = process.argv.slice(2);
 const kinds = args.filter((a) => !a.startsWith("--"));
@@ -16,13 +17,13 @@ const timed = async (label, work) => {
   return result;
 };
 async function up() {
-  remove(); // what is left of a run that was stopped halfway
+  await remove(); // what is left of a run that was stopped halfway
   const copy = await timed("Test copy started", start);
   await timed("Made-up farms and people added", () => fill(copy));
 }
 
 if (args.includes("--down")) {
-  remove();
+  await remove();
 } else if (args.includes("--up")) {
   await up();
 } else {
@@ -35,7 +36,7 @@ if (args.includes("--down")) {
     );
     failed = spawnSync(process.execPath, ["--test", "--test-concurrency=1", ...files], { stdio: "inherit", cwd: new URL(".", import.meta.url) }).status !== 0;
   } finally {
-    if (!kept) remove();
+    if (!kept) await remove();
   }
   process.exitCode = failed ? 1 : 0;
 }

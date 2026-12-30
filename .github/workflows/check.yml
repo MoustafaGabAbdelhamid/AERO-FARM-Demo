@@ -49,6 +49,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: tests/package-lock.json
+          cache-dependency-path: |
+            tests/package-lock.json
+            server/package-lock.json
       - run: npm ci
+      - run: npm ci && npm run check
+        working-directory: server
       - run: npm run test:server
+      # Until everything has moved, today's server must give the same answers.
+      - run: npm run test:server
+        env:
+          SERVER: supabase

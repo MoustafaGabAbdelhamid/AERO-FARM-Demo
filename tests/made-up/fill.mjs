@@ -1,9 +1,8 @@
-// Fills the empty copy with the made-up farms and people.
-import { createClient } from "@supabase/supabase-js";
+// Fills an empty copy with the made-up farms and people, whatever kind of server it is. What no person can
+// do in the app (results of pictures, the first logins) goes straight into the database: owner.
 import { readFileSync } from "node:fs";
 
 import { onlyLocal } from "../lib/address.mjs";
-import { connect, email } from "../lib/server-supabase.mjs";
 import { border, FARMS, GIVEN, measures, NO_PROFILE, PASSWORD, PEOPLE } from "./data.mjs";
 
 const DAY = 86_400_000;
@@ -11,17 +10,12 @@ const day = (d) => d.toISOString().slice(0, 10);
 
 export async function fill(copy) {
   onlyLocal(copy.url);
-  // The secret key skips the access rules: only for what no person can do in the app.
-  const owner = createClient(copy.url, copy.secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const must = ({ data, error }) => {
-    if (error) throw new Error(error.message);
-    return data;
-  };
-
-  const id = {};
-  for (const username of [...Object.keys(PEOPLE), NO_PROFILE])
-    id[username] = must(await owner.auth.admin.createUser({ email: email(username), password: PASSWORD, email_confirm: true })).user.id;
-  must(await owner.from("profiles").insert(Object.entries(PEOPLE).map(([username, [role, full_name, , phone]]) => ({ id: id[username], username, role, full_name, phone }))));
+  const { connect, ownerOf } = await import(`../lib/server-${copy.kind}.mjs`);
+  const owner = ownerOf(copy);
+  const id = await owner.makePeople([
+    ...Object.entries(PEOPLE).map(([username, [role, full_name, , phone]]) => ({ username, role, full_name, phone })),
+    { username: NO_PROFILE },
+  ], PASSWORD);
 
   const server = connect(copy, Error);
   const admin = await server.login("admin.one");
@@ -43,14 +37,14 @@ export async function fill(copy) {
   for (const p of await admin.parcels())
     for (const [key, f] of Object.entries(FARMS)) for (const [k, made] of Object.entries(f.parcels)) if (p.farm === farm[key] && p.name === made.name) parcel[k] = p.id;
 
-  await results(owner, must, farm.green, parcel);
+  await results(owner, farm.green, parcel);
   for (const [who, f, p] of GIVEN) await admin.give(id[who], farm[f], p ? parcel[p] : null);
-  must(await owner.from("profiles").update({ is_active: false }).eq("id", id["owner.off"]));
+  await owner.switchOff(id["owner.off"]);
 
   await reports(server, admin, id, parcel, crop);
 
   const box = await admin.addSensorBox(parcel.canal, "صندوق الحديقة ١");
-  must(await owner.from("sensor_readings").insert({ device_id: box, soil_moisture_pct: 18, air_temp_c: 21, air_humidity_pct: 55, battery_v: 3.9 }));
+  await owner.insert("sensor_readings", [{ device_id: box, soil_moisture_pct: 18, air_temp_c: 21, air_humidity_pct: 55, battery_v: 3.9 }]);
 }
 
 /** Healthy or not, by the rule of the database: a score of at least 48, and no measure below 35. */
@@ -64,19 +58,18 @@ function judge(m, crop) {
 }
 
 /** 13 weeks of pictures of the Green Farm. The newest is from two days ago. */
-async function results(owner, must, farm, parcel) {
-  const all = must(await owner.from("parcel_pixels").select("parcel_id, pixel_x, pixel_y").eq("parcel_id", parcel.canal).limit(1000));
+async function results(owner, farm, parcel) {
+  const all = await owner.pixels(parcel.canal);
   const west = Math.min(...all.map((p) => p.pixel_x));
   const north = Math.max(...all.map((p) => p.pixel_y));
   const squares = [];
   for (const [key, p] of Object.entries(FARMS.green.parcels)) {
-    const mine = must(await owner.from("parcel_pixels").select("pixel_x, pixel_y").eq("parcel_id", parcel[key]).limit(1000));
-    for (const s of mine) squares.push({ key, crop: p.crop, ...s, x: (s.pixel_x - west) / 10 + 26.5, y: (north - s.pixel_y) / 10 + 18.5 });
+    for (const s of await owner.pixels(parcel[key])) squares.push({ key, crop: p.crop, ...s, x: (s.pixel_x - west) / 10 + 26.5, y: (north - s.pixel_y) / 10 + 18.5 });
   }
   for (let week = 12; week >= 0; week--) {
     const picture = new Date(Date.now() - (2 + week * 7) * DAY);
     const monday = new Date(picture.getTime() - ((picture.getUTCDay() + 6) % 7) * DAY);
-    const run = must(await owner.from("weekly_runs").insert({ farm_id: farm, week_start: day(monday), picture_date: day(picture), source: "ndvi_rule", model_version: "made-up" }).select("id").single());
+    const run = (await owner.insert("weekly_runs", [{ farm_id: farm, week_start: day(monday), picture_date: day(picture), source: "ndvi_rule", model_version: "made-up" }], true))[0];
     const rows = squares.map((s) => {
       const m = measures(s.key, s.crop, s.x, s.y, week);
       const now = judge(m, s.crop);
@@ -88,8 +81,8 @@ async function results(owner, must, farm, parcel) {
         cause: now.cause ?? null, cause_week_1: w1.cause ?? null, cause_week_2: w2.cause ?? null,
       };
     });
-    must(await owner.from("pixel_results").insert(rows));
-    must(await owner.from("parcel_status").insert(Object.values(parcel).flatMap((id) => parcelStates(run.id, id, rows.filter((r) => r.parcel_id === id)))));
+    await owner.insert("pixel_results", rows);
+    await owner.insert("parcel_status", Object.values(parcel).flatMap((id) => parcelStates(run.id, id, rows.filter((r) => r.parcel_id === id))));
   }
 }
 

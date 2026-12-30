@@ -1,0 +1,26 @@
+{
+  "name": "aerofarm-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "admin": "node src/admin.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.2.0",
+    "bcryptjs": "3.0.3",
+    "better-auth": "1.7.32",
+    "geotiff": "3.0.5",
+    "hono": "5.0.6",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/pg": "8.23.1",
+    "typescript": "7.1.2"
+  }
+}
