@@ -9,7 +9,8 @@
     "myFarms": "My farms",
     "reports": "Reports",
     "people": "People",
-    "map": "Map"
+    "map": "Map",
+    "suggestions": "Suggestions"
   },
   "crop": {
     "wheat": "Wheat",
@@ -83,7 +84,14 @@
     "lookSystem": "Like the phone",
     "signOutTitle": "Log out?",
     "close": "To close your account, ask the Admin. Your reports are kept.",
-    "app": "App"
+    "app": "App",
+    "details": "Your details",
+    "yourPhone": "Your phone number",
+    "whoSeesPhone": "Who can see it: the Admin, and an Inspector while a visit to your parcel is open.",
+    "onlyAdmin": "Your name, username and role can only be changed by the Admin.",
+    "savePhone": "Save the number",
+    "badPhone": "This isn’t a phone number. Use only digits, spaces and +.",
+    "copernicus": "Contains modified Copernicus Sentinel data {{year}}."
   },
   "login": {
     "title": "See how your land is doing",
@@ -142,7 +150,6 @@
     "tapHint": "Tap a square to see its measures",
     "squaresBad_one": "{{count}} of {{all}} squares is not healthy.",
     "squaresBad_other": "{{count}} of {{all}} squares are not healthy.",
-    "owners": "Farm Owners",
     "noOwner": "No farm owner yet",
     "pastTitle": "The parcel on {{date}}",
     "everyPicture": "Every picture",
@@ -156,7 +163,14 @@
     "passed": "This day has already passed",
     "passedBody": "Clouds hid the newer pictures. Don’t use this forecast to decide.",
     "passedShort": "already passed",
-    "clouds": "Clouds"
+    "clouds": "Clouds",
+    "gotWorse_zero": "None got worse",
+    "gotWorse_one": "{{count}} got worse",
+    "gotWorse_other": "{{count}} got worse",
+    "worse": "Got worse",
+    "showWorse": "Got worse {{n}}",
+    "tableHint": "Choose a row to see the parcel on the map, or its name to open it.",
+    "openParcel": "Open {{name}}"
   },
   "inspect": {
     "loadErrorTitle": "Couldn't load your requests",
@@ -169,7 +183,6 @@
     },
     "cameraDenied": "The camera is not allowed. Allow it in the phone's settings.",
     "photoFailed": "The photo couldn't be read. Try again.",
-    "photoTooBig": "The photo is too big (most 5 MB). Take it again.",
     "checkAgain": "Check again",
     "locating": "Finding your location…",
     "locationDenied": "The app isn't allowed to use your location. Allow it in the phone's settings, then check again.",
@@ -242,7 +255,12 @@
     "placeSquare": "{{name}}, square {{n}}",
     "away": "{{km}} km away",
     "awayM": "{{m}} m away",
-    "doneList": "Earlier"
+    "doneList": "Earlier",
+    "ownerCall": "Owner of this parcel. Call to get in.",
+    "ownerNoPhone": "Owner of this parcel. The phone number isn’t known.",
+    "call": "Call",
+    "onPhone": "Reports are made on the phone",
+    "onPhoneBody": "The phone checks your place and takes the photos. Here you can plan your day and read your requests."
   },
   "sensors": {
     "title": "What the field sensor says",
@@ -352,10 +370,14 @@
       "usernameTaken": "This username is already used. Pick another.",
       "makeLogin": "Make the login",
       "loginFor": "Login ready for {{name}}",
-      "giveNow": "Give parcels"
+      "giveNow": "Give parcels",
+      "need": {
+        "never": "Never logged in",
+        "nothing": "No parcels",
+        "off": "Switched off"
+      }
     },
     "person": {
-      "off": "Switched off",
       "notFound": "Person not found",
       "parcels": "Parcels",
       "noParcels": "No parcels yet.",
@@ -454,7 +476,7 @@
     },
     "username": "Username",
     "password": "Password",
-    "passwordNote": "Shown only once. Give it face to face, never in a group.",
+    "passwordNote": "Shown only once. Give it face to face, never in a group. They choose their own password at the first login.",
     "dashboard": {
       "title": "Dashboard",
       "farms": "Farms",
@@ -505,7 +527,8 @@
       "cancelBody": "{{name}} sees “Cancelled by the Admin”. It stays in your list.",
       "photosNeeded": "Photos",
       "photosHint": "You can change this until a report is sent.",
-      "sent": "What was sent"
+      "sent": "What was sent",
+      "nobodyBody": "No Inspector can see all these parcels. Choose fewer, or give the farm to an Inspector first."
     },
     "save": "Save",
     "saved": "Saved.",
@@ -605,6 +628,14 @@
       "cancel_other": "Cancel them",
       "yes": "Take {{what}} away",
       "changed": "New requests arrived in the meantime. Try again."
+    },
+    "access": {
+      "title": "Who can see this farm",
+      "nobody": "Only the Admin. Open a person to give them this farm.",
+      "file": "Farm file",
+      "download": "Download the original KML",
+      "added": "Added {{date}}",
+      "noFile": "This farm has no file."
     }
   },
   "farms": {
@@ -683,7 +714,10 @@
       "over": "Farms you follow",
       "bad_zero": "No parcel has a problem",
       "bad_one": "{{count}} parcel is not healthy",
-      "bad_other": "{{count}} parcels are not healthy"
+      "bad_other": "{{count}} parcels are not healthy",
+      "suggestions_zero": "Nothing waits for the Admin",
+      "suggestions_one": "{{count}} is waiting for the Admin",
+      "suggestions_other": "{{count}} are waiting for the Admin"
     },
     "inspector": {
       "over": "Your visits",
@@ -704,7 +738,10 @@
       "requests_other": "{{count}} requests",
       "suggestions_zero": "No new suggestions",
       "suggestions_one": "{{count}} suggestion",
-      "suggestions_other": "{{count}} suggestions"
+      "suggestions_other": "{{count}} suggestions",
+      "things_zero": "Nothing waits for you",
+      "things_one": "{{count}} thing waits for you",
+      "things_other": "{{count}} things wait for you"
     },
     "welcome": "Welcome",
     "loading": "One moment…"
@@ -777,6 +814,173 @@
     "openRequests_other": "{{count}} open requests",
     "photosEach": "Photos in each square",
     "acceptAndAsk_one": "Accept and ask for {{count}} report",
-    "acceptAndAsk_other": "Accept and ask for {{count}} reports"
+    "acceptAndAsk_other": "Accept and ask for {{count}} reports",
+    "title": "Suggest a visit",
+    "tapSquares": "Tap the squares to visit",
+    "nextWhy": "Next: say why",
+    "why": "Why should someone go there?",
+    "whyHint": "The Admin reads this and decides.",
+    "send": "Send the suggestion",
+    "sent": "Suggestion sent",
+    "none": "No suggestions yet",
+    "noneBody": "Open a parcel and tap “Suggest a visit”.",
+    "reason": "The Admin’s reason",
+    "state": {
+      "waiting": "Waiting for the Admin",
+      "accepted": "Accepted: an Inspector goes",
+      "declined": "Declined"
+    }
+  },
+  "password": {
+    "change": "Change password",
+    "current": "Password you use now",
+    "new": "New password",
+    "again": "Write it again",
+    "hint": "At least {{count}} characters",
+    "short": "Too short: at least {{count}} characters",
+    "different": "The two are not the same",
+    "wrong": "This isn’t the password you use now",
+    "save": "Save the password",
+    "saved": "Password changed. Your other phones are logged out.",
+    "first": "First time here",
+    "chooseTitle": "Choose your own password",
+    "chooseBody": "Then only you know it.",
+    "saveAndGo": "Save and continue"
+  },
+  "welcome": {
+    "over": "Welcome",
+    "once": "You see this page once.",
+    "start": "Start",
+    "farm_owner": {
+      "title": "Your land, seen from space",
+      "what1": "See which parcel needs you",
+      "how1": "A satellite takes a new picture every few days. The parcel that needs you comes first.",
+      "what2": "Know what to do",
+      "how2": "The app shows the place on the map and says what to check there.",
+      "what3": "Tap “I did it”",
+      "how3": "We look again with the next pictures."
+    },
+    "moderator": {
+      "title": "Follow farms, find problems first",
+      "what1": "The worst comes first",
+      "how1": "Every farm and parcel is sorted by what needs attention.",
+      "what2": "Now, next week, and before",
+      "how2": "See measures, forecasts and the history of each parcel.",
+      "what3": "Suggest an inspection",
+      "how3": "Mark the squares and say why. The Admin decides."
+    },
+    "inspector": {
+      "title": "Visit, photograph, send",
+      "what1": "Go to the blue square",
+      "how1": "The map shows the square and how far it is.",
+      "what2": "Photograph what grows there",
+      "how2": "The camera opens when you are at the right place.",
+      "what3": "Say what you see and send",
+      "how3": "The Admin checks the report. You see the answer in your list."
+    },
+    "admin": {
+      "title": "You run the farms, people and reports",
+      "what1": "Add farms",
+      "how1": "From a KML file, with a check before saving.",
+      "what2": "Add people and give parcels",
+      "how2": "Only you decide who sees what.",
+      "what3": "Ask for reports and check them",
+      "how3": "Nothing is deleted: farms are archived and people are switched off."
+    }
+  },
+  "acted": {
+    "title": "Did the owners act?",
+    "none": "No alert yet",
+    "open": "Alert open since {{date}}",
+    "done": "Did it on {{date}}",
+    "better": "Better since {{date}}",
+    "reports": "Approved reports",
+    "approved": "Approved report",
+    "seen": "Seen: {{crop}}",
+    "cropSeen": "Crop seen",
+    "note": "Note"
+  },
+  "activity": {
+    "title": "Who changed what",
+    "last": "Last changes",
+    "seeAll": "See all",
+    "person": "Person",
+    "everyone": "Everyone",
+    "allFarms": "All farms",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "none": "Nothing here yet",
+    "locked": "Nobody can change this list.",
+    "what": {
+      "person_added": "Person added",
+      "person_on": "Person switched on",
+      "person_off": "Person switched off",
+      "person_changed": "Name or phone changed",
+      "password_made": "New password made",
+      "password_chosen": "Own password chosen",
+      "access_given": "Access given",
+      "access_taken": "Access taken away",
+      "farm_added": "Farm added",
+      "farm_renamed": "Farm renamed",
+      "farm_archived": "Farm archived",
+      "farm_restored": "Farm brought back",
+      "parcel_added": "Parcel added",
+      "parcel_renamed": "Parcel renamed",
+      "border_changed": "Border replaced",
+      "crop_changed": "Crop changed",
+      "crop_undone": "Crop change undone",
+      "reports_asked": "Reports asked",
+      "request_cancelled": "Request cancelled",
+      "requests_moved": "Requests given to another Inspector",
+      "report_approved": "Report approved",
+      "report_rejected": "Report rejected",
+      "suggestion_accepted": "Suggestion accepted",
+      "suggestion_declined": "Suggestion declined",
+      "sensor_added": "Sensor box added",
+      "sensor_key": "New key for a sensor box",
+      "sensor_on": "Sensor box switched on",
+      "sensor_off": "Sensor box switched off",
+      "sensor_renamed": "Sensor box renamed"
+    },
+    "short": "Activity"
+  },
+  "map": {
+    "name": "Map. Move it with the arrow keys, and use + and - to come closer or go away.",
+    "closer": "Zoom in",
+    "farther": "Zoom out"
+  },
+  "menu": {
+    "name": "Menu"
+  },
+  "offline": {
+    "web": "No internet. The web app can’t save changes until it is back."
+  },
+  "export": {
+    "excel": "Export to Excel",
+    "feddan": "Area in feddan",
+    "reason": "Main reason",
+    "picture": "Date of the picture"
+  },
+  "table": {
+    "sortUp": "Sort by {{column}}",
+    "sortDown": "Sort by {{column}}, the other way round",
+    "parcel": "Parcel",
+    "square": "Square",
+    "state": "State",
+    "score": "Score",
+    "crop": "Crop",
+    "area": "Area",
+    "asked": "Asked",
+    "farm": "Farm",
+    "inspector": "Inspector",
+    "person": "Person",
+    "sees": "Can see",
+    "lastLogin": "Last login",
+    "needs": "Needs help",
+    "added": "Added",
+    "change": "Change",
+    "who": "Who",
+    "where": "Where",
+    "when": "When"
   }
 }

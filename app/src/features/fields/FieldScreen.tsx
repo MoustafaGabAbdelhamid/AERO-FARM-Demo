@@ -45,7 +45,7 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
   const { t } = useTranslation();
   const router = useRouter();
   const panel = useRef<ComponentRef<typeof BottomSheet>>(null);
-  const { onLayout, inset } = usePanelInset();
+  const { onLayout, inset, endInset } = usePanelInset();
   const { data: squares = [], isError: squaresFailed, refetch: loadSquares } = useFieldSquares(field.id);
   const [selected, setSelected] = useState<FieldSquare | null>(null);
   const [tapped, setTapped] = useState(false); // the note is only for the first time
@@ -72,13 +72,14 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
           panel.current?.snapToIndex(1);
         }}
         bottomInset={inset}
+        endInset={endInset}
         frameOn={problemArea}
         showMe={showMe}
       />
       <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
       {/* The browser's drawing has no place to show yet. */}
       {Platform.OS === "web" ? null : <MapButton icon="gps" label={t("owner.myPlace")} side="end" onPress={() => void findMe()} />}
-      {!tapped && squares.length > 0 ? <MapNote icon="tapHint" text={t("field.tapHint")} bottom={inset} /> : null}
+      {!tapped && squares.length > 0 ? <MapNote icon="tapHint" text={t("field.tapHint")} bottom={inset} end={endInset} /> : null}
 
       <MapPanel ref={panel}>
         {selected ? <SquarePart square={selected} name={field.name} onClose={() => setSelected(null)} /> : <ParcelPart field={field} onRetrySquares={squaresFailed ? () => void loadSquares() : undefined} />}

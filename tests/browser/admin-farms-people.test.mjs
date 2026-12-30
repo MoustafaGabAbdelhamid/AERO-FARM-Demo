@@ -180,3 +180,19 @@ test("a sensor box: its key once, off, and never deleted", async () => {
   await page.getByText("Switched off").waitFor();
   assert.equal(await page.getByRole("button", { name: /delete/i }).count(), 0);
 });
+
+test("a farm's page says who can see it, marks parcels without an owner, and gives back the original file", async () => {
+  const { page } = await admin(`/admin/farm?id=${farm.green}`);
+  await page.getByText("Who can see this farm").waitFor();
+  await page.getByText("No farm owner yet").first().waitFor();
+  await page.getByRole("button", { name: /^Moderator 1/ }).click();
+  await readable(page, "moderator.one");
+  const boss = await login("admin.one");
+  const made = await boss.addFarm({ name: `مزرعة ${unique()}`, governorate: 1, kml, parcels: [{ name: "أرض", crop_id: null, geometry: { type: "Polygon", coordinates: [[[29.6, 22.3], [29.601, 22.3], [29.601, 22.301], [29.6, 22.301], [29.6, 22.3]]] } }] });
+  const own = await admin(`/admin/farm?id=${made}`);
+  const download = own.page.waitForEvent("download");
+  await own.page.getByRole("button", { name: /^Download the original KML/ }).click();
+  const chunks = [];
+  for await (const c of await (await download).createReadStream()) chunks.push(c);
+  assert.equal(Buffer.concat(chunks).toString("utf8"), kml);
+});

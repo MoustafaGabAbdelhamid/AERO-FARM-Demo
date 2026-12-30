@@ -247,6 +247,11 @@ admin.post("/farms/:id/restore", async (c) => {
   return c.body(null, 204);
 });
 
+/** Everybody who can see the farm. parcels null = the whole farm. */
+admin.get("/farms/:id/people", async (c) =>
+  c.json({ people: await as(c.var.person, (ask) => ask(`select person as id, name, name_en as "nameEn", role, parcels from public.farm_people($1)`, [id(c.req.param("id"))])) }),
+);
+
 /** The original file, as it was given. */
 admin.get("/farms/:id/kml", async (c) => {
   const [f] = await owner("select kml_path as path from public.farms where id = $1", [id(c.req.param("id"))]);
@@ -308,8 +313,9 @@ admin.patch("/parcels/:id", async (c) => {
 });
 
 async function changeCrop(ask: Ask, who: string, parcel: string, crop: number | null, report: string | null): Promise<"now" | "next"> {
+  const [was] = await ask("select crop_id from public.parcels where id = $1", [parcel]);
   const [r] = await ask("select private.change_crop($1, $2::smallint, $3, $4) as now", [parcel, crop, report, who]);
-  await log(ask, who, "crop_changed", { parcel, details: { to: crop, ...(report ? { report } : {}) } });
+  await log(ask, who, "crop_changed", { parcel, details: { from: was!.crop_id, to: crop, ...(report ? { report } : {}) } });
   return r!.now ? "now" : "next";
 }
 
@@ -352,7 +358,7 @@ admin.post("/crop-changes/:id/undo", async (c) => {
     await ask("update public.crop_changes set undone_at = now(), undone_by = $2 where id = $1", [change, c.var.person]);
     await ask("update public.parcels set crop_id = $2 where id = $1", [x.parcel_id, x.from_crop]);
     const [r] = await ask("select private.work_out_again($1) as now", [x.parcel_id]);
-    await log(ask, c.var.person, "crop_undone", { parcel: x.parcel_id, details: { to: x.from_crop } });
+    await log(ask, c.var.person, "crop_undone", { parcel: x.parcel_id, details: { from: x.to_crop, to: x.from_crop } });
     return r!.now ? "now" : "next";
   });
   return c.json({ result });
@@ -444,10 +450,12 @@ admin.post("/suggestions/:id", async (c) => {
 admin.post("/sensors", async (c) => {
   const b = await bodyOf(c);
   const [r] = await as(c.var.person, (ask) => ask(`select device_id as id, device_key as key from public.admin_create_device($1, $2)`, [b.id("parcel"), b.text("name", 60).trim()]));
+  await log(owner, c.var.person, "sensor_added", { parcel: b.id("parcel"), details: { name: b.text("name", 60).trim() } });
   return c.json(r!, 201);
 });
 admin.post("/sensors/:id/key", async (c) => {
   const [r] = await as(c.var.person, (ask) => ask("select public.admin_new_device_key($1) as key", [id(c.req.param("id"))]));
+  await sensorLog(c.var.person, "sensor_key", id(c.req.param("id")));
   return c.json({ key: r!.key });
 });
 admin.patch("/sensors/:id", async (c) => {
@@ -462,5 +470,10 @@ admin.patch("/sensors/:id", async (c) => {
       ]),
     ),
   );
+  await sensorLog(c.var.person, b.has("active") ? (b.yes("active") ? "sensor_on" : "sensor_off") : "sensor_renamed", id(c.req.param("id")));
   return c.body(null, 204);
 });
+async function sensorLog(who: string, what: string, sensor: string) {
+  const [s] = await owner("select parcel_id, name from public.devices where id = $1", [sensor]);
+  await log(owner, who, what, { parcel: s!.parcel_id, details: { name: s!.name } });
+}

@@ -30,3 +30,13 @@ export const dayAndTime = (iso: string, locale: string) =>
 export function isPast(isoDay: string, addDays: number, now = new Date()): boolean {
   return daysSince(isoDay, now) > addDays;
 }
+
+/** "9:45". */
+export const clock = (iso: string, locale: string) => new Date(iso).toLocaleTimeString(locale === "ar" ? "ar-EG" : "en-GB", { hour: "numeric", minute: "2-digit" });
+
+/** "Today", "Yesterday" or "28 December". */
+export function dayName(iso: string, locale: string, today: string, yesterday: string, now = new Date()): string {
+  const d = new Date(iso);
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / DAY_MS);
+  return days <= 0 ? today : days === 1 ? yesterday : d.toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "long" });
+}

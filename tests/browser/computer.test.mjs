@@ -1,0 +1,151 @@
+// The website in a window as wide as a computer's: the side menu, tables, and a map that can be moved.
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+
+import { build, onTop, open, readable } from "../lib/app.mjs";
+import { farm, parcel } from "../lib/names.mjs";
+
+let app;
+before(async () => {
+  if (!process.env.APP_IS_BUILT) build();
+  app = await open();
+});
+after(() => app?.close());
+
+async function computer(username, path, options) {
+  const window = await app.phone({ width: 1360, height: 860, ...options });
+  await window.logIn(username);
+  await window.page.getByRole("navigation", { name: options?.language === "ar" ? "القائمة" : "Menu" }).waitFor();
+  if (path) await window.go(path);
+  return window;
+}
+const menu = (page) => page.getByRole("navigation", { name: "Menu" });
+
+test("every role has its places in the side menu, with the numbers; a narrow window has the phone's menu", async () => {
+  const places = {
+    "owner.one": ["My farm", /^Alerts/, "Account"],
+    "moderator.one": ["Farms", "Suggestions", "Account"],
+    "inspector.one": [/^Reports, \d+$/, "Map", "Account"],
+    "admin.one": ["Dashboard", /^Reports to check/, "All requests", /^Suggestions/, "Farms", "People", "Sensor boxes", "Activity", "Account"],
+  };
+  for (const [who, names] of Object.entries(places)) {
+    const { page, close } = await computer(who);
+    const links = menu(page).getByRole("link");
+    assert.equal(await links.count(), names.length, who);
+    for (const name of names) await menu(page).getByRole("link", { name }).waitFor();
+    assert.equal(await page.getByRole("tab").filter({ visible: true }).count(), 0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("tab").first().waitFor();
+    assert.equal(await menu(page).count(), 0);
+    await close();
+  }
+});
+
+test("the menu shows where you are, works with the keyboard, and stands on the right in Arabic", async () => {
+  const { page } = await computer("admin.one");
+  assert.equal(await menu(page).locator("[aria-current=page]").getAttribute("aria-label"), "Dashboard");
+  await menu(page).getByRole("link", { name: "People" }).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/people$/);
+  assert.equal(await menu(page).locator("[aria-current=page]").getAttribute("aria-label"), "People");
+  await page.reload();
+  await readable(page, /people$/);
+  const arabic = await computer("admin.one", null, { language: "ar" });
+  assert.ok((await arabic.page.getByRole("navigation", { name: "القائمة" }).boundingBox()).x > 1000);
+});
+
+test("tables sort by a column, both ways, and a row opens with the keyboard", async () => {
+  const { page } = await computer("admin.one", "/people");
+  const names = async () => (await page.getByRole("row").evaluateAll((rows) => rows.slice(1).map((r) => r.getAttribute("aria-label")))).filter(Boolean);
+  await page.getByRole("button", { name: "Sort by Username" }).click();
+  const up = await names();
+  await page.getByRole("button", { name: "Sort by Username, the other way round" }).click();
+  assert.deepEqual(await names(), [...up].reverse());
+  await page.getByRole("row", { name: "Farm Owner 2" }).focus();
+  await page.keyboard.press("Enter");
+  await readable(page, "owner.two");
+});
+
+test("the people list shows who never logged in, who sees nothing and who is switched off", async () => {
+  const { page } = await computer("admin.one", "/people");
+  await page.getByRole("radio", { name: /^No parcels/ }).click();
+  await page.getByRole("row", { name: "Farm Owner 3" }).waitFor();
+  await page.getByRole("row", { name: "Farm Owner 1", exact: true }).waitFor({ state: "detached" });
+  await page.getByRole("radio", { name: /^Switched off/ }).click();
+  await page.getByRole("row", { name: "Farm Owner 4" }).waitFor();
+});
+
+test("a moderator's farm: a row marks the parcel on the map, a parcel on the map marks the row", async () => {
+  const { page } = await computer("moderator.one", `/farm?id=${farm.green}`);
+  const row = (name) => page.getByRole("row", { name });
+  await row("Long parcel").click();
+  assert.equal(await row("Long parcel").getAttribute("aria-selected"), "true");
+  assert.equal(await page.getByTestId(`shape-${parcel.long}`).getAttribute("stroke-width"), "5");
+  await page.getByTestId(`shape-${parcel.palm}`).click();
+  assert.equal(await row("Palm parcel").getAttribute("aria-selected"), "true");
+  await page.getByRole("radio", { name: /^Got worse/ }).click();
+  await row("Palm parcel").waitFor({ state: "detached" });
+  await row("Canal parcel").getByRole("link").click();
+  await page.waitForURL(new RegExp(parcel.canal));
+});
+
+test("the map can be dragged, zoomed and moved with keys; a drag is not a tap", async () => {
+  const { page } = await computer("moderator.one", `/field/${parcel.canal}`);
+  const map = onTop(page, page.getByRole("application"));
+  const first = page.locator("polygon").first();
+  await first.waitFor();
+  const box = await map.boundingBox();
+  const at = async () => (await first.boundingBox()).x;
+  const size = async () => (await first.boundingBox()).width;
+  const [x0, w0] = [await at(), await size()];
+  await page.mouse.move(box.x + 300, box.y + 400);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 420, box.y + 400, { steps: 6 });
+  await page.mouse.up();
+  assert.ok(Math.abs((await at()) - x0 - 120) < 3);
+  assert.equal(await page.getByText("This square").count(), 0);
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  assert.ok((await size()) > w0 * 1.8);
+  await page.mouse.wheel(0, 240);
+  await page.waitForTimeout(100);
+  assert.ok(Math.abs((await size()) - w0) < 1);
+  const before = await at();
+  await map.focus();
+  await page.keyboard.press("ArrowRight");
+  assert.ok((await at()) < before - 60);
+  await page.mouse.click(box.x + 420, box.y + 420);
+  await onTop(page, page.getByRole("button", { name: "Close", exact: true })).waitFor(); // a tap still opens the square
+});
+
+test("the farm's table goes to a file that Excel can read, in Arabic too, without phone numbers", async () => {
+  const { page } = await computer("moderator.one", `/farm?id=${farm.green}`, { language: "ar" });
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "تصدير إلى Excel" }).click();
+  const file = await waiting;
+  assert.match(file.suggestedFilename(), /^Green-Farm\.csv$/);
+  const parts = [];
+  for await (const p of await file.createReadStream()) parts.push(p);
+  const text = Buffer.concat(parts).toString("utf8");
+  assert.equal(text.charCodeAt(0), 0xfeff);
+  assert.match(text, /"أرض الترعة","قمح","4\.1","غير سليم"/);
+  assert.equal(text.trim().split("\r\n").length, 6);
+  assert.doesNotMatch(text, /010/);
+});
+
+test("an inspector on a computer reads the requests, and that reports are made on the phone", async () => {
+  const { page } = await computer("inspector.one");
+  await readable(page, "Reports are made on the phone");
+  await page.getByRole("row", { name: "Canal parcel" }).first().click();
+  await page.getByRole("button", { name: "Open the request" }).click();
+  await page.waitForURL(/\/inspect\//);
+  await onTop(page, page.getByText("Reports are made on the phone")).waitFor();
+  assert.equal(await page.getByRole("button", { name: /Take photo|Send report/ }).count(), 0);
+});
+
+test("when the internet is gone, a line says that nothing can be saved", async () => {
+  const { page } = await computer("owner.one");
+  await page.context().setOffline(true);
+  await readable(page, "No internet. The web app can’t save changes until it is back.");
+  await page.context().setOffline(false);
+  await page.getByText(/^No internet\. The web app/).waitFor({ state: "detached" });
+});

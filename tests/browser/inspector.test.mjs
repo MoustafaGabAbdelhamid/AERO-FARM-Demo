@@ -7,7 +7,7 @@ import { parcel } from "../lib/names.mjs";
 import { newRequest } from "../lib/requests.mjs";
 import { login } from "../lib/server.mjs";
 
-const PHOTO = fileURLToPath(new URL("../files/onion.jpg", import.meta.url));
+const PHOTO = fileURLToPath(new URL("../files/large.jpg", import.meta.url));
 let app;
 before(async () => {
   if (!process.env.APP_IS_BUILT) build();
@@ -60,7 +60,7 @@ test("far away, the steps after the first are locked and say why", async () => {
   const phone = await inspector([middle[0] + 0.002, middle[1]]);
   await phone.go(`/inspect/${id}`);
   await readable(phone.page, /^You are 2\d\d m from the blue square/);
-  await readable(phone.page, "The camera opens when you are at the right place.");
+  await phone.page.getByText("The camera opens when you are at the right place.").waitFor();
   assert.equal(await phone.page.getByRole("button", { name: /Take photo/ }).count(), 0);
 });
 
@@ -108,6 +108,25 @@ test("the whole visit: right place, photos, crop from big buttons, sent", async 
   const report = (await (await login("inspector.one")).reports()).find((r) => r.request === id);
   assert.equal(report.photos.length, 2);
   assert.equal(report.note, "Healthy plants");
+  // The camera's 3750 dots became 1600: enough to judge a crop, and quick on a weak signal.
+  const size = await page.evaluate(async (path) => {
+    const bitmap = await createImageBitmap(await (await fetch(`/api/v1/photos/${path}`)).blob());
+    return Math.max(bitmap.width, bitmap.height);
+  }, report.photos[0]);
+  assert.equal(size, 1600);
   await page.getByRole("button", { name: "Back to the list" }).click();
   await readable(page, /places? to visit$/);
+});
+
+test("while the request is open, the owners can be called; one without a number says so", async () => {
+  const { id, middle } = await request("canal", "waiting");
+  const phone = await inspector(middle);
+  await phone.go(`/inspect/${id}`);
+  await readable(phone.page, "Farm Owner 1");
+  await phone.page.getByText("Owner of this parcel. The phone number isn’t known.").waitFor();
+  assert.equal(await phone.page.getByRole("button", { name: "Call" }).count(), 1);
+  const done = await request("south", "approved");
+  await phone.go(`/inspect/${done.id}`);
+  await readable(phone.page, "Nothing more to do.");
+  assert.equal(await phone.page.getByText("Farm Owner 1").count(), 0);
 });

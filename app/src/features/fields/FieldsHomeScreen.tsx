@@ -8,6 +8,7 @@ import { AppText } from "@/components/AppText";
 import { Button, ButtonRow } from "@/components/Button";
 import { CloudsTag } from "@/components/CloudsTag";
 import { Icon } from "@/components/Icon";
+import { Columns } from "@/components/Columns";
 import { Card } from "@/components/List";
 import { Appear, Skeleton } from "@/components/Motion";
 import { MOST_WITH_SQUARES, ParcelPicture } from "@/components/ParcelPicture";
@@ -19,6 +20,7 @@ import { colors, radius, space } from "@/constants/theme";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
 import { groupFarms, type Farm } from "@/features/moderator/farms";
 import { isStale } from "@/lib/dates";
+import { useWide } from "@/lib/useWide";
 import { CAUSE_ICON, problemOf, todoSentence } from "./advice";
 import { LookFirst } from "./components/LookFirst";
 import { PictureDate } from "./components/PictureDate";
@@ -29,6 +31,7 @@ import type { Field } from "./types";
 export function FieldsHomeScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const wide = useWide();
   const { data: parcels = [], isPending, isError, refetch, isRefetching } = useFields(); // the worst first
   const farms = groupFarms(parcels);
   const open = (id: string, focus?: "problem") => router.push({ pathname: "/field/[id]", params: focus ? { id, focus } : { id } });
@@ -49,21 +52,29 @@ export function FieldsHomeScreen() {
       ) : parcels.length === 0 ? (
         <StateMessage icon="fields" title={t("home.emptyTitle")} body={t("home.emptyBody")} />
       ) : (
-        <>
-          <View style={{ gap: space.md }}>
-            {parcels.map((p, i) => (
-              <Appear key={p.id} index={i}>
-                <ParcelCard parcel={p} farmName={farms.length > 1 ? p.farmName : undefined} withSquares={parcels.length <= MOST_WITH_SQUARES} onOpen={(focus) => open(p.id, focus)} />
-              </Appear>
-            ))}
-          </View>
-          <AppText variant="section" accessibilityRole="header">
-            {t("owner.onMap")}
-          </AppText>
-          {farms.map((farm) => (
-            <FarmOnMap key={farm.id} farm={farm} named={farms.length > 1} onOpen={open} />
-          ))}
-        </>
+        <Columns
+          first={
+            <View style={{ gap: space.md }}>
+              {parcels.map((p, i) => (
+                <Appear key={p.id} index={i}>
+                  <ParcelCard parcel={p} farmName={farms.length > 1 ? p.farmName : undefined} withSquares={parcels.length <= MOST_WITH_SQUARES} onOpen={(focus) => open(p.id, focus)} />
+                </Appear>
+              ))}
+            </View>
+          }
+          second={
+            <>
+              {wide ? null : (
+                <AppText variant="section" accessibilityRole="header">
+                  {t("owner.onMap")}
+                </AppText>
+              )}
+              {farms.map((farm) => (
+                <FarmOnMap key={farm.id} farm={farm} named={farms.length > 1} onOpen={open} tall={wide} />
+              ))}
+            </>
+          }
+        />
       )}
     </RolePage>
   );
@@ -109,11 +120,11 @@ function ParcelCard({ parcel, farmName, withSquares, onOpen }: { parcel: Field; 
   );
 }
 
-function FarmOnMap({ farm, named, onOpen }: { farm: Farm; named: boolean; onOpen: (id: string) => void }) {
+function FarmOnMap({ farm, named, onOpen, tall }: { farm: Farm; named: boolean; onOpen: (id: string) => void; tall: boolean }) {
   return (
     <View style={{ gap: space.sm }}>
       {named ? <AppText variant="bodyStrong">{farm.name}</AppText> : null}
-      <View style={{ height: 280, borderRadius: radius.card, overflow: "hidden" }}>
+      <View style={{ height: tall ? 480 : 280, borderRadius: radius.card, overflow: "hidden" }}>
         <FarmMap parcels={farm.parcels.map((p) => ({ id: p.id, name: p.name, boundary: p.boundary, status: p.status.today }))} onPressParcel={onOpen} />
       </View>
     </View>

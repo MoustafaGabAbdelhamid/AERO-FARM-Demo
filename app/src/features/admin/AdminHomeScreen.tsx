@@ -9,10 +9,13 @@ import { AppText } from "@/components/AppText";
 import { Button, ButtonRow } from "@/components/Button";
 import { Icon, type IconName } from "@/components/Icon";
 import { Banner } from "@/components/Label";
+import { Lead, List, ListRow } from "@/components/List";
 import { colors, fonts, radius, space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
-import { shortDate } from "@/lib/dates";
+import { useSuggestions } from "@/features/moderator/suggestionsRepo";
+import { dayAndTime, shortDate } from "@/lib/dates";
+import { useActivity, useChangeText } from "./activity";
 import { AdminPage } from "./AdminPage";
 import { adminRepo } from "./adminRepo";
 
@@ -23,6 +26,10 @@ export function AdminHomeScreen() {
   const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms });
   const people = useQuery({ queryKey: ["admin", "people"], queryFn: adminRepo.people });
   const waiting = useQuery({ queryKey: ["inspections", "waiting"], queryFn: () => inspectionsRepo.list({ waitingOnly: true }) });
+  const suggestions = useSuggestions();
+  const suggested = (suggestions.data ?? []).filter((s) => s.state === "waiting").length;
+  const changes = useActivity().data?.slice(0, 3) ?? [];
+  const text = useChangeText();
   const warnings = useQuery({ queryKey: ["admin", "warnings"], queryFn: adminRepo.warnings }).data;
   // The people the admin manages: the admin account itself isn't counted, nor who is switched off.
   const managed = people.data?.filter((p) => p.role !== "admin" && p.isActive);
@@ -30,12 +37,13 @@ export function AdminHomeScreen() {
   return (
     <AdminPage
       over={profile?.full_name}
-      title={waiting.isPending ? t("top.loading") : waiting.isError ? t("admin.dashboard.title") : t("top.admin.reports", { count: waiting.data.length })}
+      title={waiting.isPending ? t("top.loading") : waiting.isError ? t("admin.dashboard.title") : t("top.admin.things", { count: waiting.data.length + suggested })}
       refreshing={farms.isRefetching}
       onRefresh={() => {
         void farms.refetch();
         void people.refetch();
         void waiting.refetch();
+        void suggestions.refetch();
       }}
     >
       {warnings?.backup.missing ? (
@@ -47,7 +55,10 @@ export function AdminHomeScreen() {
         </Banner>
       ))}
       <View style={{ gap: space.md }}>
-        <Tile icon="report" value={waiting.data?.length} label={t("admin.dashboard.toCheck")} attention={!!waiting.data?.length} href="/reports" />
+        <View style={{ flexDirection: "row", gap: space.md }}>
+          <Tile icon="report" value={waiting.data?.length} label={t("admin.dashboard.toCheck")} attention={!!waiting.data?.length} href="/reports?part=check" />
+          <Tile icon="note" value={suggestions.data && suggested} label={t("admin.reports.suggestions")} attention={suggested > 0} href="/reports?part=suggestions" />
+        </View>
         <View style={{ flexDirection: "row", gap: space.md }}>
           <Tile icon="fields" value={farms.data?.filter((f) => !f.archivedAt).length} label={t("admin.dashboard.farms")} href="/farms" />
           <Tile icon="people" value={managed?.length} label={t("admin.dashboard.people")} href="/people" />
@@ -61,6 +72,25 @@ export function AdminHomeScreen() {
         <Button label={t("admin.dashboard.addPerson")} icon="addPerson" kind="soft" onPress={() => router.push("/admin/person/new")} />
         <Button label={t("admin.dashboard.addFarm")} icon="addFarm" kind="soft" onPress={() => router.push("/admin/import")} />
       </ButtonRow>
+      <ButtonRow>
+        <Button label={t("admin.requests.askFor")} icon="camera" kind="soft" onPress={() => router.push("/admin/ask")} />
+        <Button label={t("admin.sensors.title")} icon="sensor" kind="soft" onPress={() => router.push("/admin/sensors")} />
+      </ButtonRow>
+      {changes.length > 0 ? (
+        <>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <AppText variant="section" accessibilityRole="header">
+              {t("activity.last")}
+            </AppText>
+            <Button label={t("activity.seeAll")} kind="quiet" small inline onPress={() => router.push("/admin/activity")} />
+          </View>
+          <List>
+            {changes.map((c) => (
+              <ListRow key={c.id} title={text(c)} sub={[c.who, ...c.about, dayAndTime(c.at, i18n.language)].filter(Boolean).join(" · ")} lead={<Lead icon={c.icon} tone={c.tone} />} />
+            ))}
+          </List>
+        </>
+      ) : null}
     </AdminPage>
   );
 }
@@ -75,7 +105,7 @@ function Tile({ icon, value, label, href, attention = false }: { icon: IconName;
       accessibilityRole="button"
       accessibilityLabel={`${number} ${label}`}
       style={({ pressed }) => ({
-        ...(attention ? null : { flex: 1 }),
+        flex: 1,
         flexDirection: "row",
         padding: space.lg,
         borderRadius: radius.card,

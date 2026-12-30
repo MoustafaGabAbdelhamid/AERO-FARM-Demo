@@ -4,7 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 
 import { api, ApiError, isOffline, whenLoggedOut } from "@/lib/api";
 import { keepLogin, savedLogin } from "@/lib/loginKey";
+import { both } from "@/lib/names";
 import { forgetPushToken, registerForPush } from "@/lib/push";
+import { useSettings } from "@/lib/settings";
 
 export type Role = "admin" | "moderator" | "farm_owner" | "inspector";
 export type Profile = {
@@ -12,13 +14,26 @@ export type Profile = {
   full_name: string;
   username: string;
   role: Role;
-  language: "en" | "ar";
+  language: "en" | "ar" | null; // null = never chosen
+  phone: string | null;
   is_active: boolean;
+  must_choose_password: boolean; // the admin made the password: the person chooses their own before anything else
+  seen_welcome: boolean;
 };
 
-type Me = { id: string; fullName: string; username: string; role: Role; language: "en" | "ar"; isActive: boolean };
+type Me = { id: string; fullName: string; nameEn: string | null; username: string; role: Role; language: "en" | "ar" | null; phone: string | null; isActive: boolean; mustChoosePassword: boolean; seenWelcome: boolean };
 const toProfile = (me: Me | null): Profile | null =>
-  me && { id: me.id, full_name: me.fullName, username: me.username, role: me.role, language: me.language, is_active: me.isActive };
+  me && {
+    id: me.id,
+    full_name: both(me.fullName, me.nameEn),
+    username: me.username,
+    role: me.role,
+    language: me.language,
+    phone: me.phone,
+    is_active: me.isActive,
+    must_choose_password: me.mustChoosePassword,
+    seen_welcome: me.seenWelcome,
+  };
 
 // The error words the login screen knows how to explain.
 export type LoginError = "bad_login" | "too_many_tries" | "no_profile" | "offline" | "server_error";
@@ -31,6 +46,10 @@ type Auth = {
   retryProfile: () => void;
   signIn: (username: string, password: string) => Promise<LoginError | null>;
   signOut: () => Promise<void>;
+  /** What a person changes about themselves. Throws when it couldn't be saved. */
+  changeMe: (what: { language?: "en" | "ar"; phone?: string | null; seenWelcome?: true }) => Promise<void>;
+  /** current: null when the admin just made the password. */
+  choosePassword: (current: string | null, password: string) => Promise<void>;
   lostProfile: boolean; // was logged out because the login has no profile any more
 };
 
@@ -40,6 +59,7 @@ const AuthContext = createContext<Auth | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const { language, setLanguage } = useSettings();
   const [session, setSession] = useState<{ id: string } | null>(null);
   const [ready, setReady] = useState(false);
   const person = useRef<string | null>(null); // whose data is loaded now
@@ -109,6 +129,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await leave();
       return "no_profile";
     }
+    // The language is the person's: a new phone follows it. The first phone tells it.
+    if (login.person.language) setLanguage(login.person.language);
+    else void api.patch("/me", { language }).catch(() => {});
     queryClient.setQueryData(["profile", login.id], toProfile(login.person));
     show(login.id);
     return null;
@@ -119,6 +142,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await api.post("/logout").catch(() => {});
     await keepLogin(null);
     show(null);
+  };
+  const changeMe: Auth["changeMe"] = async (what) => {
+    await api.patch("/me", what);
+    queryClient.setQueryData<Profile | null>(["profile", userId], (p) =>
+      p ? { ...p, ...(what.language ? { language: what.language } : null), ...("phone" in what ? { phone: what.phone ?? null } : null), ...(what.seenWelcome ? { seen_welcome: true } : null) } : p,
+    );
+  };
+  const choosePassword: Auth["choosePassword"] = async (current, password) => {
+    await api.post("/me/password", { current, password });
+    queryClient.setQueryData<Profile | null>(["profile", userId], (p) => (p ? { ...p, must_choose_password: false } : p));
+    // Until now this person could see nothing: load it all.
+    if (current === null) await queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "profile" });
   };
   const signOut = async () => {
     await forgetPushToken().catch(() => {});
@@ -135,6 +170,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         retryProfile: () => void refetch(),
         signIn,
         signOut,
+        changeMe,
+        choosePassword,
         lostProfile,
       }}
     >

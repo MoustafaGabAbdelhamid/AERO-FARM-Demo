@@ -223,6 +223,10 @@ const toArabicDigits = (text: string) =>
 export function shown(text: string): string {
   const arabic = i18n.language === "ar";
   // The admin's English is final: no word of it is converted again.
-  if (!arabic) return text.split(BOTH).map((part, i) => (i % 3 === 0 ? englishNames(part) : i % 3 === 2 ? part : "")).join("");
-  return toArabicDigits(text.replace(BOTH, "$1"));
+  if (!arabic) return englishOf(text);
+  return toArabicDigits(arabicOf(text));
 }
+
+/** Only the Arabic, or only the English, of a name: for files and file names. */
+export const arabicOf = (text: string) => text.replace(BOTH, "$1");
+export const englishOf = (text: string) => text.split(BOTH).map((part, i) => (i % 3 === 0 ? englishNames(part) : i % 3 === 2 ? part : "")).join("");

@@ -23,7 +23,7 @@ everyone.patch("/me", async (c) => {
   const b = await bodyOf(c);
   const language = b.has("language") ? b.text("language", 2) : null;
   if (language !== null && language !== "ar" && language !== "en") no(400, "bad_request");
-  changed(await as(c.var.person, (ask) => ask("select 1 as one where private.my_role() is not null")));
+  changed(await owner("select 1 as one from public.profiles where id = $1 and is_active", [c.var.person])); // also before the first password is chosen
   const phone = b.has("phone") ? b.textOrNull("phone", 20)?.trim() || null : null;
   if (phone && !/^\+?[\d ()-]{6,20}$/.test(phone)) no(400, "bad_phone");
   await owner(
@@ -56,7 +56,7 @@ everyone.get("/lists", async (c) =>
 const roleOf = async (ask: Ask): Promise<string | null> => (await ask("select private.my_role() as role"))[0]!.role;
 
 const STATE = `json_build_object('when', x.horizon, 'state', x.status, 'cause', x.main_cause, 'score', x.score, 'vegetation', x.vegetation, 'chlorophyll', x.chlorophyll,
-  'water', x.water, 'salinity', x.salinity, 'picture', coalesce(x.picture_date, x.week_start), 'source', x.source)`;
+  'water', x.water, 'salinity', x.salinity, 'picture', coalesce(x.picture_date, x.week_start), 'source', x.source, 'worse', x.worse)`;
 
 /**
  * The parcels a person sees, each with what that person may know:
@@ -130,7 +130,7 @@ everyone.get("/farms", async (c) =>
   c.json({
     farms: await as(c.var.person, (ask) =>
       ask(
-        `select f.id, f.name, f.name_en as "nameEn", f.archived_at as "archivedAt", g.name_en as "governorateEn", g.name_ar as "governorateAr", count(p.id)::int as parcels, coalesce(sum(p.area_feddan), 0) as "areaFeddan"
+        `select f.id, f.name, f.name_en as "nameEn", f.archived_at as "archivedAt", f.created_at as "createdAt", g.name_en as "governorateEn", g.name_ar as "governorateAr", count(p.id)::int as parcels, coalesce(sum(p.area_feddan), 0) as "areaFeddan"
          from public.farms f left join public.governorates g on g.id = f.governorate_id left join public.parcels p on p.farm_id = f.id
          group by f.id, g.id order by f.name`,
       ),
@@ -146,7 +146,7 @@ everyone.get("/farms/:id/owners", async (c) =>
 everyone.get("/people", async (c) =>
   c.json({
     people: await as(c.var.person, (ask) =>
-      ask(`select id, full_name as "fullName", name_en as "nameEn", username, role, phone, is_active as "isActive", created_at as "createdAt" from public.profiles order by full_name`),
+      ask(`select id, full_name as "fullName", name_en as "nameEn", username, role, phone, is_active as "isActive", created_at as "createdAt", last_login_at as "lastLogin", must_choose_password as "mustChoosePassword" from public.profiles order by full_name`),
     ),
   }),
 );

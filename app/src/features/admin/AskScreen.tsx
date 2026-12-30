@@ -11,37 +11,37 @@ import { BottomBar } from "@/components/BottomBar";
 import { Button, IconButton } from "@/components/Button";
 import { ChoiceChips, Stepper } from "@/components/Form";
 import { Banner } from "@/components/Label";
-import { Lead, List, ListRow } from "@/components/List";
+import { ChoiceMark, List, ListRow } from "@/components/List";
 import { LoadingScreen } from "@/components/Motion";
 import { showToast } from "@/components/Popup";
 import { StateLegend } from "@/components/StateLegend";
 import { StateMessage } from "@/components/StateMessage";
 import { StatusChip } from "@/components/StatusChip";
-import { NEEDS_REPORT } from "@/constants/labels";
-import { colors, mapStyle, space } from "@/constants/theme";
-import { FieldMap } from "@/features/fields/components/FieldMap";
-import { useFields, useFieldSquares } from "@/features/fields/hooks";
+import { colors, space } from "@/constants/theme";
+import { useFields } from "@/features/fields/hooks";
 import type { Field, FieldSquare } from "@/features/fields/types";
-import { isOpen } from "@/features/inspector/requestStyle";
-import { inspectionsRepo, type ReportRequest } from "@/features/inspector/inspectionsRepo";
+import { SquarePicker } from "@/features/fields/components/SquarePicker";
+import { isOpen, isToDo } from "@/features/inspector/requestStyle";
+import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
 import { groupFarms } from "@/features/moderator/farms";
 import { adminRepo } from "./adminRepo";
-import { useRequestsOf } from "./InspectorRequests";
+import { useAllRequests } from "./ReportsScreen";
 import { shown } from "@/lib/names";
 
 type Pick = { parcel: Field; square: FieldSquare; photos: number };
 const USUAL_PHOTOS = 3;
 const MAX_PHOTOS = 10;
 
-export function AskScreen({ inspectorId }: { inspectorId: string }) {
+export function AskScreen({ inspectorId }: { inspectorId?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
   const people = useQuery({ queryKey: ["admin", "people"], queryFn: adminRepo.people });
-  const access = useQuery({ queryKey: ["admin", "assignments", inspectorId], queryFn: () => adminRepo.assignments(inspectorId) });
+  const access = useQuery({ queryKey: ["admin", "assignments", inspectorId], queryFn: () => adminRepo.assignments(inspectorId!), enabled: !!inspectorId });
   const fields = useFields();
-  const requests = useRequestsOf(inspectorId);
+  const requests = useAllRequests();
+  const [chosen, setChosen] = useState<string | null>(inspectorId ?? null);
   const [farmId, setFarmId] = useState<string | null>(null);
   const [parcelId, setParcelId] = useState<string | null>(null); // the parcel whose squares are open
   const [picks, setPicks] = useState<Pick[]>([]);
@@ -49,17 +49,31 @@ export function AskScreen({ inspectorId }: { inspectorId: string }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  if (people.isPending || access.isPending || fields.isPending || requests.isPending) return <LoadingScreen map />;
+  const pickedParcels = [...new Set(picks.map((p) => p.parcel.id))].sort();
+  // Who may go to every chosen parcel?
+  const who = useQuery({
+    queryKey: ["admin", "canVisit", ...pickedParcels],
+    enabled: step === "photos",
+    queryFn: async () => {
+      const lists = await Promise.all(pickedParcels.map(adminRepo.whoCanVisit));
+      return (lists[0] ?? []).filter((p) => lists.every((l) => l.some((x) => x.id === p.id)));
+    },
+  });
+
+  if (people.isPending || (inspectorId && access.isPending) || fields.isPending || requests.isPending) return <LoadingScreen map />;
   const inspector = people.data?.find((p) => p.id === inspectorId);
-  if (people.isError || access.isError || fields.isError || requests.isError || !inspector)
+  if (people.isError || access.isError || fields.isError || requests.isError || (inspectorId && !inspector))
     return <StateMessage icon="offline" title={t("admin.loadError")} body={t("admin.loadErrorBody")} />;
 
-  // Whole farms given to the inspector, and single parcels.
-  const reachable = fields.data.filter((f) => access.data.some((a) => (a.parcelId ? a.parcelId === f.id : a.farmId === f.farmId)));
+  // Whole farms given to the inspector, and single parcels. Without an inspector yet: everything.
+  const reachable = fields.data.filter((f) => !inspectorId || access.data?.some((a) => (a.parcelId ? a.parcelId === f.id : a.farmId === f.farmId)));
+  // Squares that this inspector is already asked for (without one: that anybody is) can't be asked again.
+  const asked = requests.data.filter((r) => isOpen(r) && (!inspectorId || r.inspectorId === inspectorId));
+  const goes = who.data?.find((p) => p.id === chosen)?.id ?? (who.data?.length === 1 ? who.data[0].id : null);
   const farms = groupFarms(fields.data).filter((farm) => farm.parcels.some((p) => reachable.includes(p)));
   const farm = farms.find((f) => f.id === farmId) ?? farms[0];
   const parcel = reachable.find((p) => p.id === parcelId);
-  if (!farm) return <StateMessage icon="fields" title="" body={t("admin.requests.noAccess")} />;
+  if (!farm) return <StateMessage icon="fields" title="" body={t(inspectorId ? "admin.requests.noAccess" : "admin.farms.emptyBody")} />;
 
   const toggle = (p: Field, square: FieldSquare) =>
     setPicks((list) => {
@@ -68,17 +82,18 @@ export function AskScreen({ inspectorId }: { inspectorId: string }) {
     });
 
   const ask = async () => {
+    if (!goes) return;
     setBusy(true);
     setFailed(false);
     try {
       const made = await inspectionsRepo.requestReports(
-        inspectorId,
+        goes,
         picks.map((p) => ({ parcelId: p.parcel.id, x: p.square.x, y: p.square.y, photos: p.photos })),
       );
       await queryClient.invalidateQueries({ queryKey: ["requests"] });
       showToast({ text: t("admin.requests.made", { count: made }) });
       if (router.canGoBack()) router.back();
-      else router.replace({ pathname: "/admin/person/[id]", params: { id: inspectorId } });
+      else router.replace("/reports");
     } catch {
       setFailed(true);
       setBusy(false);
@@ -93,9 +108,25 @@ export function AskScreen({ inspectorId }: { inspectorId: string }) {
           <AppText variant="section" accessibilityRole="header">
             {t("admin.requests.who")}
           </AppText>
-          <List>
-            <ListRow title={inspector.fullName} sub={t(`account.role.${inspector.role}`)} lead={<Lead icon="account" />} />
-          </List>
+          {who.isError ? (
+            <Banner tone="danger" title={t("admin.loadError")} body={t("admin.loadErrorBody")} />
+          ) : who.data?.length === 0 ? (
+            <Banner tone="warning" title={t("suggest.nobody")} body={t("admin.requests.nobodyBody")} />
+          ) : (
+            <List>
+              {(who.data ?? []).map((p) => (
+                <ListRow
+                  key={p.id}
+                  role="radio"
+                  title={p.name}
+                  sub={t("suggest.openRequests", { count: requests.data.filter((r) => r.inspectorId === p.id && isToDo(r)).length })}
+                  lead={<ChoiceMark on={goes === p.id} one />}
+                  selected={goes === p.id}
+                  onPress={() => setChosen(p.id)}
+                />
+              ))}
+            </List>
+          )}
           <AppText variant="section" accessibilityRole="header">
             {t("admin.requests.howMany")}
           </AppText>
@@ -124,7 +155,7 @@ export function AskScreen({ inspectorId }: { inspectorId: string }) {
         </ScrollView>
         <BottomBar>
           <Button label={t("common.goBack")} kind="secondary" onPress={() => setStep("squares")} />
-          <Button label={t("admin.requests.ask", { count: picks.length })} icon="send" onPress={() => void ask()} disabled={busy || picks.length === 0} />
+          <Button label={t("admin.requests.ask", { count: picks.length })} icon="send" onPress={() => void ask()} disabled={busy || !goes || picks.length === 0} />
         </BottomBar>
       </View>
     );
@@ -134,11 +165,11 @@ export function AskScreen({ inspectorId }: { inspectorId: string }) {
       <Stack.Screen options={{ title: t("admin.requests.askFor") }} />
       <View style={{ flex: 1, minHeight: 240 }}>
         {parcel ? (
-          <SquareMap
+          <SquarePicker
             key={parcel.id}
             parcel={parcel}
             picked={picks.filter((p) => p.parcel.id === parcel.id).map((p) => p.square)}
-            asked={requests.data.filter((r) => r.parcelId === parcel.id && isOpen(r))}
+            asked={asked.filter((r) => r.parcelId === parcel.id)}
             onToggle={(square) => toggle(parcel, square)}
           />
         ) : (
@@ -166,35 +197,12 @@ export function AskScreen({ inspectorId }: { inspectorId: string }) {
           </AppText>
         </View>
         {parcel ? <Button label={t("admin.requests.backToFarm")} icon="fields" kind="soft" small inline onPress={() => setParcelId(null)} /> : null}
-        {parcel && requests.data.some((r) => r.parcelId === parcel.id && isOpen(r)) ? <AppText variant="caption">{t("admin.requests.asked")}</AppText> : null}
+        {parcel && asked.some((r) => r.parcelId === parcel.id) ? <AppText variant="caption">{t("admin.requests.asked")}</AppText> : null}
         <StateLegend />
       </View>
       <BottomBar>
         <Button label={t("admin.requests.next")} onPress={() => setStep("photos")} disabled={picks.length === 0} />
       </BottomBar>
     </View>
-  );
-}
-
-/** One parcel's 10 m squares in their colours. The chosen ones are blue; those already asked can't be chosen. */
-function SquareMap({ parcel, picked, asked, onToggle }: { parcel: Field; picked: FieldSquare[]; asked: ReportRequest[]; onToggle: (sq: FieldSquare) => void }) {
-  const { t } = useTranslation();
-  const squares = useFieldSquares(parcel.id);
-  if (squares.isPending) return <LoadingScreen map />;
-  if (squares.isError) return <StateMessage icon="offline" title={t("admin.loadError")} body={t("admin.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void squares.refetch()} />;
-  if (squares.data.length === 0) return <StateMessage icon="oldData" title="" body={t("admin.requests.noSquares")} />;
-  const taken = new Set(asked.map((r) => r.squareKey));
-  return (
-    <FieldMap
-      field={parcel}
-      squares={squares.data}
-      selected={null}
-      onSelect={(sq) => (sq && !taken.has(sq.key) ? onToggle(sq) : undefined)}
-      bottomInset={0}
-      marks={[
-        ...asked.flatMap((r) => (r.square ? [{ key: r.id, corners: r.square, color: mapStyle.asked }] : [])),
-        ...picked.map((sq) => ({ key: sq.key, corners: sq.corners, color: NEEDS_REPORT.solid })),
-      ]}
-    />
   );
 }

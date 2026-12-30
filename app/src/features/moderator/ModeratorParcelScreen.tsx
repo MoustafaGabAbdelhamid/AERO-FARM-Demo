@@ -20,6 +20,7 @@ import { StateMessage } from "@/components/StateMessage";
 import { StatusChip } from "@/components/StatusChip";
 import { needsAttention, STATUS, stateOf, type Status } from "@/constants/labels";
 import { colors, fonts, radius, space } from "@/constants/theme";
+import { useAuth } from "@/features/auth/authStore";
 import { CAUSE_ICON } from "@/features/fields/advice";
 import { FieldMap } from "@/features/fields/components/FieldMap";
 import { PictureDate } from "@/features/fields/components/PictureDate";
@@ -27,10 +28,10 @@ import { useField, useFieldHistory, useFieldSquares } from "@/features/fields/ho
 import { PERIOD_OFFSET_DAYS, PERIODS, type Cause, type Field, type FieldSquare, type Health, type Period } from "@/features/fields/types";
 import { isPast, shortDate } from "@/lib/dates";
 import { MeasureBars } from "./components/MeasureBars";
+import { OwnersAndReports } from "./components/OwnersAndReports";
 import { TrialNote } from "./components/TrialNote";
 import { feddan } from "./farms";
 import { dayOf } from "./scoreTrend";
-import { useParcelOwners } from "./useParcelOwners";
 
 const NO_SQUARES: FieldSquare[] = [];
 
@@ -48,13 +49,13 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const panel = useRef<ComponentRef<typeof BottomSheet>>(null);
-  const { onLayout, inset } = usePanelInset();
+  const { onLayout, inset, endInset } = usePanelInset();
   const [period, setPeriod] = useState<Period>("today");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [tapped, setTapped] = useState(false); // the note is only for the first time
   const { data: squares = NO_SQUARES, isError: squaresFailed, refetch: loadSquares } = useFieldSquares(field.id, runId);
   const { data: history } = useFieldHistory(field.id);
-  const owners = useParcelOwners(field.farmId).data;
+  const isModerator = useAuth().profile?.role === "moderator";
   const past = !!runId;
   const week = past ? history?.find((w) => w.runId === runId) : undefined;
 
@@ -80,9 +81,10 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
           panel.current?.snapToIndex(1);
         }}
         bottomInset={inset}
+        endInset={endInset}
       />
       <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
-      {!tapped && squares.length > 0 ? <MapNote icon="tapHint" text={t("moderator.tapHint")} bottom={inset} /> : null}
+      {!tapped && squares.length > 0 ? <MapNote icon="tapHint" text={t("moderator.tapHint")} bottom={inset} end={endInset} /> : null}
 
       <MapPanel ref={panel}>
         {selected ? (
@@ -118,6 +120,7 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
             </View>
             {past ? null : (
               <ButtonRow>
+                {isModerator && squares.length > 0 ? <Button label={t("suggest.title")} icon="report" onPress={() => router.push({ pathname: "/suggest", params: { id: field.id } })} /> : null}
                 <Button label={t("moderator.historyButton")} icon="history" kind="secondary" onPress={() => router.push({ pathname: "/history", params: { id: field.id } })} />
               </ButtonRow>
             )}
@@ -137,12 +140,7 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
               </Part>
             ) : null}
             {squares.length > 0 ? <StateLegend /> : null}
-            {owners ? (
-              <View style={{ gap: 2 }}>
-                <AppText variant="bodyStrong">{t("moderator.owners")}</AppText>
-                <AppText variant="secondary">{owners.get(field.id)?.join(" · ") ?? t("moderator.noOwner")}</AppText>
-              </View>
-            ) : null}
+            {past ? null : <OwnersAndReports parcelId={field.id} />}
           </>
         )}
         <TrialNote parcels={[field]} />

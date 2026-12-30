@@ -112,7 +112,7 @@ export function connect(copy, Refused) {
       renameFarm: async (id, name) => ask("PATCH", `/admin/farms/${id}`, { name }),
       changeCrop: async (parcel, crop) => ask("PATCH", `/admin/parcels/${parcel}`, { crop }),
       nameInEnglish: async (kind, id, nameEn) => ask("PATCH", `/admin/${kind}/${id}`, { nameEn }),
-      addFarm: async ({ name, governorate, parcels }) => (await ask("POST", "/admin/farms", { name, governorate, parcels })).farm,
+      addFarm: async ({ name, governorate, parcels, kml }) => (await ask("POST", "/admin/farms", { name, governorate, parcels, kml })).farm,
       askForReports: async (inspector, squares) => (await ask("POST", "/admin/requests", { inspector, squares })).made,
       cancelRequest: async (id) => ask("POST", `/admin/requests/${id}/cancel`),
       review: async (report, approve, reason = null) => ask("POST", `/admin/reports/${report}/review`, { approve, reason }),

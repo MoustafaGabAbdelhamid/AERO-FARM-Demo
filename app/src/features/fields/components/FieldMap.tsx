@@ -17,6 +17,7 @@ type Props = {
   selected: FieldSquare | null;
   onSelect: (square: FieldSquare | null) => void;
   bottomInset: number; // space covered by the details panel, so the field is framed above it
+  endInset?: number; // only in the browser
   frameOn?: LatLng[]; // points to zoom to (default: the whole field)
   marks?: MapMark[]; // squares that stand out: chosen ones, or where the inspector must go
   showMe?: boolean; // the person's own position as a dot

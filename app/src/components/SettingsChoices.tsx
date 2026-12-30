@@ -6,13 +6,16 @@ import { useSettings, type ThemeChoice } from "@/lib/settings";
 import { Segments } from "./Form";
 
 /** Each language is named in its own words, and the order never changes. */
-export function LanguageChoice({ label }: { label?: string }) {
+export function LanguageChoice({ label, onChosen }: { label?: string; onChosen?: (l: Lang) => void }) {
   const { language, setLanguage } = useSettings();
   return (
     <Segments<Lang>
       label={label}
       value={language}
-      onChange={setLanguage}
+      onChange={(l) => {
+        setLanguage(l);
+        onChosen?.(l);
+      }}
       choices={[
         { value: "en", label: "English", raw: true },
         { value: "ar", label: "العربية", raw: true },

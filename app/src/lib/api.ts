@@ -82,5 +82,11 @@ export const api = {
   remove: <T = void>(path: string, body: unknown = {}, long = false) => ask<T>("DELETE", path, { body, long }),
   upload: <T>(path: string, bytes: Uint8Array) => ask<T>("PUT", path, { bytes }),
   /** A private file, for <Image>: the phone must show its key, the browser sends its cookie by itself. */
+  text: async (path: string) => {
+    const answer = await fetch(BASE + path, { headers: await headers(), credentials: "same-origin" }).catch(() => null);
+    if (!answer) throw new ApiError(0, "offline");
+    if (!answer.ok) throw new ApiError(answer.status, "not_found");
+    return answer.text();
+  },
   file: async (path: string) => ({ uri: BASE + path, headers: await headers() }),
 };

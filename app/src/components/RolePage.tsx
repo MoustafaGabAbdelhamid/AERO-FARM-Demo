@@ -9,6 +9,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { colors, space } from "@/constants/theme";
 import { useSettings } from "@/lib/settings";
+import { useWide } from "@/lib/useWide";
 import { AppText } from "./AppText";
 import { FormScroll } from "./FormScroll";
 
@@ -18,14 +19,32 @@ type Props = {
   sub?: string;
   end?: ReactNode; // a button in the corner
   action?: ReactNode; // a button under the sentence
+  wideActions?: ReactNode; // buttons beside the title, on a computer
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
 };
 
-export function RolePage({ over, title, sub, end, action, children, refreshing = false, onRefresh }: Props) {
+export function RolePage({ over, title, sub, end, action, wideActions, children, refreshing = false, onRefresh }: Props) {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
+  const wide = useWide();
+  if (wide)
+    return (
+      <FormScroll style={{ backgroundColor: colors.page }} contentContainerStyle={{ width: "100%", maxWidth: 1240, padding: space.xxl, gap: space.xl }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: space.lg }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 260 }}>
+            {over ? <AppText variant="secondary">{over}</AppText> : null}
+            <AppText accessibilityRole="header" variant="title" style={{ fontSize: 30 }}>
+              {title}
+            </AppText>
+            {sub ? <AppText variant="secondary">{sub}</AppText> : null}
+          </View>
+          {wideActions ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>{wideActions}</View> : null}
+        </View>
+        {children}
+      </FormScroll>
+    );
   return (
     <View style={{ flex: 1, backgroundColor: colors.page }}>
       {focused ? <StatusBar style="light" /> : null}

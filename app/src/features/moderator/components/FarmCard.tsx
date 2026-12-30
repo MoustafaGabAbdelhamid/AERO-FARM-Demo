@@ -17,6 +17,7 @@ export function FarmCard({ farm }: { farm: Farm }) {
   const router = useRouter();
   const bad = badParcels(farm.parcels, "today");
   const picture = newestPicture(farm.parcels);
+  const worse = farm.parcels.filter((p) => p.worse).length; // a cloudy week changes no state, so it never counts
   return (
     <Pressable
       onPress={() => router.push({ pathname: "/farm", params: { id: farm.id } })}
@@ -47,6 +48,7 @@ export function FarmCard({ farm }: { farm: Farm }) {
           ) : (
             <Tag tone="success" icon="healthy" text={t("moderator.allFine")} />
           )}
+          {worse > 0 ? <Tag tone="danger" icon="less" text={t("moderator.gotWorse", { count: worse })} /> : null}
           <CloudsTag clouds={farm.parcels.some((p) => p.clouds)} />
           <PictureDate day={picture} />
         </>

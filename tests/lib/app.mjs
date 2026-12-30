@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 import { onlyLocal } from "./address.mjs";
+import { sql } from "./copy-ours.mjs";
 import { running } from "./copy.mjs";
 import { PASSWORD } from "../made-up/data.mjs";
 
@@ -64,6 +65,7 @@ export async function open() {
       await context.route("**/*", (route) => {
         const url = new URL(route.request().url());
         if (url.hostname === "127.0.0.1" || ["data:", "blob:"].includes(url.protocol)) return route.continue();
+        if (url.hostname === "services.arcgisonline.com") return process.env.AF_TILES ? route.continue() : route.abort(); // the pictures of the map: not needed here
         outside.push(url.hostname);
         return route.abort();
       });
@@ -78,7 +80,9 @@ export async function open() {
           await page.goto(base + path);
           await page.evaluate(() => document.fonts.ready);
         },
-        logIn: async (username, password = PASSWORD) => {
+        /** As a person who has used the app before, on a phone of any language. firstTime: exactly as the person is. */
+        logIn: async (username, password = PASSWORD, { firstTime = false } = {}) => {
+          if (!firstTime) sql(`update public.profiles set language = null, seen_welcome = true where username = '${username}'`);
           await page.goto(`${base}/login`);
           await page.locator("input").nth(0).fill(username);
           await page.locator("input").nth(1).fill(password);

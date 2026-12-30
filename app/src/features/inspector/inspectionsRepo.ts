@@ -114,6 +114,10 @@ export const inspectionsRepo = {
   /** A private photo, for <Image>. */
   photo: (path: string) => api.file(`/photos/${path}`),
 
+  /** The parcel's owners and their numbers, while the request is open. */
+  owners: async (requestId: string): Promise<{ name: string; phone: string | null }[]> =>
+    (await api.get<{ owners: { name: string; nameEn: string | null; phone: string | null }[] }>(`/requests/${requestId}/owners`)).owners.map((o) => ({ name: both(o.name, o.nameEn), phone: o.phone })),
+
   async checkSpot(requestId: string, lat: number, lng: number, accuracyM: number): Promise<SpotCheck | null> {
     const { place } = await api.post<{ place: { distance: number; allowed: number; ok: boolean } | null }>(`/requests/${requestId}/place`, { lat, lng, accuracy: accuracyM });
     return place && { distanceM: place.distance, allowedM: place.allowed, ok: place.ok };

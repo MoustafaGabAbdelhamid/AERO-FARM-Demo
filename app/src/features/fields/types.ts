@@ -47,6 +47,7 @@ export type Field = {
   problems: Record<Period, Cause | undefined>; // main reason of the problem; absent when healthy or unknown
   health?: Health; // the numbers of the latest picture
   updatedAt: string; // date of the satellite image the status comes from (YYYY-MM-DD)
+  worse?: boolean; // worse than on the clear picture before this one (moderators and the admin)
   clouds?: boolean; // a newer picture exists, but clouds covered the parcel: the state is the last clear one
   isTrialModel?: boolean; // a real picture, judged by the stand-in model (not the final one)
 };

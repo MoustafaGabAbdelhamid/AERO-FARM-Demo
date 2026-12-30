@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/Motion";
 import { Thumbnail } from "@/components/Photo";
 import { Sheet, showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
+import { Table } from "@/components/Table";
 import { fonts, space } from "@/constants/theme";
 import { useFields } from "@/features/fields/hooks";
 import { useCrops } from "@/features/inspector/hooks";
@@ -21,6 +22,8 @@ import { inspectionsRepo, REQUEST_STATUSES, type RequestStatus } from "@/feature
 import { StatusLabel } from "@/features/inspector/StatusLabel";
 import { suggestionsRepo, useSuggestions, type Suggestion } from "@/features/moderator/suggestionsRepo";
 import { dayAndTime, shortDate } from "@/lib/dates";
+import { shown } from "@/lib/names";
+import { useWide } from "@/lib/useWide";
 import { AdminPage } from "./AdminPage";
 import { otherCrop, useReports, waitsForAdmin } from "./reports";
 
@@ -30,6 +33,7 @@ export const useAllRequests = () => useQuery({ queryKey: ["requests", "all"], qu
 
 export function ReportsScreen() {
   const { t } = useTranslation();
+  const wide = useWide();
   const router = useRouter();
   const { part: asked } = useLocalSearchParams<{ part?: string }>();
   const part: Part = PARTS.find((p) => p === asked) ?? "check";
@@ -56,8 +60,9 @@ export function ReportsScreen() {
       }
       refreshing={list.isRefetching}
       onRefresh={() => void list.refetch()}
+      wideActions={<Button label={t("admin.requests.askFor")} icon="camera" small inline onPress={() => router.push("/admin/ask")} />}
     >
-      <Segments value={part} onChange={(p) => router.setParams({ part: p })} choices={PARTS.map((p) => ({ value: p, label: t(`admin.reports.${p}`) }))} />
+      {wide ? null : <Segments value={part} onChange={(p) => router.setParams({ part: p })} choices={PARTS.map((p) => ({ value: p, label: t(`admin.reports.${p}`) }))} />}
       {list.isPending ? (
         <Skeleton height={200} />
       ) : list.isError ? (
@@ -97,6 +102,7 @@ function ToCheck() {
 }
 
 function Requests() {
+  const wide = useWide();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const [state, setState] = useState<RequestStatus | "all">("all");
@@ -112,6 +118,23 @@ function Requests() {
         onChange={setState}
         choices={[{ value: "all" as const, label: `${t("admin.photos.all")} ${requests.length}` }, ...REQUEST_STATUSES.filter((s) => count(s) > 0 || s === state).map((s) => ({ value: s, label: `${t(`admin.requests.state.${s}`)} ${count(s)}` }))]}
       />
+      {wide ? (
+        <Table
+          rows={listed}
+          keyOf={(r) => r.id}
+          nameOf={(r) => shown(r.parcelName)}
+          onOpen={(r) => router.push({ pathname: "/admin/request/[id]", params: { id: r.id } })}
+          start={{ key: "asked", down: true }}
+          columns={[
+            { key: "parcel", title: t("table.parcel"), width: 1.3, sort: (r) => shown(r.parcelName), cell: (r) => <AppText variant="bodyStrong">{r.parcelName}</AppText> },
+            { key: "farm", title: t("table.farm"), width: 1.3, sort: (r) => shown(r.farmName), cell: (r) => r.farmName },
+            { key: "inspector", title: t("table.inspector"), width: 1.2, sort: (r) => shown(r.inspectorName ?? ""), cell: (r) => r.inspectorName ?? "" },
+            { key: "photos", title: t("admin.requests.photosNeeded"), width: 0.6, sort: (r) => r.photosNeeded, cell: (r) => r.photosNeeded },
+            { key: "asked", title: t("table.asked"), width: 0.8, sort: (r) => r.requestedAt, cell: (r) => shortDate(r.requestedAt.slice(0, 10), 0, i18n.language) },
+            { key: "state", title: t("table.state"), width: 1.1, sort: (r) => t(`admin.requests.state.${r.status}`), cell: (r) => <StatusLabel status={r.status} forAdmin /> },
+          ]}
+        />
+      ) : (
       <List>
         {listed.map((r) => (
           <ListRow
@@ -123,6 +146,7 @@ function Requests() {
           />
         ))}
       </List>
+      )}
       {state === "all" && oldReports.length > 0 ? (
         <View style={{ gap: space.md }}>
           <AppText variant="section" accessibilityRole="header">

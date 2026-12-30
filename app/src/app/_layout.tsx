@@ -21,14 +21,18 @@ import { Button, ButtonRow } from "@/components/Button";
 import { FullPage } from "@/components/FullPage";
 import { LoadingScreen } from "@/components/Motion";
 import { PopupHost } from "@/components/Popup";
+import { SideMenu } from "@/components/SideMenu";
+import { WebOffline } from "@/components/WebOffline";
 import { UpdateNeeded } from "@/components/UpdateNeeded";
 import { colors, fonts } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/features/auth/authStore";
+import { ChooseFirstPassword, Welcome } from "@/features/auth/FirstSteps";
 import { ApiError, isOffline, whenTooOld } from "@/lib/api";
 import "@/lib/i18n";
 import { onAlertTapped } from "@/lib/push";
 import { reportError, watchErrors } from "@/lib/report";
 import { SettingsProvider, useSettings } from "@/lib/settings";
+import { useWide } from "@/lib/useWide";
 
 // The drag-up panel library (@gorhom/bottom-sheet 5.2.14, the newest) makes Reanimated print the same
 // harmless warning over and over. Show only its errors.
@@ -92,7 +96,9 @@ function Screens() {
   const { ready, session, profile, profileFailed } = useAuth();
   const { dark, rtl, version, consumeReturn } = useSettings();
   const router = useRouter();
+  const wide = useWide();
   const [tooOld, setTooOld] = useState(false);
+  const [skipWelcome, setSkipWelcome] = useState(false);
   useEffect(() => whenTooOld(() => setTooOld(true)), []);
   useOpenAlertsFromPush();
   // After a light/dark change the screens are drawn again from the start; go back to where it was changed.
@@ -110,7 +116,8 @@ function Screens() {
   // Arabic: the whole app is laid out right to left from this top view down.
   return (
     <LocaleProvider direction={rtl ? "rtl" : "ltr"}>
-      <View style={{ flex: 1, direction: rtl ? "rtl" : "ltr" }}>
+      {/* dir: in the browser, "start" and "end" are turned into left and right with it. */}
+      <View {...(Platform.OS === "web" ? ({ dir: rtl ? "rtl" : "ltr" } as object) : null)} style={{ flex: 1, direction: rtl ? "rtl" : "ltr" }}>
         <StatusBar style={dark ? "light" : "dark"} />
         {/* Drawn again from the start after a light/dark change (key), so every screen and its
             header take the new colours: the colours are read once per drawing. */}
@@ -120,14 +127,18 @@ function Screens() {
           <SwitchedOff />
         ) : tooOld ? (
           <UpdateNeeded onClose={() => setTooOld(false)} />
+        ) : loggedIn && profile?.must_choose_password ? (
+          <ChooseFirstPassword key={version} />
+        ) : loggedIn && profile && !profile.seen_welcome && !skipWelcome ? (
+          <Welcome key={version} role={profile.role} onSkip={() => setSkipWelcome(true)} />
         ) : (
-          <AppStack
-            key={version}
-            loggedIn={loggedIn}
-            isAdmin={isAdmin}
-            rtl={rtl}
-            dark={dark}
-          />
+          <View key={version} style={{ flex: 1, flexDirection: "row" }}>
+            {wide && loggedIn ? <SideMenu /> : null}
+            <View style={{ flex: 1 }}>
+              {loggedIn ? <WebOffline /> : null}
+              <AppStack loggedIn={loggedIn} isAdmin={isAdmin} rtl={rtl} dark={dark} />
+            </View>
+          </View>
         )}
         <PopupHost />
       </View>
@@ -209,6 +220,8 @@ function AppStack({
           <Stack.Screen name="farm" />
           <Stack.Screen name="field/[id]" />
           <Stack.Screen name="history" />
+          <Stack.Screen name="suggest" />
+          <Stack.Screen name="approved/[id]" />
           <Stack.Screen name="inspect/[id]" />
         </Stack.Protected>
         {/* The admin's management screens (the database also refuses everyone else). */}
@@ -223,6 +236,7 @@ function AppStack({
           <Stack.Screen name="admin/request/[id]" />
           <Stack.Screen name="admin/accept/[id]" />
           <Stack.Screen name="admin/ask" />
+          <Stack.Screen name="admin/activity" options={{ title: t("activity.title") }} />
           <Stack.Screen name="admin/people" />
           <Stack.Screen name="admin/parcel" />
           <Stack.Screen name="admin/person/new" />

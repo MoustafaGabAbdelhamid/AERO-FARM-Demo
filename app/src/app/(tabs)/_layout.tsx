@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { Tabs } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useWindowDimensions, View } from "react-native";
@@ -7,13 +6,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "@/components/AppText";
 import { Icon, type IconName } from "@/components/Icon";
 import { colors, fonts } from "@/constants/theme";
-import { useAlerts } from "@/features/alerts/alertsStore";
 import { useAuth } from "@/features/auth/authStore";
-import { useFields } from "@/features/fields/hooks";
-import { useMyRequests } from "@/features/inspector/hooks";
-import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
-import { isToDo } from "@/features/inspector/requestStyle";
+import { usePlaces } from "@/features/places";
 import { useSettings } from "@/lib/settings";
+import { useWide } from "@/lib/useWide";
 import { shown } from "@/lib/names";
 
 // Each role sees only its own places. The admin has four, so Account is a button at the top of them.
@@ -24,20 +20,13 @@ export default function TabsLayout() {
   const labelSize = useWindowDimensions().width < 350 ? 13 : 14; // four names on a very small phone
   const role = useAuth().profile?.role;
   const isAdmin = role === "admin";
-  const newAlerts = useAlerts().fresh.length;
-  const reports = useQuery({ queryKey: ["inspections", "waiting"], queryFn: () => inspectionsRepo.list({ waitingOnly: true }), enabled: isAdmin });
-  const toDo = (useMyRequests(role === "inspector").data ?? []).filter(isToDo).length;
-  // Farm owners with one farm see "My farm"; with several, "My farms".
-  const farmCount = new Set((useFields().data ?? []).map((f) => f.farmId)).size;
-  const home: { title: string; icon: IconName } =
-    role === "farm_owner"
-      ? { title: t(farmCount > 1 ? "tabs.myFarms" : "tabs.myFarm"), icon: "fields" }
-      : role === "inspector"
-        ? { title: t("tabs.inspect"), icon: "report" }
-        : isAdmin
-          ? { title: t("tabs.dashboard"), icon: "dashboard" }
-          : { title: t("tabs.farms"), icon: "fields" };
-  const place = (title: string, icon: IconName, count = 0) => ({
+  const wide = useWide();
+  const places = new Map(usePlaces(false).map((p) => [p.href, p]));
+  const at = (href: string, icon: IconName = "fields") => {
+    const p = places.get(href);
+    return look(p?.title ?? "", p?.icon ?? icon, p?.count);
+  };
+  const look = (title: string, icon: IconName, count = 0) => ({
     title,
     tabBarBadge: count > 0 ? shown(String(count)) : undefined,
     tabBarLabel: ({ color }: { color: unknown }) => (
@@ -64,6 +53,7 @@ export default function TabsLayout() {
         tabBarIconStyle: { width: 60, height: 30 },
         tabBarBadgeStyle: { backgroundColor: colors.danger, color: colors.onDanger, fontFamily: fonts.semibold, fontSize: 13 },
         tabBarStyle: {
+          display: wide ? "none" : "flex", // the side menu has these places
           backgroundColor: colors.card,
           borderTopColor: colors.border,
           height: 80 + insets.bottom,
@@ -72,19 +62,22 @@ export default function TabsLayout() {
         },
       }}
     >
-      <Tabs.Screen name="index" options={place(home.title, home.icon, role === "inspector" ? toDo : 0)} />
+      <Tabs.Screen name="index" options={at("/")} />
       <Tabs.Protected guard={isAdmin}>
-        <Tabs.Screen name="reports" options={place(t("tabs.reports"), "report", reports.data?.length)} />
-        <Tabs.Screen name="farms" options={place(t("tabs.farms"), "fields")} />
-        <Tabs.Screen name="people" options={place(t("tabs.people"), "people")} />
+        <Tabs.Screen name="reports" options={at("/reports")} />
+        <Tabs.Screen name="farms" options={at("/farms")} />
+        <Tabs.Screen name="people" options={at("/people")} />
+      </Tabs.Protected>
+      <Tabs.Protected guard={role === "moderator"}>
+        <Tabs.Screen name="suggestions" options={at("/suggestions")} />
       </Tabs.Protected>
       <Tabs.Protected guard={role === "inspector"}>
-        <Tabs.Screen name="map" options={place(t("tabs.map"), "fields")} />
+        <Tabs.Screen name="map" options={at("/map")} />
       </Tabs.Protected>
       <Tabs.Protected guard={role === "farm_owner"}>
-        <Tabs.Screen name="alerts" options={place(t("tabs.alerts"), "alerts", newAlerts)} />
+        <Tabs.Screen name="alerts" options={at("/alerts")} />
       </Tabs.Protected>
-      <Tabs.Screen name="account" options={{ ...place(t("tabs.account"), "account"), href: isAdmin ? null : undefined }} />
+      <Tabs.Screen name="account" options={{ ...look(t("tabs.account"), "account"), href: isAdmin ? null : undefined }} />
     </Tabs>
   );
 }

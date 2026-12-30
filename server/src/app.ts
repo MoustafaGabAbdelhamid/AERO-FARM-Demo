@@ -73,6 +73,7 @@ app.post("/login", async (c) => {
   const result = await logIn(b.text("username", 100), b.text("password", 200), { address: addressOf(c), headers: c.req.raw.headers });
   if (!result.ok) no(result.why === "too_many_tries" ? 429 : 401, result.why);
   const person = await meOf(result.person);
+  await owner("update public.profiles set last_login_at = now() where id = $1", [result.person]);
   // The phone keeps a key in its secure storage; the browser gets a cookie that scripts can't read.
   if (c.req.header("x-aerofarm-client") === "phone") return c.json({ id: result.person, person, key: result.token });
   for (const cookie of result.cookie) c.header("set-cookie", cookie, { append: true });

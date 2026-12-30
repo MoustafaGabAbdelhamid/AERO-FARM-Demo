@@ -14,7 +14,7 @@ after(() => app?.close());
 const MENU = {
   "owner.one": ["My farm", "Alerts", "Account"],
   "inspector.one": ["Reports", "Map", "Account"],
-  "moderator.one": ["Farms", "Account"],
+  "moderator.one": ["Farms", "Suggestions", "Account"],
   "admin.one": ["Dashboard", "Reports", "Farms", "People"],
 };
 const words = (page) => page.getByRole("tab").evaluateAll((tabs) => tabs.map((t) => t.textContent.replace(/[\u200f\d٠-٩]/g, "").trim()));
@@ -39,11 +39,13 @@ for (const language of ["en", "ar"])
     assert.deepEqual(cut, []);
   });
 
-test("the admin's menu says how many reports wait, and so does the dashboard", async () => {
-  const waiting = (await (await login("admin.one")).reports()).filter((r) => !r.review).length;
+test("the admin's menu says how many reports and suggestions wait, and so does the dashboard", async () => {
+  const boss = await login("admin.one");
+  const suggested = (await boss.send("GET", "/suggestions")).suggestions.filter((s) => s.state === "waiting").length;
+  const waiting = (await boss.reports()).filter((r) => !r.review).length + suggested;
   const { page, logIn } = await app.phone();
   await logIn("admin.one");
-  await readable(page, new RegExp(`^${waiting} reports? waits? for you$`));
+  await readable(page, new RegExp(`^${waiting} things? waits? for you$`));
   assert.match(await page.getByRole("tab", { name: /Reports/ }).textContent(), new RegExp(String(waiting)));
 });
 

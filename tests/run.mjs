@@ -4,6 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 
+import { build } from "./lib/app.mjs";
 import { remove, running, start } from "./lib/copy.mjs";
 import { fill } from "./made-up/fill.mjs";
 
@@ -33,7 +34,9 @@ if (args.includes("--down")) {
     const files = (kinds.length ? kinds : ["server", "browser"]).flatMap((k) =>
       readdirSync(new URL(`./${k}/`, import.meta.url)).filter((f) => f.endsWith(".test.mjs")).map((f) => `${k}/${f}`),
     );
-    failed = spawnSync(process.execPath, ["--test", "--test-concurrency=1", ...files], { stdio: "inherit", cwd: new URL(".", import.meta.url) }).status !== 0;
+    // Built once for all files, so a change made while they run can't mix with it.
+    if (files.some((f) => f.startsWith("browser/")) && !process.env.APP_IS_BUILT) await timed("App built", async () => build());
+    failed = spawnSync(process.execPath, ["--test", "--test-concurrency=1", ...files], { stdio: "inherit", cwd: new URL(".", import.meta.url), env: { ...process.env, APP_IS_BUILT: "1" } }).status !== 0;
   } finally {
     if (!kept) await remove();
   }

@@ -49,7 +49,7 @@ export function outerRing(geo: { type: string; coordinates: any }): LatLng[] {
 }
 
 // Farm owners get only { when, state, level, cause, picture, source }.
-type StateRow = Partial<Numbers> & { when: string; state: string; level?: number; cause: string | null; picture: string; source: string };
+type StateRow = Partial<Numbers> & { worse?: boolean; when: string; state: string; level?: number; cause: string | null; picture: string; source: string };
 type ParcelAnswer = {
   id: string;
   farmId: string;
@@ -81,6 +81,7 @@ function toField(p: ParcelAnswer): Field {
     name: both(p.name, p.nameEn),
     crop: toCrop(p.crop),
     cropName: p.crop ?? undefined,
+    worse: now?.worse,
     areaHa: (p.areaFeddan ?? 0) * HA_PER_FEDDAN, // rounded only when shown
     boundary: outerRing(p.boundary),
     status,

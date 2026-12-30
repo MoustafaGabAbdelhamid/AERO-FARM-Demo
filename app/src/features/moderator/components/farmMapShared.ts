@@ -23,6 +23,8 @@ export type FarmMapProps = {
   marks?: MapMark[]; // squares on top of the parcels, e.g. the ones to visit
   showMe?: boolean; // the person's own position as a dot
   bottomInset?: number; // space covered by a panel, so the farm is framed above it
+  endInset?: number; // the same for a panel at the side, on a wide screen
+  selected?: string; // the parcel chosen in the list beside the map
 };
 
 /** A point inside the parcel for its label: the middle of its corners. */

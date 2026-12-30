@@ -37,14 +37,16 @@ const stateOf = async (id) => (await (await login("inspector.one")).requests()).
 test("what waits for the admin comes first on the dashboard, with the same number as in the menu", async () => {
   await report("first");
   const { page } = await admin();
-  const waiting = (await (await login("admin.one")).reports()).filter((r) => !r.review).length;
+  const boss = await login("admin.one");
+  const waiting = (await boss.reports()).filter((r) => !r.review).length;
+  const suggested = (await boss.send("GET", "/suggestions")).suggestions.filter((s) => s.state === "waiting").length;
   const tile = page.getByRole("button", { name: `${waiting} Reports to check` });
   await tile.waitFor();
-  assert.match(await page.getByRole("tab", { name: /Reports/ }).textContent(), new RegExp(String(waiting)));
+  assert.match(await page.getByRole("tab", { name: /Reports/ }).textContent(), new RegExp(String(waiting + suggested)));
   const farms = await page.getByRole("button", { name: /^\d+ Farms$/ }).boundingBox();
   assert.ok((await tile.boundingBox()).y < farms.y);
   await tile.click();
-  await page.waitForURL(/\/reports$/);
+  await page.waitForURL(/\/reports\?part=check$/);
 });
 
 test("a report has its photos, both crops, the place, the time and the note on one page, and can be approved", async () => {
@@ -191,4 +193,37 @@ test("asking for reports is two steps: squares, then how many photos", async () 
   assert.deepEqual(made.map((r) => r.photos).sort(), [3, 4]);
   assert.ok(made.every((r) => r.parcel === parcel.long));
   for (const r of made) await (await login("admin.one")).cancelRequest(r.id);
+});
+
+test("from the dashboard, the admin asks for reports without choosing the inspector first", async () => {
+  const { page } = await admin("/");
+  const waiting = page.getByRole("button", { name: "Ask for reports" });
+  await waiting.click();
+  await readable(page, "Tap a parcel to choose its squares.");
+  await onTop(page, page.getByTestId(`shape-${parcel.long}`)).click();
+  await readable(page, "Tap every square to visit");
+  const me = await login("inspector.one");
+  const earlier = (await me.requests()).map((r) => r.id);
+  await onTop(page, page.locator('polygon[fill="#17824F"]')).nth(45).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("radio", { name: /^Inspector 1/ }).click();
+  await page.getByRole("button", { name: "Ask for 1 report" }).click();
+  await readable(page, /asked\.$/);
+  const made = (await me.requests()).filter((r) => !earlier.includes(r.id));
+  assert.equal(made.length, 1);
+  await (await login("admin.one")).cancelRequest(made[0].id);
+});
+
+test("the last changes are on the dashboard, and all of them in a list by person and farm", async () => {
+  const boss = await login("admin.one");
+  await boss.setActive(who["owner.new"], false);
+  await boss.setActive(who["owner.new"], true);
+  const { page } = await admin("/");
+  await page.getByText("Last changes").waitFor();
+  await page.getByRole("button", { name: "See all" }).click();
+  await readable(page, "Today");
+  await readable(page, "Person switched on");
+  await page.getByRole("button", { name: /^Farm:/ }).click();
+  await page.getByRole("radio", { name: "Hill Farm" }).click();
+  await onTop(page, page.getByText("Person switched on")).first().waitFor({ state: "detached" });
 });

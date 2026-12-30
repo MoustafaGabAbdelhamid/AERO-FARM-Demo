@@ -29,9 +29,12 @@ import { useField } from "@/features/fields/hooks";
 import { middleOf } from "@/features/moderator/components/farmMapShared";
 import { shown } from "@/lib/names";
 import { newNumber } from "@/lib/number";
+import { useWide } from "@/lib/useWide";
 import { useCrops, useMyRequests } from "./hooks";
-import { errorCode, inspectionsRepo, MAX_PHOTO_BYTES, type ReportRequest } from "./inspectionsRepo";
+import { errorCode, inspectionsRepo, type ReportRequest } from "./inspectionsRepo";
 import { byWhatIsFirst, isToDo, squareNumbers } from "./requestStyle";
+import { OwnersToCall } from "./OwnersToCall";
+import { smallPhoto } from "./smallPhoto";
 import { StatusLabel } from "./StatusLabel";
 
 type Photo = { number: string; uri: string; base64: string };
@@ -55,6 +58,7 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
   const request = requests.data?.find((r) => r.id === requestId);
   const { data: field, isPending: fieldPending } = useField(request?.parcelId ?? "");
   const [sent, setSent] = useState(false);
+  const wide = useWide();
 
   if (requests.isPending || (request && fieldPending)) return <LoadingScreen map />;
   if (requests.isError)
@@ -99,7 +103,9 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
           {request.status === "rejected" ? (
             <Banner written tone="danger" icon="redo" title={t("inspect.redoTitle")} body={request.lastReviewNote ? t("inspect.redoReason", { reason: request.lastReviewNote }) : undefined} />
           ) : null}
-          {isToDo(request) ? (
+          {isToDo(request) && wide ? (
+            <Banner icon="phone" title={t("inspect.onPhone")} body={t("inspect.onPhoneBody")} />
+          ) : isToDo(request) ? (
             <ReportForm key={request.id} request={request} onDirections={() => void openInMaps(middleOf(place), field.name)} onSent={() => setSent(true)} />
           ) : (
             <View style={{ gap: space.md }}>
@@ -200,12 +206,15 @@ function ReportForm({ request, onDirections, onSent }: { request: ReportRequest;
     setPhotoError(null);
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) return setPhotoError(t("inspect.cameraDenied"));
-    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.5, base64: true, exif: false });
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 1, exif: false });
     if (result.canceled || !result.assets[0]) return;
     const a = result.assets[0];
-    if (!a.base64) return setPhotoError(t("inspect.photoFailed"));
-    if (a.base64.length * 0.75 > MAX_PHOTO_BYTES) return setPhotoError(t("inspect.photoTooBig"));
-    setPhotos((list) => [...list, { number: newNumber(), uri: a.uri, base64: a.base64! }].slice(0, request.photosNeeded));
+    try {
+      const small = await smallPhoto(a);
+      setPhotos((list) => [...list, { number: newNumber(), ...small }].slice(0, request.photosNeeded));
+    } catch {
+      setPhotoError(t("inspect.photoFailed"));
+    }
   };
 
   const choices = [...(crops.data ?? []), { id: NOTHING_PLANTED, crop: "none" as const, nameEn: "", nameAr: "" }];
@@ -243,13 +252,7 @@ function ReportForm({ request, onDirections, onSent }: { request: ReportRequest;
       const code = errorCode(e);
       if (code === "cancelled" || code === "not_found") void queryClient.invalidateQueries({ queryKey: ["requests"] }); // the page then says so
       setSaveError(
-        code === "photo_too_big"
-          ? t("inspect.photoTooBig")
-          : code === "too_far"
-            ? t("inspect.tooFarSave")
-            : code === "already_sent"
-              ? t("inspect.alreadySent")
-              : t("inspect.saveFailed"),
+        t(code === "too_far" ? "inspect.tooFarSave" : code === "already_sent" ? "inspect.alreadySent" : "inspect.saveFailed"),
       );
     } finally {
       setSaving(false);
@@ -268,6 +271,8 @@ function ReportForm({ request, onDirections, onSent }: { request: ReportRequest;
           </ButtonRow>
         )}
       </Step>
+
+      <OwnersToCall requestId={request.id} />
 
       <Step n={2} title={t("inspect.step.photos", { count: request.photosNeeded })} state={!atParcel ? "locked" : havePhotos ? "done" : "now"} why={t("inspect.photosLocked")}>
         {photos.length > 0 ? (

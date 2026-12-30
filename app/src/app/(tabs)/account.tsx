@@ -1,19 +1,57 @@
-// Who is logged in, the language and the look (light, dark, or like the phone), and logging out.
+// Who is logged in, their own phone number and password, the language and the look (light, dark, or like the phone), and logging out.
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AppText } from "@/components/AppText";
 import { Button, ButtonRow, IconButton } from "@/components/Button";
-import { Card } from "@/components/List";
-import { askFirst } from "@/components/Popup";
+import { TextField } from "@/components/Form";
+import { Card, Lead, List, ListRow } from "@/components/List";
+import { askFirst, Sheet, showToast } from "@/components/Popup";
 import { RolePage } from "@/components/RolePage";
 import { LanguageChoice, LookChoice } from "@/components/SettingsChoices";
 import { colors } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
+import { PasswordForm } from "@/features/auth/PasswordForm";
+import { ApiError, isOffline } from "@/lib/api";
+
+function PhoneSheet({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const { profile, changeMe } = useAuth();
+  const [phone, setPhone] = useState(profile?.phone ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await changeMe({ phone: phone.trim() || null });
+      showToast({ text: t("admin.saved") });
+      onClose();
+    } catch (e) {
+      setError(t(e instanceof ApiError && e.message === "bad_phone" ? "account.badPhone" : isOffline(e) ? "login.error.offline" : "admin.person.failed"));
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet visible title={t("admin.person.phoneNumber")} onClose={onClose}>
+      <TextField label={t("account.yourPhone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" maxLength={20} error={error} style={{ direction: "ltr", textAlign: "left", writingDirection: "ltr" }} />
+      {profile?.role === "farm_owner" ? <AppText variant="secondary">{t("account.whoSeesPhone")}</AppText> : null}
+      <AppText variant="caption">{t("account.onlyAdmin")}</AppText>
+      <ButtonRow>
+        <Button label={busy ? t("admin.saving") : t("account.savePhone")} onPress={() => void save()} disabled={busy} />
+      </ButtonRow>
+      <ButtonRow>
+        <Button label={t("common.goBack")} kind="quiet" onPress={onClose} />
+      </ButtonRow>
+    </Sheet>
+  );
+}
 
 export default function AccountScreen() {
   const { t } = useTranslation();
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, changeMe } = useAuth();
+  const [sheet, setSheet] = useState<"phone" | "password" | null>(null);
   const router = useRouter();
 
   // Ask first: a wrong tap shouldn't log out someone who may not remember the password.
@@ -33,16 +71,40 @@ export default function AccountScreen() {
       }
     >
       <AppText variant="section" accessibilityRole="header">
+        {t("account.details")}
+      </AppText>
+      <List>
+        <ListRow title={t("admin.person.phoneNumber")} sub={profile?.phone ?? t("admin.person.noPhone")} lead={<Lead icon="call" />} onPress={() => setSheet("phone")} />
+        <ListRow title={t("password.change")} lead={<Lead icon="key" />} onPress={() => setSheet("password")} />
+      </List>
+      <AppText variant="section" accessibilityRole="header">
         {t("account.app")}
       </AppText>
       <Card>
-        <LanguageChoice label={t("account.language")} />
+        <LanguageChoice label={t("account.language")} onChosen={(language) => void changeMe({ language }).catch(() => {})} />
         <LookChoice />
       </Card>
       <ButtonRow>
         <Button label={t("account.signOut")} icon="logOut" kind="secondary" onPress={confirmSignOut} />
       </ButtonRow>
       <AppText variant="caption">{t("account.close")}</AppText>
+      <AppText variant="caption">{t("account.copernicus", { year: String(new Date().getFullYear()) })}</AppText>
+      {sheet === "password" ? (
+        <Sheet visible title={t("password.change")} onClose={() => setSheet(null)}>
+          <PasswordForm
+            askCurrent
+            submit={t("password.save")}
+            onDone={() => {
+              setSheet(null);
+              showToast({ text: t("password.saved") });
+            }}
+          />
+          <ButtonRow>
+            <Button label={t("common.goBack")} kind="quiet" onPress={() => setSheet(null)} />
+          </ButtonRow>
+        </Sheet>
+      ) : null}
+      {sheet === "phone" ? <PhoneSheet onClose={() => setSheet(null)} /> : null}
     </RolePage>
   );
 }

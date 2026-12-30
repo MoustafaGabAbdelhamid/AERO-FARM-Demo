@@ -21,10 +21,12 @@ import { toCrop } from "@/features/fields/fieldsRepo";
 import { useFields } from "@/features/fields/hooks";
 import { errorCode } from "@/features/inspector/inspectionsRepo";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
+import { useParcelOwners } from "@/features/moderator/useParcelOwners";
 import { shortDate } from "@/lib/dates";
 import { localName } from "@/lib/i18n";
 import { guessEnglish, shown } from "@/lib/names";
 import { adminRepo, jobActive, type FarmRow } from "./adminRepo";
+import { FarmAccess, FarmFile } from "./FarmAccess";
 
 export function AdminFarmScreen({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -34,6 +36,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
   const parcels = useQuery({ queryKey: ["admin", "parcels"], queryFn: adminRepo.parcels });
   const fields = (useFields().data ?? []).filter((f) => f.farmId === id);
   const farm = farms.data?.find((f) => f.id === id);
+  const owners = useParcelOwners(id).data;
   const [naming, setNaming] = useState(false);
   const problems = useQuery({ queryKey: ["admin", "problems", id], queryFn: () => adminRepo.problems(id), enabled: !!farm && !farm.archivedAt, refetchInterval: 60_000 }).data;
 
@@ -95,6 +98,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
           <Button label={t("admin.farm.editName")} icon="manage" kind="soft" small inline onPress={() => setNaming(true)} />
 
           <Pictures farmId={id} silent={!!problems?.silent} />
+          <FarmAccess farmId={id} />
 
           <View style={{ gap: space.md }}>
             <AppText variant="section" accessibilityRole="header">
@@ -105,13 +109,14 @@ export function AdminFarmScreen({ id }: { id: string }) {
               {list.map((p) => {
                 const crop = toCrop(p.cropEn);
                 const field = fields.find((f) => f.id === p.id);
+                const noOwner = !!owners && !owners.has(p.id);
                 const why = problems?.parcels.find((x) => x.id === p.id)?.why;
                 return (
                   <ListRow
                     key={p.id}
                     title={p.name}
                     sub={`${p.cropEn ? t(`crop.${crop}`, { defaultValue: p.cropEn }) : t("crop.none")} · ${t("admin.farms.feddan", { value: p.areaFeddan.toFixed(1) })}`}
-                    labels={why ? <Tag text={t(`admin.problem.${why}`)} tone={why === "too_small" ? "danger" : "plain"} icon={why === "clouds" ? "noData" : "info"} /> : undefined}
+                    labels={why || noOwner ? <>{noOwner ? <Tag text={t("moderator.noOwner")} tone="warning" icon="account" /> : null}{why ? <Tag text={t(`admin.problem.${why}`)} tone={why === "too_small" ? "danger" : "plain"} icon={why === "clouds" ? "noData" : "info"} /> : null}</> : undefined}
                     lead={field ? <ParcelPicture field={field} size={48} plain /> : <Lead icon="fields" tone="plain" size={48} />}
                     onPress={() => router.push({ pathname: "/admin/parcel", params: { id: p.id } })}
                   />
@@ -120,6 +125,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
             </List>
           </View>
 
+          <FarmFile farm={farm} />
           <Button label={t("admin.archive.open")} icon="archive" kind="dangerQuiet" small inline onPress={() => void archive()} />
         </View>
       </FormScroll>

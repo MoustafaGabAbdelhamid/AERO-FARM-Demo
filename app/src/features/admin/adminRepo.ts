@@ -9,9 +9,9 @@ import type { KmlParcel } from "./kml";
 export type { NamedRow };
 // name: with its English, for showing. nameAr: as it was typed, for changing. nameEn: null = the app writes it itself.
 type Names = { name: string; nameAr: string; nameEn: string | null };
-export type FarmRow = Names & { id: string; archivedAt: string | null; governorate: string; governorateAr: string; parcelCount: number; areaFeddan: number };
+export type FarmRow = Names & { id: string; archivedAt: string | null; createdAt: string; governorate: string; governorateAr: string; parcelCount: number; areaFeddan: number };
 export type ParcelRow = Names & { id: string; farmId: string; cropEn: string | null; cropId: number | null; areaFeddan: number };
-export type Person = { id: string; fullName: string; nameAr: string; nameEn: string | null; username: string; role: Role; phone: string | null; isActive: boolean; createdAt: string };
+export type Person = { id: string; fullName: string; nameAr: string; nameEn: string | null; username: string; role: Role; phone: string | null; isActive: boolean; createdAt: string; lastLogin: string | null; mustChoosePassword: boolean };
 export type Assignment = { id: string; farmId: string; parcelId: string | null };
 /** A login made or reset by the admin. The password is shown once. */
 export type NewLogin = { profileId: string; username: string; password: string };
@@ -41,8 +41,8 @@ export const adminRepo = {
   parcels: async (): Promise<ParcelRow[]> => (await api.get<{ parcels: Omit<ParcelRow, "nameAr">[] }>("/admin/parcels")).parcels.map((p) => ({ ...p, nameAr: p.name, name: both(p.name, p.nameEn) })),
 
   async farms(): Promise<FarmRow[]> {
-    const { farms } = await api.get<{ farms: { id: string; name: string; nameEn: string | null; archivedAt: string | null; governorateEn: string | null; governorateAr: string | null; parcels: number; areaFeddan: number }[] }>("/farms");
-    return farms.map((f) => ({ id: f.id, name: both(f.name, f.nameEn), nameAr: f.name, nameEn: f.nameEn, archivedAt: f.archivedAt, governorate: f.governorateEn ?? "", governorateAr: f.governorateAr ?? "", parcelCount: f.parcels, areaFeddan: f.areaFeddan }));
+    const { farms } = await api.get<{ farms: { id: string; name: string; nameEn: string | null; archivedAt: string | null; createdAt: string; governorateEn: string | null; governorateAr: string | null; parcels: number; areaFeddan: number }[] }>("/farms");
+    return farms.map((f) => ({ id: f.id, name: both(f.name, f.nameEn), nameAr: f.name, nameEn: f.nameEn, archivedAt: f.archivedAt, createdAt: f.createdAt, governorate: f.governorateEn ?? "", governorateAr: f.governorateAr ?? "", parcelCount: f.parcels, areaFeddan: f.areaFeddan }));
   },
 
   /** Adds a farm with its parcels and their 10 m squares, all or nothing. Its satellite pictures then come by themselves. */
@@ -81,6 +81,16 @@ export const adminRepo = {
 
   assignments: async (profileId: string): Promise<Assignment[]> =>
     (await api.get<{ access: { id: string; farm: string; parcel: string | null }[] }>(`/access?person=${profileId}`)).access.map((a) => ({ id: a.id, farmId: a.farm, parcelId: a.parcel })),
+  /** How much each person can see: whole farms and single parcels. Who isn't in it sees nothing. */
+  allAccess: async (): Promise<Map<string, { farms: number; parcels: number }>> => {
+    const { access } = await api.get<{ access: { person: string; parcel: string | null }[] }>("/access");
+    const out = new Map<string, { farms: number; parcels: number }>();
+    for (const a of access) {
+      const has = out.get(a.person) ?? { farms: 0, parcels: 0 };
+      out.set(a.person, a.parcel ? { ...has, parcels: has.parcels + 1 } : { ...has, farms: has.farms + 1 });
+    }
+    return out;
+  },
   /** Gives several parcels of one farm at once; parcelIds null = the whole farm (never to a farm owner). */
   assignMany: (profileId: string, farmId: string, parcelIds: string[] | null) => api.post(`/admin/people/${profileId}/access`, { farm: farmId, parcels: parcelIds }),
   /** The open requests an inspector would lose with this access, and who else could take them. */
@@ -110,6 +120,11 @@ export const adminRepo = {
    */
   updateParcel: (parcelId: string, details: { name: string; english: string; cropId: number | null }) =>
     api.patch<{ result: CropResult | null }>(`/admin/parcels/${parcelId}`, { name: details.name.trim(), nameEn: ownEnglish(details.name, details.english), crop: details.cropId }),
+  /** Everybody who can see the farm; parcels null = all of it. */
+  farmPeople: async (farmId: string): Promise<{ id: string; name: string; role: Role; parcels: number | null }[]> =>
+    (await api.get<{ people: { id: string; name: string; nameEn: string | null; role: Role; parcels: number | null }[] }>(`/admin/farms/${farmId}/people`)).people.map(({ nameEn, ...p }) => ({ ...p, name: both(p.name, nameEn) })),
+  farmFile: (farmId: string) => api.text(`/admin/farms/${farmId}/kml`),
+
   /** What archiving would mean, and whether its name is used by another farm now. */
   archiveInfo: (farmId: string) => api.get<ArchiveInfo>(`/admin/farms/${farmId}/archive`),
   archiveFarm: (farmId: string) => api.post(`/admin/farms/${farmId}/archive`),

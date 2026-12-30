@@ -66,7 +66,7 @@ test("the parcel page shows the state, then what comes next, then the measures",
   for (const words of ["Canal parcel", "What comes next", "Measures, out of 100"]) heights.push((await onTop(page, page.getByText(words, { exact: true })).first().boundingBox()).y);
   assert.deepEqual(heights, [...heights].sort((a, b) => a - b));
   await onTop(page, page.getByText(TRIAL)).waitFor();
-  await page.getByText(/^Farm Owner 1 · Farm Owner 2$/).waitFor();
+  await page.getByText("Farm Owner 2", { exact: true }).waitFor();
 });
 
 test("a tap on a square shows its own measures", async () => {
@@ -93,4 +93,41 @@ test("the history has a line of the score, broken where there was no clear pictu
   assert.equal(await onTop(page, page.getByText("What comes next")).count(), 0);
   await page.getByRole("button", { name: "Back to now" }).click();
   await readable(page, "What comes next");
+});
+
+test("a moderator suggests a visit in two steps, and follows the answer in their own list", async () => {
+  const word = Math.random().toString(36).slice(2, 8);
+  const { page } = await moderator(`/field/${parcel.canal}`);
+  await onTop(page, page.getByRole("button", { name: "Suggest a visit" })).click();
+  await readable(page, "Tap the squares to visit");
+  const next = page.getByRole("button", { name: "Next: say why" });
+  assert.equal(await next.isDisabled(), true);
+  const squares = onTop(page, page.locator("polygon"));
+  await squares.nth(20).click();
+  await squares.nth(40).click();
+  await readable(page, "2 squares chosen");
+  await next.click();
+  await page.getByRole("textbox").fill(`Dry since Monday ${word}`);
+  await page.getByRole("button", { name: "Send the suggestion" }).click();
+  await readable(page, "Suggestion sent");
+  await page.goto(new URL("/suggestions", page.url()).href);
+  await readable(page, `Dry since Monday ${word}`);
+  await onTop(page, page.getByText("Waiting for the Admin")).first().waitFor();
+  const boss = await login("admin.one");
+  const { id } = (await boss.send("GET", "/suggestions")).suggestions.find((s) => s.reason.includes(word));
+  await boss.send("POST", `/admin/suggestions/${id}`, { accept: false, answer: `Next week ${word}` });
+  await page.reload();
+  await page.getByText(`Next week ${word}`).waitFor();
+});
+
+test("the parcel page says whether the owners acted, and has the approved reports to read", async () => {
+  const phone = await moderator(`/field/${parcel.canal}`);
+  await phone.page.getByText("Did the owners act?").waitFor();
+  await phone.page.getByText(/^Alert open since/).first().waitFor();
+  await phone.go(`/field/${parcel.south}`);
+  await phone.page.getByText("Approved reports").waitFor();
+  await phone.page.getByRole("button", { name: /^Seen: / }).first().click();
+  await readable(phone.page, "Approved report");
+  await phone.page.getByRole("button", { name: /^Photo 1 of South parcel/ }).waitFor();
+  assert.equal(await onTop(phone.page, phone.page.getByRole("button", { name: /Approve|Reject|Update/ })).count(), 0);
 });

@@ -21,9 +21,11 @@ import { PictureDate } from "@/features/fields/components/PictureDate";
 import { useFields } from "@/features/fields/hooks";
 import { PERIOD_OFFSET_DAYS, PERIODS, type Period } from "@/features/fields/types";
 import { isPast, shortDate } from "@/lib/dates";
+import { useWide } from "@/lib/useWide";
 import { FarmMap } from "./components/FarmMap";
 import { TrialNote } from "./components/TrialNote";
 import { badParcels, feddan, groupFarms, newestPicture, type Farm } from "./farms";
+import { WideFarm } from "./WideFarm";
 
 export function FarmScreen({ farmId }: { farmId: string }) {
   const { t } = useTranslation();
@@ -39,13 +41,16 @@ export function FarmScreen({ farmId }: { farmId: string }) {
 function FarmDetail({ farm }: { farm: Farm }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
-  const { onLayout, inset } = usePanelInset();
+  const { onLayout, inset, endInset } = usePanelInset();
   const [period, setPeriod] = useState<Period>("today");
-  const [onlyBad, setOnlyBad] = useState<"all" | "bad">("all");
+  const wide = useWide();
+  const [onlyBad, setOnlyBad] = useState<"all" | "bad" | "worse">("all");
   const picture = newestPicture(farm.parcels);
   const bad = badParcels(farm.parcels, "today");
-  const listed = [...(period === "today" && onlyBad === "bad" ? bad : farm.parcels)].sort((a, b) => SEVERITY[b.status[period]] - SEVERITY[a.status[period]]);
+  const worse = farm.parcels.filter((p) => p.worse);
+  const listed = [...(period !== "today" || onlyBad === "all" ? farm.parcels : onlyBad === "bad" ? bad : worse)].sort((a, b) => SEVERITY[b.status[period]] - SEVERITY[a.status[period]]);
   const open = (id: string) => router.push({ pathname: "/field/[id]", params: { id } });
+  if (wide) return <WideFarm farm={farm} listed={listed} period={period} onPeriod={setPeriod} filter={onlyBad} onFilter={setOnlyBad} bad={bad.length} worse={worse.length} picture={picture} onOpen={open} />;
 
   return (
     <View onLayout={onLayout} style={{ flex: 1, backgroundColor: colors.page }}>
@@ -54,6 +59,7 @@ function FarmDetail({ farm }: { farm: Farm }) {
         parcels={farm.parcels.map((f) => ({ id: f.id, name: f.name, boundary: f.boundary, status: f.status[period] }))}
         onPressParcel={open}
         bottomInset={inset}
+        endInset={endInset}
       />
       <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
 
@@ -75,13 +81,14 @@ function FarmDetail({ farm }: { farm: Farm }) {
 
         {picture ? <Segments value={period} onChange={setPeriod} choices={PERIODS.map((p) => ({ value: p, label: t(`moderator.period.${p}`) }))} /> : null}
         {picture && isPast(picture, PERIOD_OFFSET_DAYS[period]) && period !== "today" ? <Banner tone="warning" icon="oldData" title={t("moderator.passed")} body={t("moderator.passedBody")} /> : null}
-        {period === "today" && bad.length > 0 ? (
+        {period === "today" && bad.length + worse.length > 0 ? (
           <ChoiceChips
             value={onlyBad}
             onChange={setOnlyBad}
             choices={[
-              { value: "all", label: t("moderator.showAll", { n: farm.parcels.length }) },
-              { value: "bad", label: t("moderator.showBad", { n: bad.length }) },
+              { value: "all" as const, label: t("moderator.showAll", { n: farm.parcels.length }) },
+              ...(bad.length > 0 ? [{ value: "bad" as const, label: t("moderator.showBad", { n: bad.length }) }] : []),
+              ...(worse.length > 0 ? [{ value: "worse" as const, label: t("moderator.showWorse", { n: worse.length }) }] : []),
             ]}
           />
         ) : null}
@@ -96,6 +103,7 @@ function FarmDetail({ farm }: { farm: Farm }) {
               labels={
                 <>
                   <StatusChip status={f.status[period]} size="sm" />
+                  {period === "today" && f.worse ? <Tag tone="danger" icon="less" text={t("moderator.worse")} /> : null}
                   {period === "today" ? <CloudsTag clouds={f.clouds} /> : null}
                   {period !== "today" && needsAttention(f.status[period]) && !needsAttention(f.status.today) && f.status.today !== "noData" ? (
                     <Tag tone="warning" text={t("moderator.nowHealthy")} />
