@@ -171,7 +171,11 @@ function AppStack({
             name="admin/import"
             options={{ title: t("admin.import.title") }}
           />
+          <Stack.Screen name="admin/report/[id]" />
+          <Stack.Screen name="admin/ask" />
           <Stack.Screen name="admin/people" />
+          <Stack.Screen name="admin/parcel" />
+          <Stack.Screen name="admin/person/new" />
           <Stack.Screen name="admin/person/[id]" />
           <Stack.Screen name="admin/photos" />
           <Stack.Screen

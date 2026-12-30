@@ -8,6 +8,7 @@ import { STATUS } from "@/constants/labels";
 import { fonts, mapStyle } from "@/constants/theme";
 import type { MapParcel } from "./farmMapShared";
 import type { LabelMode } from "./labelLayout";
+import { shown } from "@/lib/names";
 
 export function ParcelLabel({ parcel, mode = "full", size = 22 }: { parcel: MapParcel; mode?: LabelMode; size?: number }) {
   // An inspector's parcels are painted by their request: no sign, because it would tell the model's result.
@@ -16,7 +17,7 @@ export function ParcelLabel({ parcel, mode = "full", size = 22 }: { parcel: MapP
     return (
       <View
         accessible
-        accessibilityLabel={parcel.name}
+        accessibilityLabel={shown(parcel.name)}
         style={{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center", backgroundColor: mapStyle.tag }}
       >
         {sign ? (
@@ -29,7 +30,7 @@ export function ParcelLabel({ parcel, mode = "full", size = 22 }: { parcel: MapP
   return (
     <View
       accessible
-      accessibilityLabel={parcel.name}
+      accessibilityLabel={shown(parcel.name)}
       style={{ flexDirection: "row", alignItems: "center", gap: 4, maxWidth: 130, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: mapStyle.tag }}
     >
       {sign ? <Icon name={sign.icon} size={14} color={sign.color} /> : null}

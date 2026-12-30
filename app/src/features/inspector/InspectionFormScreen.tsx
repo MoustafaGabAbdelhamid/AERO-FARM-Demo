@@ -60,9 +60,9 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
   if (!request || !field) return <StateMessage icon="notFound" title={t("inspect.notFoundTitle")} body={t("inspect.notFoundBody")} />;
   if (sent) return <Sent next={[...requests.data].sort(byWhatIsFirst).find((r) => isToDo(r) && r.id !== request.id)} />;
 
-  // The other squares asked on this parcel: one tap away.
+  // The other squares still to visit on this parcel: one tap away.
   const numbers = squareNumbers(requests.data);
-  const here = requests.data.filter((r) => r.parcelId === request.parcelId && r.square).sort((a, b) => (numbers.get(a.id) ?? 0) - (numbers.get(b.id) ?? 0));
+  const here = requests.data.filter((r) => r.parcelId === request.parcelId && r.square && (isToDo(r) || r.id === request.id)).sort((a, b) => (numbers.get(a.id) ?? 0) - (numbers.get(b.id) ?? 0));
   const place = request.square ?? field.boundary;
   return (
     <View style={{ flex: 1, backgroundColor: colors.page }}>
@@ -91,11 +91,11 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
               label={t("inspect.squaresHere", { count: here.length })}
               value={request.id}
               onChange={(id) => router.setParams({ id })}
-              choices={here.map((r) => ({ value: r.id, label: `${t("inspect.squareN", { n: numbers.get(r.id) })}${isToDo(r) ? "" : " ✓"}` }))}
+              choices={here.map((r) => ({ value: r.id, label: t("inspect.squareN", { n: numbers.get(r.id) }) }))}
             />
           ) : null}
           {request.status === "rejected" ? (
-            <Banner tone="danger" icon="redo" title={t("inspect.redoTitle")} body={request.lastReviewNote ? t("inspect.redoReason", { reason: request.lastReviewNote }) : undefined} />
+            <Banner written tone="danger" icon="redo" title={t("inspect.redoTitle")} body={request.lastReviewNote ? t("inspect.redoReason", { reason: request.lastReviewNote }) : undefined} />
           ) : null}
           {isToDo(request) ? (
             <ReportForm key={request.id} request={request} onDirections={() => void openInMaps(middleOf(place), field.name)} onSent={() => setSent(true)} />

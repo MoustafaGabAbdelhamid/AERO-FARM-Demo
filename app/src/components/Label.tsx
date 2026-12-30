@@ -32,8 +32,8 @@ export function Tag({ text, tone = "plain", icon }: { text: string; tone?: Tone;
 
 const ICON: Record<Tone, IconName> = { info: "info", warning: "stressed", success: "healthy", danger: "critical", plain: "info" };
 
-/** A message box: what happened, and what to do. */
-export function Banner({ tone = "info", icon, title, body, children }: { tone?: Tone; icon?: IconName; title: string; body?: string; children?: React.ReactNode }) {
+/** A message box: what happened, and what to do. written: the body is somebody's own words, shown exactly so. */
+export function Banner({ tone = "info", icon, title, body, children, written }: { tone?: Tone; icon?: IconName; title: string; body?: string; children?: React.ReactNode; written?: boolean }) {
   const c = toneColors(tone);
   return (
     <View
@@ -46,7 +46,7 @@ export function Banner({ tone = "info", icon, title, body, children }: { tone?: 
           {title}
         </AppText>
         {body ? (
-          <AppText variant="caption" color={c.text}>
+          <AppText variant="caption" color={c.text} raw={written}>
             {body}
           </AppText>
         ) : null}

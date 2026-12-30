@@ -1,1 +1,1 @@
-export { PhotosScreen as default } from "@/features/admin/PhotosScreen";
+export { ReportsScreen as default } from "@/features/admin/ReportsScreen";

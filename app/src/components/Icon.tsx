@@ -51,6 +51,11 @@ import { ClipboardTextIcon } from "phosphor-react-native/src/icons/ClipboardText
 import { QuestionIcon } from "phosphor-react-native/src/icons/Question";
 import { ArrowCounterClockwiseIcon } from "phosphor-react-native/src/icons/ArrowCounterClockwise";
 import { PaperPlaneTiltIcon } from "phosphor-react-native/src/icons/PaperPlaneTilt";
+import { ArrowsLeftRightIcon } from "phosphor-react-native/src/icons/ArrowsLeftRight";
+import { NoteIcon } from "phosphor-react-native/src/icons/Note";
+import { PolygonIcon } from "phosphor-react-native/src/icons/Polygon";
+import { PhoneIcon } from "phosphor-react-native/src/icons/Phone";
+import { ProhibitIcon } from "phosphor-react-native/src/icons/Prohibit";
 import { InfoIcon } from "phosphor-react-native/src/icons/Info";
 import { ImageIcon } from "phosphor-react-native/src/icons/Image";
 import { BroadcastIcon } from "phosphor-react-native/src/icons/Broadcast";
@@ -139,6 +144,11 @@ const ICONS = {
   help: QuestionIcon,
   redo: ArrowCounterClockwiseIcon,
   send: PaperPlaneTiltIcon,
+  different: ArrowsLeftRightIcon, // the crop seen isn't the recorded one
+  note: NoteIcon,
+  off: ProhibitIcon, // switched off
+  call: PhoneIcon,
+  addFarm: PolygonIcon,
 } satisfies Record<string, PhosphorIcon>;
 
 // Arrows that point "forward" flip in Arabic (right-to-left).

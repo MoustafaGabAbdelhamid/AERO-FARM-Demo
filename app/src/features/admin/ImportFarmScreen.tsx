@@ -1,26 +1,33 @@
-// Admin: add a farm from a KML file.
-//   1. Choose the .kml file (drawn in Google Earth / My Maps, or walked with SW Maps).
-//   2. Check the parcels found, name the farm, pick the governorate and each parcel's crop.
-//   3. Save: the farm, parcels and their 10 m satellite squares are made at once.
-//      Then the cloud gets the real satellite pictures of the last 13 weeks by itself.
+// Admin: add a farm from a KML file, in three steps.
+//   1. Choose the .kml file (drawn in Google Earth / My Maps, or walked with SW Maps), the name and place.
+//   2. Check the borders on a map.
+//   3. Check each parcel's name and crop, and save: the farm, its parcels and their 10 m squares are made
+//      at once. Then the cloud gets the real satellite pictures of the last 13 weeks by itself.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
+import { BottomBar } from "@/components/BottomBar";
 import { Button } from "@/components/Button";
+import { CropField, CropSheet, NOTHING_PLANTED } from "@/components/CropSheet";
+import { TextField } from "@/components/Form";
 import { FormScroll } from "@/components/FormScroll";
-import { Card, ChoiceChips, Notice, TextField } from "@/components/Form";
-import { colors, space } from "@/constants/theme";
+import { Icon } from "@/components/Icon";
+import { Banner } from "@/components/Label";
+import { Card } from "@/components/List";
+import { PickField } from "@/components/PickField";
 import { tell } from "@/components/Popup";
-import { HA_PER_FEDDAN } from "@/lib/geo";
+import { colors, radius, space } from "@/constants/theme";
+import { useCrops } from "@/features/inspector/hooks";
+import { FarmMap } from "@/features/moderator/components/FarmMap";
+import { HA_PER_FEDDAN, type LatLng } from "@/lib/geo";
+import { shown } from "@/lib/names";
 import { adminRepo, type ImportProgress } from "./adminRepo";
 import { parseKml, type KmlParcel } from "./kml";
-
-const NOT_PLANTED = 0; // chip value for "no crop"
 
 // Other words people write for a crop in a KML file (English names come from the database).
 const SYNONYMS: Record<string, string[]> = {
@@ -40,7 +47,7 @@ const SYNONYMS: Record<string, string[]> = {
 function guessCrop(texts: (string | null)[], crops: { id: number; nameEn: string; nameAr: string }[]): number | null {
   const hay = texts.filter(Boolean).join(" ").toLowerCase();
   if (!hay) return null;
-  if (/\b(fallow|bare|not planted|no crop)\b|بور/.test(hay)) return NOT_PLANTED;
+  if (/\b(fallow|bare|not planted|no crop)\b|بور/.test(hay)) return NOTHING_PLANTED;
   for (const c of crops) {
     const words = [c.nameEn.toLowerCase(), c.nameAr, ...(SYNONYMS[c.nameEn.toLowerCase()] ?? [])];
     if (words.some((w) => w && hay.includes(w.toLowerCase()))) return c.id;
@@ -53,7 +60,9 @@ export function ImportFarmScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const governorates = useQuery({ queryKey: ["admin", "governorates"], queryFn: adminRepo.governorates });
-  const crops = useQuery({ queryKey: ["admin", "crops"], queryFn: adminRepo.crops });
+  const crops = useCrops();
+  const [step, setStep] = useState(1);
+  const [picking, setPicking] = useState<number | null>(null); // the parcel whose crop is being chosen
 
   const [kmlText, setKmlText] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -67,10 +76,7 @@ export function ImportFarmScreen() {
   const [progress, setProgress] = useState<ImportProgress | null>(null);
 
   const ar = i18n.language === "ar";
-  const cropChoices = [
-    { value: NOT_PLANTED, label: t("crop.none") },
-    ...(crops.data ?? []).map((c) => ({ value: c.id, label: ar ? c.nameAr : c.nameEn })),
-  ];
+  const cropChoices = [...(crops.data ?? []), { id: NOTHING_PLANTED, crop: "none" as const, nameEn: "", nameAr: "" }];
 
   const pickFile = async () => {
     setFileError(null);
@@ -111,8 +117,7 @@ export function ImportFarmScreen() {
   const names = parcels.map((p) => p.name.trim());
   const namesOk = names.every((n) => n.length > 0) && new Set(names).size === names.length;
   const cropsOk = parcels.every((p) => p.cropId !== null);
-  const canSave =
-    !!kmlText && parcels.length > 0 && farmName.trim().length > 0 && governorateId !== null && namesOk && cropsOk && !saving;
+  const ready = [!!kmlText && parcels.length > 0 && farmName.trim().length > 0 && governorateId !== null, true, namesOk && cropsOk && !saving][step - 1];
 
   const save = async () => {
     if (!kmlText || governorateId === null) return;
@@ -123,7 +128,7 @@ export function ImportFarmScreen() {
         kmlText,
         farmName,
         governorateId,
-        parcels: parcels.map((p) => ({ ...p, name: p.name.trim(), cropId: p.cropId === NOT_PLANTED ? null : p.cropId })),
+        parcels: parcels.map((p) => ({ ...p, name: p.name.trim(), cropId: p.cropId === NOTHING_PLANTED ? null : p.cropId })),
         onProgress: setProgress,
       });
       await queryClient.invalidateQueries();
@@ -140,63 +145,122 @@ export function ImportFarmScreen() {
   };
 
   return (
-    <FormScroll contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }}>
-      <Card>
-        <AppText variant="section">{t("admin.import.step1")}</AppText>
-        <AppText variant="secondary">{t("admin.import.fileHint")}</AppText>
-        {fileName ? (
-          <Notice tone="success" text={t("admin.import.found", { count: parcels.length, file: fileName })} />
-        ) : null}
-        {skipped > 0 ? <Notice text={t("admin.import.skipped", { count: skipped })} /> : null}
-        {fileError ? <Notice tone="warning" text={fileError} /> : null}
-        <View style={{ flexDirection: "row" }}>
-          <Button label={fileName ? t("admin.import.otherFile") : t("admin.import.chooseFile")} icon="upload" kind={fileName ? "secondary" : "primary"} onPress={pickFile} />
-        </View>
-      </Card>
-
-      {parcels.length > 0 ? (
-        <>
-          <Card>
-            <AppText variant="section">{t("admin.import.step2")}</AppText>
+    <View style={{ flex: 1, backgroundColor: colors.page }}>
+      <Stack.Screen options={{ title: t("admin.import.title") }} />
+      <FormScroll key={step} contentContainerStyle={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg }}>
+        <Steps now={step} />
+        {step === 1 ? (
+          <>
+            <Pressable
+              onPress={() => void pickFile()}
+              accessibilityRole="button"
+              style={({ pressed }) => ({
+                minHeight: 120,
+                alignItems: "center",
+                justifyContent: "center",
+                gap: space.sm,
+                padding: space.lg,
+                borderRadius: radius.card,
+                borderWidth: 2,
+                borderStyle: "dashed",
+                borderColor: colors.brand,
+                backgroundColor: colors.selectedTint,
+                opacity: pressed ? 0.8 : 1,
+              })}
+            >
+              <Icon name="upload" size={34} color={colors.brand} />
+              <AppText variant="bodyStrong" color={colors.brand}>
+                {fileName ? t("admin.import.otherFile") : t("admin.import.chooseFile")}
+              </AppText>
+            </Pressable>
+            {fileName ? <Banner tone="success" title={t("admin.import.found", { count: parcels.length, file: fileName })} body={skipped > 0 ? t("admin.import.skipped", { count: skipped }) : undefined} /> : null}
+            {fileError ? <Banner tone="danger" title={fileError} /> : null}
+            <AppText variant="caption">{t("admin.import.fileHint")}</AppText>
             <TextField label={t("admin.import.farmName")} value={farmName} onChangeText={setFarmName} maxLength={80} />
-            <ChoiceChips
+            <PickField
               label={t("admin.import.governorate")}
+              placeholder={t("admin.import.chooseGovernorate")}
               value={governorateId}
               onChange={setGovernorateId}
               choices={(governorates.data ?? []).map((g) => ({ value: g.id, label: ar ? g.nameAr : g.nameEn }))}
             />
-            <AppText variant="caption">{t("admin.import.picturesHint")}</AppText>
-          </Card>
-
-          <Card>
-            <AppText variant="section">{t("admin.import.step3", { count: parcels.length })}</AppText>
+          </>
+        ) : step === 2 ? (
+          <>
+            <AppText variant="section" accessibilityRole="header">
+              {t("admin.import.bordersRight")}
+            </AppText>
+            <View style={{ height: 380, borderRadius: radius.card, overflow: "hidden" }}>
+              <FarmMap parcels={parcels.flatMap((p, i) => ringsOf(p).map((boundary, k) => ({ id: `${i}-${k}`, name: p.name, boundary, status: "noData" as const, outlineOnly: true })))} />
+            </View>
+            <AppText variant="secondary">{t("admin.import.bordersHint")}</AppText>
+          </>
+        ) : (
+          <>
+            <AppText variant="section" accessibilityRole="header">
+              {t("admin.import.namesAndCrops")}
+            </AppText>
             {parcels.map((p, i) => (
-              <View key={i} style={{ gap: space.sm, paddingTop: space.sm, borderTopWidth: i === 0 && parcels.length === 1 ? 0 : 1, borderTopColor: colors.border }}>
-                <TextField label={t("admin.import.parcelName", { n: i + 1 })} value={p.name} onChangeText={(v) => rename(i, v)} maxLength={80} />
-                <AppText variant="caption">{t("admin.farms.feddan", { value: (p.areaHa / HA_PER_FEDDAN).toFixed(2) })}</AppText>
-                <ChoiceChips label={t("admin.import.crop")} value={p.cropId} onChange={(v) => setCrop(i, v)} choices={cropChoices} />
+              <Card key={i}>
+                <TextField label={t("admin.import.parcelName", { n: i + 1 })} hint={t("admin.farms.feddan", { value: (p.areaHa / HA_PER_FEDDAN).toFixed(2) })} value={p.name} onChangeText={(v) => rename(i, v)} maxLength={80} />
+                <CropField label={t("admin.import.crop")} crops={cropChoices} value={p.cropId} placeholder={t("inspect.chooseCrop")} onPress={() => setPicking(i)} />
                 {p.cropFromFile ? <AppText variant="caption">{t("admin.import.cropFromFile")}</AppText> : null}
-              </View>
+              </Card>
             ))}
-            {!namesOk ? <Notice tone="warning" text={t("admin.import.namesNeeded")} /> : null}
-            {!cropsOk ? <Notice text={t("admin.import.cropsNeeded")} /> : null}
-          </Card>
-
-          {saveError ? <Notice tone="warning" text={saveError} /> : null}
-          {saving && progress ? (
-            <Notice
-              text={
-                progress.step === "squares"
-                  ? t("admin.import.progressSquares", { done: progress.done + 1, total: progress.total })
-                    : t("admin.import.progressShapes")
-              }
-            />
-          ) : null}
-          <View style={{ flexDirection: "row" }}>
-            <Button label={saving ? t("admin.saving") : t("admin.import.save")} icon="done" onPress={save} disabled={!canSave} />
+            {!namesOk ? <Banner tone="warning" title={t("admin.import.namesNeeded")} /> : null}
+            {!cropsOk ? <Banner tone="info" title={t("admin.import.cropsNeeded")} /> : null}
+            <AppText variant="caption">{t("admin.import.picturesHint")}</AppText>
+            {saveError ? <Banner tone="danger" title={saveError} /> : null}
+          </>
+        )}
+      </FormScroll>
+      <BottomBar>
+        {saving && progress ? (
+          <View style={{ flex: 1 }}>
+            <Banner title={progress.step === "squares" ? t("admin.import.progressSquares", { done: progress.done + 1, total: progress.total }) : t("admin.import.progressShapes")} />
           </View>
-        </>
-      ) : null}
-    </FormScroll>
+        ) : (
+          <>
+            {step > 1 ? <Button label={t("common.goBack")} kind="secondary" onPress={() => setStep(step - 1)} disabled={saving} /> : null}
+            <Button
+              label={saving ? t("admin.saving") : t(step === 1 ? "admin.import.nextBorders" : step === 2 ? "admin.import.nextCrops" : "admin.import.save")}
+              onPress={() => (step < 3 ? setStep(step + 1) : void save())}
+              disabled={!ready}
+            />
+          </>
+        )}
+      </BottomBar>
+      <CropSheet
+        visible={picking !== null}
+        title={t("admin.import.whichCrop", { name: shown(parcels[picking ?? 0]?.name ?? "") })}
+        crops={cropChoices}
+        value={picking === null ? null : parcels[picking].cropId}
+        onClose={() => setPicking(null)}
+        onPick={(c) => {
+          if (picking !== null) setCrop(picking, c);
+          setPicking(null);
+        }}
+      />
+    </View>
   );
+}
+
+/** Which of the three steps this is. */
+function Steps({ now }: { now: number }) {
+  const { t } = useTranslation();
+  return (
+    <View style={{ gap: space.sm }}>
+      <AppText variant="caption">{t("admin.import.stepOf", { n: now, all: 3 })}</AppText>
+      <View aria-hidden style={{ flexDirection: "row", gap: 6 }}>
+        {[1, 2, 3].map((n) => (
+          <View key={n} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: n <= now ? colors.brand : colors.border }} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** The outer borders of a shape from the file. */
+function ringsOf({ geometry: g }: KmlParcel): LatLng[][] {
+  return (g.type === "Polygon" ? [g.coordinates] : g.coordinates).map((polygon) => polygon[0].map(([longitude, latitude]) => ({ latitude, longitude })));
 }

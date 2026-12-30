@@ -9,8 +9,6 @@ import { AppText } from "./AppText";
 import { IconButton } from "./Button";
 import { Icon, type IconName } from "./Icon";
 
-export { Card } from "./List";
-
 /** A text box with its name above it, and a hint or what is wrong under it. */
 export function TextField({
   label,
@@ -288,24 +286,16 @@ export function SwitchRow({ label, value, onChange }: { label: string; value: bo
       <AppText variant="body" style={{ flex: 1 }}>
         {label}
       </AppText>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ true: colors.brand, false: colors.fieldBorder }}
-        thumbColor={Platform.OS === "ios" ? undefined : value ? colors.onBrand : colors.card}
-      />
+      {/* The browser draws the dot from the left in both languages, and needs its colour by another name. */}
+      <View style={Platform.OS === "web" ? { direction: "ltr" } : null}>
+        <Switch
+          value={value}
+          onValueChange={onChange}
+          trackColor={{ true: colors.brand, false: colors.fieldBorder }}
+          thumbColor={Platform.OS === "ios" ? undefined : value ? colors.onBrand : colors.card}
+          {...(Platform.OS === "web" ? { activeThumbColor: colors.onBrand } : null)}
+        />
+      </View>
     </Pressable>
-  );
-}
-
-/** A short coloured message: problems in the warning colour, success in green. */
-export function Notice({ text, tone = "info" }: { text: string; tone?: "info" | "warning" | "success" }) {
-  const color = tone === "warning" ? colors.warningText : tone === "success" ? colors.successText : colors.textSecondary;
-  return (
-    <View accessibilityLiveRegion="polite">
-      <AppText variant="secondary" color={color}>
-        {text}
-      </AppText>
-    </View>
   );
 }

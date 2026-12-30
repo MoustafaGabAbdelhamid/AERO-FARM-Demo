@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 
 import { build, open, readable } from "../lib/app.mjs";
@@ -27,4 +29,10 @@ test("an admin page doesn't open for an owner", async () => {
   await phone.go(`/admin/person/${who["owner.two"]}`);
   await readable(phone.page, "My farm");
   if (await phone.page.getByText("Farm Owner 2").count()) throw new Error("an owner reads an admin page");
+});
+
+test("every page file has a page in it", () => {
+  const pages = new URL("../../app/src/app/", import.meta.url);
+  const empty = readdirSync(pages, { recursive: true }).filter((f) => f.endsWith(".tsx") && !/export default|as default|export \{ default \}/.test(readFileSync(new URL(f.replaceAll("\\", "/"), pages), "utf8")));
+  assert.deepEqual(empty, []);
 });

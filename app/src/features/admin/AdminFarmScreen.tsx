@@ -1,47 +1,156 @@
-// Admin: one farm. Rename it, get its new satellite pictures, change a parcel's name or crop (its shape comes from the KML file),
-// or delete the whole farm, for example to upload a corrected KML file again.
+// Admin: one farm: its map, its satellite pictures, its parcels (tap one to change its name or crop), its
+// name, and deleting it, for example to upload a corrected KML file again.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
-import { LoadingScreen } from "@/components/Motion";
-import { Button } from "@/components/Button";
+import { Button, ButtonRow } from "@/components/Button";
+import { EnglishNameField, TextField } from "@/components/Form";
 import { FormScroll } from "@/components/FormScroll";
-import { Card, ChoiceChips, EnglishNameField, Notice, TextField } from "@/components/Form";
-import { CropIcon } from "@/components/CropIcon";
-import { Icon } from "@/components/Icon";
+import { Banner } from "@/components/Label";
+import { Card, Lead, List, ListRow } from "@/components/List";
+import { LoadingScreen } from "@/components/Motion";
+import { ParcelPicture } from "@/components/ParcelPicture";
+import { askFirst, Sheet, showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, radius, space, touch } from "@/constants/theme";
+import { colors, space } from "@/constants/theme";
 import { toCrop } from "@/features/fields/fieldsRepo";
-import { askFirst } from "@/components/Popup";
+import { useFields } from "@/features/fields/hooks";
+import { FarmMap } from "@/features/moderator/components/FarmMap";
 import { shortDate } from "@/lib/dates";
 import { localName } from "@/lib/i18n";
 import { nameFixesRepo } from "@/lib/nameFixesRepo";
 import { nameToEnglish, shown } from "@/lib/names";
-import { adminRepo, jobActive, type ParcelRow } from "./adminRepo";
-
-const NOTHING = 0; // "nothing planted" in the crop choices
+import { adminRepo, jobActive, type FarmRow } from "./adminRepo";
 
 export function AdminFarmScreen({ id }: { id: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
   const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms });
   const parcels = useQuery({ queryKey: ["admin", "parcels"], queryFn: adminRepo.parcels });
+  const fields = (useFields().data ?? []).filter((f) => f.farmId === id);
   const farm = farms.data?.find((f) => f.id === id);
-
-  const [name, setName] = useState<string | null>(null); // null = not edited yet
-  const [english, setEnglish] = useState<string | null>(null); // null = the app's own English
-  const [message, setMessage] = useState<{ tone: "warning" | "success"; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [naming, setNaming] = useState(false);
   const [deleting, setDeleting] = useState<number | null>(null);
-  // The cloud gets the pictures by itself; while it does, look every few seconds how far it is.
+  const [failed, setFailed] = useState(false);
+
+  if (farms.isPending) return <LoadingScreen map />;
+  if (farms.isError)
+    return <StateMessage icon="offline" title={t("admin.loadError")} body={t("admin.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void farms.refetch()} />;
+  if (!farm) return <StateMessage icon="notFound" title="" body={t("farms.notFound")} />;
+
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["admin"] });
+    await queryClient.invalidateQueries({ queryKey: ["fields"] });
+  };
+  const remove = () =>
+    askFirst({
+      tone: "danger",
+      icon: "remove",
+      title: t("admin.farm.delete"),
+      body: t("admin.farm.deleteConfirm", { name: farm.name, count: farm.parcelCount }),
+      yes: t("admin.farm.delete"),
+      onYes: () =>
+        void (async () => {
+          setFailed(false);
+          setDeleting(0);
+          try {
+            await adminRepo.deleteFarm(id, setDeleting);
+            await refresh();
+            if (router.canGoBack()) router.back();
+            else router.replace("/farms");
+          } catch {
+            setDeleting(null);
+            setFailed(true);
+          }
+        })(),
+    });
+
+  const list = (parcels.data ?? []).filter((p) => p.farmId === id).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.page }}>
+      <Stack.Screen options={{ title: shown(farm.name) }} />
+      <FormScroll contentContainerStyle={{ paddingBottom: 48 }}>
+        {fields.length > 0 ? (
+          <View style={{ height: 260 }}>
+            {/* Only the borders: results are for moderators and farm owners. */}
+            <FarmMap parcels={fields.map((f) => ({ id: f.id, name: f.name, boundary: f.boundary, status: "noData", outlineOnly: true }))} onPressParcel={(p) => router.push({ pathname: "/admin/parcel", params: { id: p } })} />
+          </View>
+        ) : null}
+        <View style={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg }}>
+          <View style={{ gap: 2 }}>
+            <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26, lineHeight: 38 }}>
+              {farm.name}
+            </AppText>
+            <AppText variant="secondary">
+              {[localName(farm.governorate, farm.governorateAr), t("admin.farms.parcels", { count: farm.parcelCount }), t("admin.farms.feddan", { value: farm.areaFeddan.toFixed(1) })].join(" · ")}
+            </AppText>
+          </View>
+          <Button label={t("admin.farm.editName")} icon="manage" kind="soft" small inline onPress={() => setNaming(true)} />
+
+          <Pictures farmId={id} disabled={deleting !== null} />
+
+          <View style={{ gap: space.md }}>
+            <AppText variant="section" accessibilityRole="header">
+              {t("admin.farm.parcels")}
+            </AppText>
+            <AppText variant="caption">{t("admin.farm.parcelsHint")}</AppText>
+            <List>
+              {list.map((p) => {
+                const crop = toCrop(p.cropEn);
+                const field = fields.find((f) => f.id === p.id);
+                return (
+                  <ListRow
+                    key={p.id}
+                    title={p.name}
+                    sub={`${p.cropEn ? t(`crop.${crop}`, { defaultValue: p.cropEn }) : t("crop.none")} · ${t("admin.farms.feddan", { value: p.areaFeddan.toFixed(1) })}`}
+                    lead={field ? <ParcelPicture field={field} size={48} plain /> : <Lead icon="fields" tone="plain" size={48} />}
+                    onPress={() => router.push({ pathname: "/admin/parcel", params: { id: p.id } })}
+                  />
+                );
+              })}
+            </List>
+          </View>
+
+          {failed ? <Banner tone="danger" title={t("admin.farm.deleteFailed")} /> : null}
+          <View style={{ gap: space.sm }}>
+            {deleting !== null ? (
+              <Working text={t("admin.farm.deleting", { n: deleting })} />
+            ) : (
+              <Button label={t("admin.farm.delete")} icon="remove" kind="dangerQuiet" small inline onPress={remove} />
+            )}
+            <AppText variant="caption">{t("admin.farm.deleteHint")}</AppText>
+          </View>
+        </View>
+      </FormScroll>
+      {naming ? <NameSheet farm={farm} onClose={() => setNaming(false)} onSaved={refresh} /> : null}
+    </View>
+  );
+}
+
+const Working = ({ text }: { text: string }) => (
+  <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+    <ActivityIndicator color={colors.brand} />
+    <AppText variant="secondary" style={{ flex: 1 }}>
+      {text}
+    </AppText>
+  </View>
+);
+
+/** The satellite pictures: the cloud gets them by itself; the admin can ask for a check now. */
+function Pictures({ farmId, disabled }: { farmId: string; disabled: boolean }) {
+  const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  const [failed, setFailed] = useState(false);
+  // While the cloud reads, look every few seconds how far it is.
   const job = useQuery({
-    queryKey: ["admin", "pictureJob", id],
-    queryFn: () => adminRepo.pictureJob(id),
+    queryKey: ["admin", "pictureJob", farmId],
+    queryFn: () => adminRepo.pictureJob(farmId),
     refetchInterval: (q) => (jobActive(q.state.data) ? 5000 : false),
   });
   const reading = jobActive(job.data);
@@ -52,225 +161,76 @@ export function AdminFarmScreen({ id }: { id: string }) {
     wasReading.current = reading;
   }, [reading, queryClient]);
 
-  if (farms.isPending) return <LoadingScreen />;
-  if (!farm) return <StateMessage icon="notFound" title="" body={t("farms.notFound")} />;
-
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["admin"] });
-    await queryClient.invalidateQueries({ queryKey: ["fields"] });
-  };
-  const farmName = name ?? farm.name;
-  const farmEnglish = english ?? nameToEnglish(farmName);
-
-  const saveName = async () => {
-    setBusy(true);
-    setMessage(null);
+  const ask = async () => {
+    setFailed(false);
     try {
-      if (farmName.trim() !== farm.name) await adminRepo.renameFarm(id, farmName);
-      await nameFixesRepo.save(farmName, farmEnglish);
-      await refresh();
-      setName(null);
-      setEnglish(null);
-      setMessage({ tone: "success", text: t("admin.saved") });
-    } catch (e) {
-      setMessage({ tone: "warning", text: String((e as { code?: string })?.code) === "23505" ? t("admin.farm.nameTaken") : t("admin.person.failed") });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const getPictures = async () => {
-    setMessage(null);
-    try {
-      await adminRepo.askForPictures(id);
+      await adminRepo.askForPictures(farmId);
       await job.refetch();
     } catch {
-      setMessage({ tone: "warning", text: t("admin.farm.picturesFailed") });
+      setFailed(true);
     }
   };
-
-  const remove = () =>
-    askFirst({ tone: "danger", icon: "remove", title: t("admin.farm.delete"), body: t("admin.farm.deleteConfirm", { name: farm.name, count: farm.parcelCount }), yes: t("admin.farm.delete"), onYes: () =>
-        void (async () => {
-          setMessage(null);
-          setDeleting(0);
-          try {
-            await adminRepo.deleteFarm(id, setDeleting);
-            await refresh();
-            if (router.canGoBack()) router.back();
-            else router.replace("/farms");
-          } catch {
-            setDeleting(null);
-            setMessage({ tone: "warning", text: t("admin.farm.deleteFailed") });
-          }
-        })() });
-
-  const list = (parcels.data ?? [])
-    .filter((p) => p.farmId === id)
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-
   return (
-    <>
-      <Stack.Screen options={{ title: shown(farm.name) }} />
-      <FormScroll contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }}>
-        <AppText variant="secondary">
-          {localName(farm.governorate, farm.governorateAr)} · {t("admin.farms.parcels", { count: farm.parcelCount })} · {t("admin.farms.feddan", { value: farm.areaFeddan.toFixed(1) })}
-        </AppText>
-        {message ? <Notice tone={message.tone} text={message.text} /> : null}
-
-        <Card>
-          <TextField label={t("admin.farm.name")} value={farmName} onChangeText={setName} maxLength={80} />
-          <EnglishNameField value={farmEnglish} onChangeText={setEnglish} />
-          <View style={{ flexDirection: "row" }}>
-            <Button
-              label={t("admin.save")}
-              icon="done"
-              onPress={() => void saveName()}
-              disabled={busy || farmName.trim().length < 2 || (farmName.trim() === farm.name && english === null)}
-            />
-          </View>
-        </Card>
-
-        <Card>
-          <AppText variant="section">{t("admin.farm.pictures")}</AppText>
-          <AppText variant="secondary">{t("admin.farm.picturesHint")}</AppText>
-          {reading && job.data ? (
-            <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              <ActivityIndicator color={colors.brand} />
-              <AppText variant="secondary" style={{ flex: 1 }}>
-                {job.data.total > 0
-                  ? t("admin.farm.picturesReading", { done: Math.min(job.data.done + 1, job.data.total), total: job.data.total })
-                  : t("admin.farm.picturesWaiting")}
-              </AppText>
-            </View>
-          ) : (
-            <>
-              {job.data?.state === "failed" ? (
-                <Notice tone="warning" text={t("admin.farm.picturesGaveUp")} />
-              ) : job.data?.finishedAt ? (
-                <AppText variant="caption">
-                  {`${t("admin.farm.picturesChecked", { date: shortDate(job.data.finishedAt.slice(0, 10), 0, i18n.language) })} ${
-                    job.data.newWeeks ? t("admin.farm.picturesNew", { count: job.data.newWeeks }) : t("admin.farm.picturesNone")
-                  }`}
-                </AppText>
-              ) : null}
-              <View style={{ flexDirection: "row" }}>
-                <Button label={t("admin.farm.picturesGet")} icon="refresh" onPress={() => void getPictures()} disabled={deleting !== null} />
-              </View>
-            </>
-          )}
-        </Card>
-
-        <Card>
-          <AppText variant="section">{t("admin.farm.parcels")}</AppText>
-          <AppText variant="caption">{t("admin.farm.parcelsHint")}</AppText>
-          {list.map((p) => (
-            <ParcelRowEditor key={p.id} parcel={p} onSaved={refresh} />
-          ))}
-        </Card>
-
-        <Card borderColor={colors.warningText}>
-          <AppText variant="section">{t("admin.farm.delete")}</AppText>
-          <AppText variant="secondary">{t("admin.farm.deleteHint")}</AppText>
-          {deleting !== null ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              <ActivityIndicator color={colors.warningText} />
-              <AppText variant="secondary">{t("admin.farm.deleting", { n: deleting })}</AppText>
-            </View>
-          ) : (
-            <View style={{ flexDirection: "row" }}>
-              <Button label={t("admin.farm.delete")} icon="remove" kind="secondary" onPress={remove} />
-            </View>
-          )}
-        </Card>
-      </FormScroll>
-    </>
+    <Card>
+      <AppText variant="section" accessibilityRole="header">
+        {t("admin.farm.pictures")}
+      </AppText>
+      <AppText variant="secondary">{t("admin.farm.picturesHint")}</AppText>
+      {reading && job.data ? (
+        <Working text={job.data.total > 0 ? t("admin.farm.picturesReading", { done: Math.min(job.data.done + 1, job.data.total), total: job.data.total }) : t("admin.farm.picturesWaiting")} />
+      ) : (
+        <>
+          {job.data?.state === "failed" ? (
+            <Banner tone="warning" title={t("admin.farm.picturesGaveUp")} />
+          ) : job.data?.finishedAt ? (
+            <AppText variant="caption">
+              {`${t("admin.farm.picturesChecked", { date: shortDate(job.data.finishedAt.slice(0, 10), 0, i18n.language) })} ${
+                job.data.newWeeks ? t("admin.farm.picturesNew", { count: job.data.newWeeks }) : t("admin.farm.picturesNone")
+              }`}
+            </AppText>
+          ) : null}
+          {failed ? <Banner tone="danger" title={t("admin.farm.picturesFailed")} /> : null}
+          <ButtonRow>
+            <Button label={t("admin.farm.picturesGet")} icon="refresh" kind="secondary" small onPress={() => void ask()} disabled={disabled} />
+          </ButtonRow>
+        </>
+      )}
+    </Card>
   );
 }
 
-function ParcelRowEditor({ parcel, onSaved }: { parcel: ParcelRow; onSaved: () => Promise<void> }) {
+function NameSheet({ farm, onClose, onSaved }: { farm: FarmRow; onClose: () => void; onSaved: () => Promise<void> }) {
   const { t } = useTranslation();
-  const crops = useQuery({ queryKey: ["admin", "crops"], queryFn: adminRepo.crops, staleTime: Infinity });
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState(parcel.name);
+  const [name, setName] = useState(farm.name);
   const [english, setEnglish] = useState<string | null>(null); // null = the app's own English
-  const shownEnglish = english ?? nameToEnglish(name);
-  const [cropId, setCropId] = useState<number>(parcel.cropId ?? NOTHING);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const crop = toCrop(parcel.cropEn);
+  const shownEnglish = english ?? nameToEnglish(name);
 
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      await adminRepo.updateParcel(parcel.id, { name, cropId: cropId === NOTHING ? null : cropId });
+      if (name.trim() !== farm.name) await adminRepo.renameFarm(farm.id, name);
       await nameFixesRepo.save(name, shownEnglish);
-      setEnglish(null);
       await onSaved();
-      setOpen(false);
+      showToast({ text: t("admin.saved") });
+      onClose();
     } catch (e) {
-      setError(String((e as { code?: string })?.code) === "23505" ? t("admin.farm.parcelNameTaken") : t("admin.person.failed"));
-    } finally {
+      setError(String((e as { code?: string })?.code) === "23505" ? t("admin.farm.nameTaken") : t("admin.person.failed"));
       setBusy(false);
     }
   };
-
-  if (!open)
-    return (
-      <Pressable
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={t("admin.farm.editParcel", { name: parcel.name })}
-        style={({ pressed }) => ({
-          flexDirection: "row",
-          alignItems: "center",
-          gap: space.sm,
-          minHeight: touch.min,
-          paddingHorizontal: space.sm,
-          borderRadius: radius.card,
-          backgroundColor: pressed ? colors.pressed : "transparent",
-        })}
-      >
-        <CropIcon crop={crop} size={20} />
-        <View style={{ flex: 1 }}>
-          <AppText variant="body">{parcel.name}</AppText>
-          <AppText variant="caption">
-            {parcel.cropEn ? t(`crop.${crop}`, { defaultValue: parcel.cropEn }) : t("crop.none")} · {t("admin.farms.feddan", { value: parcel.areaFeddan.toFixed(1) })}
-          </AppText>
-        </View>
-        <Icon name="forward" size={18} color={colors.textSecondary} />
-      </Pressable>
-    );
-
   return (
-    <View style={{ gap: space.sm, padding: space.md, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border }}>
-      <TextField label={t("admin.farm.parcelName")} value={name} onChangeText={setName} maxLength={80} />
+    <Sheet visible title={t("admin.farm.editName")} onClose={onClose}>
+      <TextField label={t("admin.farm.name")} value={name} onChangeText={setName} maxLength={80} error={error} />
       <EnglishNameField value={shownEnglish} onChangeText={setEnglish} />
-      <ChoiceChips
-        label={t("admin.farm.crop")}
-        value={cropId}
-        onChange={setCropId}
-        choices={[
-          ...(crops.data ?? []).map((c) => ({ value: c.id, label: t(`crop.${toCrop(c.nameEn)}`, { defaultValue: localName(c.nameEn, c.nameAr) }) })),
-          { value: NOTHING, label: t("crop.none") },
-        ]}
-      />
-      {error ? <Notice tone="warning" text={error} /> : null}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-        <Button label={t("admin.save")} icon="done" onPress={() => void save()} disabled={busy || name.trim().length < 1} />
-        <Button
-          label={t("common.goBack")}
-          icon="close"
-          kind="secondary"
-          onPress={() => {
-            setOpen(false);
-            setName(parcel.name);
-            setEnglish(null);
-            setCropId(parcel.cropId ?? NOTHING);
-          }}
-        />
-      </View>
-    </View>
+      <ButtonRow>
+        <Button label={busy ? t("admin.saving") : t("admin.save")} onPress={() => void save()} disabled={busy || name.trim().length < 2 || (name.trim() === farm.name && english === null)} />
+      </ButtonRow>
+      <ButtonRow>
+        <Button label={t("common.goBack")} kind="quiet" onPress={onClose} />
+      </ButtonRow>
+    </Sheet>
   );
 }

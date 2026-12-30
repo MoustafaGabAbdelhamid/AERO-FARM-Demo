@@ -49,10 +49,10 @@ function squaresByColour(squares: FieldSquare[], period: Period) {
   return { paths: [...paths], box: `${(width - size) / 2} ${(height - size) / 2} ${size} ${size}` };
 }
 
-type Props = { field: Field; period?: Period; size?: number; withSquares?: boolean };
+type Props = { field: Field; period?: Period; size?: number; withSquares?: boolean; plain?: boolean }; // plain: only its shape, for the admin
 
-export const ParcelPicture = memo(function ParcelPicture({ field, period = "today", size = 60, withSquares = true }: Props) {
-  const { data: squares } = useFieldSquares(field.id, undefined, withSquares && field.status.today !== "noData");
+export const ParcelPicture = memo(function ParcelPicture({ field, period = "today", size = 60, withSquares = true, plain = false }: Props) {
+  const { data: squares } = useFieldSquares(field.id, undefined, withSquares && !plain && field.status.today !== "noData");
   const picture = useMemo(() => (squares?.length ? squaresByColour(squares, period) : null), [squares, period]);
   const inner = Math.round(size * 0.8);
   const state = STATUS[field.status[period]];
@@ -71,7 +71,7 @@ export const ParcelPicture = memo(function ParcelPicture({ field, period = "toda
         </Svg>
       ) : (
         <Svg width={inner} height={inner}>
-          <Polygon points={shapeIn(field.boundary, inner)} fill={state.solid} />
+          <Polygon points={shapeIn(field.boundary, inner)} fill={plain ? colors.textSecondary : state.solid} />
         </Svg>
       )}
     </View>

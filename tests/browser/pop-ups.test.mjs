@@ -82,7 +82,8 @@ test("rejecting a report opens a sheet for the reason, and the inspector gets it
 
   const phone = await phoneOf("admin.one");
   await phone.go("/admin/photos");
-  await phone.page.getByRole("button", { name: "Reject" }).first().click(); // the newest is the first
+  await phone.page.getByRole("button", { name: /^Palm parcel/ }).first().click(); // the newest is the first
+  await phone.page.getByRole("button", { name: "Reject" }).click();
   const sheet = phone.page.getByRole("dialog", { name: "Why must it be redone?" });
   await sheet.getByRole("textbox").fill("Only one corner is visible");
   await sheet.getByRole("button", { name: "Reject the report" }).click();

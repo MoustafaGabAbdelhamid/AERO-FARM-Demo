@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
-import { Card } from "@/components/Form";
+import { Card } from "@/components/List";
 import { Icon, type IconName } from "@/components/Icon";
 import { STATUS, type Status } from "@/constants/labels";
 import { colors, space } from "@/constants/theme";
