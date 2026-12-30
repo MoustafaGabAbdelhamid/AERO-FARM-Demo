@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Appear, Skeleton } from "@/components/Motion";
@@ -11,6 +11,7 @@ import { Icon } from "@/components/Icon";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, radius, space } from "@/constants/theme";
 import { localName } from "@/lib/i18n";
+import { AdminPage } from "./AdminPage";
 import { adminRepo } from "./adminRepo";
 
 export function FarmsScreen() {
@@ -19,9 +20,11 @@ export function FarmsScreen() {
   const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms });
 
   return (
-    <ScrollView
-      contentContainerStyle={{ padding: space.lg, gap: space.md }}
-      refreshControl={<RefreshControl refreshing={farms.isRefetching} onRefresh={() => void farms.refetch()} />}
+    <AdminPage
+      over={t("tabs.farms")}
+      title={farms.isPending ? t("top.loading") : farms.isError ? t("tabs.farms") : t("top.admin.farms", { count: farms.data.length })}
+      refreshing={farms.isRefetching}
+      onRefresh={() => void farms.refetch()}
     >
       <View style={{ flexDirection: "row" }}>
         <Button label={t("admin.farms.add")} icon="upload" onPress={() => router.push("/admin/import")} />
@@ -64,6 +67,6 @@ export function FarmsScreen() {
           </Appear>
         ))
       )}
-    </ScrollView>
+    </AdminPage>
   );
 }

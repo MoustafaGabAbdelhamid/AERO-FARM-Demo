@@ -5,16 +5,16 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, RefreshControl, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Appear } from "@/components/Motion";
 import { Button } from "@/components/Button";
-import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, Notice, TextField } from "@/components/Form";
 import { Icon } from "@/components/Icon";
 import { colors, radius, space } from "@/constants/theme";
 import type { Role } from "@/features/auth/authStore";
+import { AdminPage } from "./AdminPage";
 import { adminRepo, type NewLogin, type Person } from "./adminRepo";
 import { CodeBox } from "./CodeBox";
 
@@ -66,9 +66,11 @@ export function PeopleScreen() {
   };
 
   return (
-    <FormScroll
-      contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }}
-      refreshControl={<RefreshControl refreshing={people.isRefetching} onRefresh={() => void people.refetch()} />}
+    <AdminPage
+      over={t("tabs.people")}
+      title={people.isPending ? t("top.loading") : people.isError ? t("tabs.people") : t("top.admin.people", { count: people.data.length })}
+      refreshing={people.isRefetching}
+      onRefresh={() => void people.refetch()}
     >
       {made ? (
         <CodeBox
@@ -133,7 +135,7 @@ export function PeopleScreen() {
           </View>
         );
       })}
-    </FormScroll>
+    </AdminPage>
   );
 }
 

@@ -24,7 +24,7 @@ test("changing to dark works at once, stays on Account, and is remembered", asyn
   const phone = await app.phone();
   const { page } = phone;
   await phone.logIn("owner.one");
-  await readable(page, "Canal parcel");
+  await readable(page, "1 of 2 parcels needs you");
   await page.getByRole("tab", { name: /Account/ }).click();
   await readable(page, "Log out");
   assert.equal(await behind(page, "Log out"), "rgb(243, 245, 240)");

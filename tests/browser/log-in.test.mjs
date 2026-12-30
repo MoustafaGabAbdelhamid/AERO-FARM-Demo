@@ -10,18 +10,18 @@ before(async () => {
 });
 after(() => app?.close());
 
-test("an owner logs in and reads their parcel, in English", async () => {
+test("an owner logs in and reads what needs them, in English", async () => {
   const phone = await app.phone();
   await phone.logIn("owner.one");
-  await readable(phone.page, "Canal parcel");
+  await readable(phone.page, "1 of 2 parcels needs you");
   assert.deepEqual(phone.problems, []);
   assert.deepEqual(phone.outside, []);
 });
 
-test("an owner logs in and reads their parcel, in Arabic", async () => {
+test("an owner logs in and reads what needs them, in Arabic", async () => {
   const phone = await app.phone({ language: "ar" });
   await phone.logIn("owner.one");
-  await readable(phone.page, "أرض الترعة");
+  await readable(phone.page, "واحدة من أرضيك تحتاجك");
   assert.equal(await phone.page.evaluate(() => document.documentElement.dir), "rtl");
 });
 

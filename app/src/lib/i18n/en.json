@@ -6,7 +6,9 @@
     "dashboard": "Dashboard",
     "farms": "Farms",
     "myFarm": "My farm",
-    "myFarms": "My farms"
+    "myFarms": "My farms",
+    "reports": "Reports",
+    "people": "People"
   },
   "crop": {
     "wheat": "Wheat",
@@ -30,8 +32,8 @@
     "outOfDate_one": "Out of date: last satellite image {{count}} day ago",
     "outOfDate_other": "Out of date: last satellite image {{count}} days ago",
     "close": "Close",
-    "lookFirst_one": "This picture is {{count}} day old. Look at the field first.",
-    "lookFirst_other": "This picture is {{count}} days old. Look at the field first.",
+    "lookFirst_one": "This picture is {{count}} day old. Look at the parcel first.",
+    "lookFirst_other": "This picture is {{count}} days old. Look at the parcel first.",
     "ifYouSee": "If you see the problem: {{todo}}",
     "selectAll": "Select all",
     "clear": "Clear",
@@ -135,7 +137,6 @@
     "squaresCount_other": "{{count}} squares"
   },
   "inspect": {
-    "homeTitle": "Your farms",
     "loadErrorTitle": "Couldn't load your parcels",
     "loadErrorBody": "Check the internet and try again.",
     "noParcelsTitle": "No parcels yet",
@@ -248,7 +249,6 @@
     "saving": "Saving…",
     "codeDone": "I've written it down",
     "farms": {
-      "title": "Farms and parcels",
       "add": "Add a farm from KML",
       "addHint": "Draw the parcels in Google Earth or walk them with SW Maps, then export a .kml file.",
       "emptyTitle": "No farms yet",
@@ -292,7 +292,6 @@
       "picturesHint": "After saving, the cloud gets the real satellite pictures of the last 13 weeks by itself (a few minutes). You can close the app."
     },
     "people": {
-      "title": "People and logins",
       "add": "Add a person",
       "name": "Full name",
       "role": "Role",
@@ -343,7 +342,6 @@
       "hasHistory": "They sent reports, so they can't be deleted. Turn them off instead (\"Can use the app\" above)."
     },
     "photos": {
-      "title": "Inspector reports",
       "waiting": "To review",
       "all": "All",
       "emptyTitle": "No reports",
@@ -408,8 +406,7 @@
       "photosWaiting": "Reports waiting for review",
       "quick": "Quick actions",
       "addPerson": "Add a person",
-      "addFarm": "Add a farm",
-      "manage": "Manage"
+      "addFarm": "Add a farm"
     },
     "requests": {
       "title": "Reports asked from him",
@@ -473,7 +470,6 @@
     "englishNameHint": "The app writes this by itself from the Arabic name. Change it only if it's wrong."
   },
   "farms": {
-    "title": "Farms you follow",
     "open": "Open {{name}}",
     "thisWeek": "This week",
     "feddan": "{{n}} feddan",
@@ -485,8 +481,7 @@
     "parcelsList": "Parcels",
     "newAlert": "New alert",
     "owners": "Farm Owner: {{names}}",
-    "noOwner": "No farm owner yet",
-    "ownerTitle": "Your farms"
+    "noOwner": "No farm owner yet"
   },
   "push": {
     "channel": "Field alerts"
@@ -536,5 +531,41 @@
     "notHealthy": "Visit the coloured part and look at the plants.",
     "transition": "The season is changing here, so there is nothing to check now.",
     "noData": "No clear picture yet. A new one comes next week."
+  },
+  "top": {
+    "owner": {
+      "only": "Your parcel needs you",
+      "oneOfTwo": "1 of 2 parcels needs you",
+      "all": "All your parcels need you",
+      "needs_one": "{{count}} of {{all}} parcels needs you",
+      "needs_other": "{{count}} of {{all}} parcels need you",
+      "fineOne": "Your parcel is healthy",
+      "fine": "All your parcels are healthy",
+      "nothing": "Nothing needs you now",
+      "newest": "Newest picture: {{date}}"
+    },
+    "moderator": {
+      "over": "Farms you follow",
+      "bad_zero": "No parcel has a problem",
+      "bad_one": "{{count}} parcel is not healthy",
+      "bad_other": "{{count}} parcels are not healthy"
+    },
+    "inspector": {
+      "over": "Your visits",
+      "visits_zero": "Nothing to visit now",
+      "visits_one": "{{count}} place to visit",
+      "visits_other": "{{count}} places to visit"
+    },
+    "admin": {
+      "reports_zero": "Nothing waits for you",
+      "reports_one": "{{count}} report waits for you",
+      "reports_other": "{{count}} reports wait for you",
+      "farms_one": "{{count}} farm",
+      "farms_other": "{{count}} farms",
+      "people_one": "{{count}} person",
+      "people_other": "{{count}} people"
+    },
+    "welcome": "Welcome",
+    "loading": "One moment…"
   }
 }

@@ -98,7 +98,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
             await adminRepo.deleteFarm(id, setDeleting);
             await refresh();
             if (router.canGoBack()) router.back();
-            else router.replace("/admin/farms");
+            else router.replace("/farms");
           } catch {
             setDeleting(null);
             setMessage({ tone: "warning", text: t("admin.farm.deleteFailed") });

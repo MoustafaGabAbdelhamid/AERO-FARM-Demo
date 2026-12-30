@@ -1,22 +1,23 @@
 // Admin dashboard: the admin manages the app for its users. Counts at a glance (farms,
-// parcels, people, photos waiting; sensor boxes are hidden for now), quick actions, and the four
-// management screens. No crop or sensor data here: that is for moderators and farm owners.
+// parcels, people, reports waiting; sensor boxes are hidden for now) and quick actions. No crop or sensor data here: that is for moderators and farm owners.
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { Icon, type IconName } from "@/components/Icon";
 import { colors, fonts, radius, space } from "@/constants/theme";
+import { useAuth } from "@/features/auth/authStore";
 import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
+import { AdminPage } from "./AdminPage";
 import { adminRepo } from "./adminRepo";
 
 export function AdminHomeScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const { profile } = useAuth();
   const farms = useQuery({
     queryKey: ["admin", "farms"],
     queryFn: adminRepo.farms,
@@ -46,37 +47,25 @@ export function AdminHomeScreen() {
   const n = (v: number | undefined) => (v === undefined ? "…" : String(v));
 
   return (
-    <SafeAreaView
-      edges={["top"]}
-      style={{ flex: 1, backgroundColor: colors.page }}
+    <AdminPage
+      over={profile?.full_name}
+      title={waiting.isPending ? t("top.loading") : waiting.isError ? t("admin.dashboard.title") : t("top.admin.reports", { count: waiting.data.length })}
+      refreshing={farms.isRefetching}
+      onRefresh={refresh}
     >
-      <ScrollView
-        contentContainerStyle={{
-          padding: space.lg,
-          gap: space.md,
-          paddingBottom: space.xxl,
-        }}
-        refreshControl={
-          <RefreshControl refreshing={farms.isRefetching} onRefresh={refresh} />
-        }
-      >
-        <AppText variant="title" accessibilityRole="header">
-          {t("admin.dashboard.title")}
-        </AppText>
-
         {/* Numbers at a glance; each tile opens its screen */}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
           <Tile
             icon="fields"
             value={n(farms.data?.length)}
             label={t("admin.dashboard.farms")}
-            href="/admin/farms"
+            href="/farms"
           />
           <Tile
             icon="fields"
             value={n(farms.data ? parcelCount : undefined)}
             label={t("admin.dashboard.parcels", { feddan: Math.round(feddan) })}
-            href="/admin/farms"
+            href="/farms"
           />
           <Tile
             icon="people"
@@ -91,14 +80,14 @@ export function AdminHomeScreen() {
                   })
                 : undefined
             }
-            href="/admin/people"
+            href="/people"
           />
           <Tile
             icon="photo"
             value={n(waiting.data?.length)}
             label={t("admin.dashboard.photosWaiting")}
             attention={(waiting.data?.length ?? 0) > 0}
-            href="/admin/photos"
+            href="/reports"
           />
         </View>
 
@@ -114,7 +103,7 @@ export function AdminHomeScreen() {
           <Button
             label={t("admin.dashboard.addPerson")}
             icon="addPerson"
-            onPress={() => router.push("/admin/people")}
+            onPress={() => router.push("/people")}
           />
           <Button
             label={t("admin.dashboard.addFarm")}
@@ -124,32 +113,7 @@ export function AdminHomeScreen() {
           />
         </View>
 
-        {/* The management screens */}
-        <AppText
-          variant="section"
-          accessibilityRole="header"
-          style={{ marginTop: space.sm }}
-        >
-          {t("admin.dashboard.manage")}
-        </AppText>
-        <LinkCard
-          icon="fields"
-          title={t("admin.farms.title")}
-          href="/admin/farms"
-        />
-        <LinkCard
-          icon="people"
-          title={t("admin.people.title")}
-          href="/admin/people"
-        />
-        <LinkCard
-          icon="photo"
-          title={t("admin.photos.title")}
-          href="/admin/photos"
-          badge={waiting.data?.length}
-        />
-      </ScrollView>
-    </SafeAreaView>
+    </AdminPage>
   );
 }
 
@@ -202,72 +166,6 @@ function Tile({
       </AppText>
       <AppText variant="secondary">{label}</AppText>
       {line ? <AppText variant="caption">{line}</AppText> : null}
-    </Pressable>
-  );
-}
-
-function LinkCard({
-  icon,
-  title,
-  href,
-  badge,
-}: {
-  icon: IconName;
-  title: string;
-  href: Href;
-  badge?: number;
-}) {
-  const router = useRouter();
-  return (
-    <Pressable
-      onPress={() => router.push(href)}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: space.md,
-        minHeight: 60,
-        paddingHorizontal: space.md,
-        borderRadius: radius.card,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: pressed ? colors.pressed : colors.card,
-      })}
-    >
-      <View
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: 10,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.selectedTint,
-        }}
-      >
-        <Icon name={icon} size={24} color={colors.brand} />
-      </View>
-      <AppText variant="bodyStrong" style={{ flex: 1 }}>
-        {title}
-      </AppText>
-      {badge ? (
-        <View
-          style={{
-            minWidth: 28,
-            height: 28,
-            borderRadius: 14,
-            paddingHorizontal: 8,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: colors.attention,
-          }}
-        >
-          <AppText variant="bodyStrong" color={colors.onBrand}>
-            {String(badge)}
-          </AppText>
-        </View>
-      ) : null}
-      <Icon name="forward" size={22} color={colors.textSecondary} />
     </Pressable>
   );
 }

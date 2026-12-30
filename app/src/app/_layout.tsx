@@ -165,24 +165,15 @@ function AppStack({
         </Stack.Protected>
         {/* The admin's management screens (the database also refuses everyone else). */}
         <Stack.Protected guard={isAdmin}>
-          <Stack.Screen
-            name="admin/farms"
-            options={{ title: t("admin.farms.title") }}
-          />
+          <Stack.Screen name="admin/farms" />
           <Stack.Screen name="admin/farm" />
           <Stack.Screen
             name="admin/import"
             options={{ title: t("admin.import.title") }}
           />
-          <Stack.Screen
-            name="admin/people"
-            options={{ title: t("admin.people.title") }}
-          />
+          <Stack.Screen name="admin/people" />
           <Stack.Screen name="admin/person/[id]" />
-          <Stack.Screen
-            name="admin/photos"
-            options={{ title: t("admin.photos.title") }}
-          />
+          <Stack.Screen name="admin/photos" />
           <Stack.Screen
             name="admin/sensors"
             options={{ title: t("admin.sensors.title") }}

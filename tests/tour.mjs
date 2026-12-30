@@ -22,7 +22,7 @@ export const SCREENS = {
   "owner.new": [["empty", "/"], ["alerts", "/alerts"]],
   "inspector.one": [["home", "/"], ["farm", `/farm?id=${farm.green}`], ["waiting", request("canal")], ["rejected", request("house")], ["sent", request("long")], ["approved", request("south")]],
   "moderator.one": [["home", "/"], ["farm", `/farm?id=${farm.green}`], ["parcel", `/field/${parcel.canal}`], ["history", `/history?id=${parcel.canal}`], ["nofarm", `/farm?id=${farm.hill}`]],
-  "admin.one": [["home", "/"], ["photos", "/admin/photos"], ["farms", "/admin/farms"], ["farm", `/admin/farm?id=${farm.green}`], ["import", "/admin/import"], ["people", "/admin/people"], ["owner", `/admin/person/${who["owner.one"]}`], ["inspector", `/admin/person/${who["inspector.one"]}`], ["sensors", "/admin/sensors"]],
+  "admin.one": [["home", "/"], ["photos", "/reports"], ["farms", "/farms"], ["farm", `/admin/farm?id=${farm.green}`], ["import", "/admin/import"], ["people", "/people"], ["owner", `/admin/person/${who["owner.one"]}`], ["inspector", `/admin/person/${who["inspector.one"]}`], ["sensors", "/admin/sensors"]],
 };
 
 const shots = new URL("./shots/", import.meta.url);

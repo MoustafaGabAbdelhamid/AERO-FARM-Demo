@@ -1,6 +1,7 @@
 // Checks the app's texts: npm run check:texts
 //   1. Every text is there in both languages, with the same {{holes}}.
-//   2. Every text the code asks for exists, and every text is asked for.
+//   2. Arabic has all six forms of a count.
+//   3. Every text the code asks for exists, and every text is asked for.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,6 +24,15 @@ const base = (key) => key.replace(/_(zero|one|two|few|many|other)$/, "");
 test("both languages have the same texts", () => {
   assert.deepEqual([...new Set(Object.keys(ar).map(base))].sort(), [...new Set(Object.keys(en).map(base))].sort());
   for (const key of Object.keys(en)) if (ar[key] && !/_(zero|one|two)$/.test(key)) assert.deepEqual(holes(ar[key]), holes(en[key]), key);
+});
+
+// Arabic counts in six ways. A missing one would be shown in English.
+test("Arabic has every form of every count", () => {
+  const missing = Object.keys(ar)
+    .filter((k) => k.endsWith("_other"))
+    .flatMap((k) => ["zero", "one", "two", "few", "many"].map((form) => `${base(k)}_${form}`))
+    .filter((k) => !(k in ar));
+  assert.deepEqual(missing, []);
 });
 
 test("the code and the texts fit together", () => {

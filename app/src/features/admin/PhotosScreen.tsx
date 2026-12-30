@@ -5,12 +5,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Linking, Pressable, ScrollView, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Appear, Skeleton } from "@/components/Motion";
 import { Button, ButtonRow } from "@/components/Button";
-import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, Notice, TextField } from "@/components/Form";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, radius, space } from "@/constants/theme";
@@ -18,6 +17,7 @@ import { inspectionsRepo, type CropChoice, type Inspection } from "@/features/in
 import { REQUEST_STYLE } from "@/features/inspector/requestStyle";
 import { askFirst, Sheet } from "@/components/Popup";
 import { localName } from "@/lib/i18n";
+import { AdminPage } from "./AdminPage";
 
 type Filter = "waiting" | "approved" | "rejected" | "all";
 
@@ -26,14 +26,17 @@ export function PhotosScreen() {
   const [filter, setFilter] = useState<Filter>("waiting");
   const list = useQuery({ queryKey: ["inspections", "all"], queryFn: () => inspectionsRepo.list() });
   const crops = useQuery({ queryKey: ["crops"], queryFn: inspectionsRepo.crops, staleTime: Infinity });
+  const waiting = (list.data ?? []).filter((i) => !i.review && !!i.requestId).length;
   const shown = (list.data ?? []).filter((i) =>
     filter === "all" ? true : filter === "waiting" ? !i.review && !!i.requestId : i.review === filter,
   );
 
   return (
-    <FormScroll
-      contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 48 }}
-      refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
+    <AdminPage
+      over={t("tabs.reports")}
+      title={list.isPending ? t("top.loading") : list.isError ? t("tabs.reports") : t("top.admin.reports", { count: waiting })}
+      refreshing={list.isRefetching}
+      onRefresh={() => void list.refetch()}
     >
       <ChoiceChips
         value={filter}
@@ -58,7 +61,7 @@ export function PhotosScreen() {
           </Appear>
         ))
       )}
-    </FormScroll>
+    </AdminPage>
   );
 }
 

@@ -129,7 +129,7 @@ export function PersonScreen({ id }: { id: string }) {
             await adminRepo.deletePerson(id);
             await queryClient.invalidateQueries({ queryKey: ["admin", "people"] });
             if (router.canGoBack()) router.back();
-            else router.replace("/admin/people");
+            else router.replace("/people");
           } catch (e) {
             setError(e instanceof Error && e.message === "has_history" ? t("admin.person.hasHistory") : t("admin.person.failed"));
           } finally {

@@ -5,7 +5,6 @@ import { Stack, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
 import { Skeleton } from "@/components/Motion";
@@ -25,8 +24,7 @@ import { cropMix, feddan, groupFarms, type Farm } from "./farms";
 
 const MAP_HEIGHT = 380;
 
-/** embedded: shown as the farm owner's home (one farm), with its own title instead of a header. */
-export function FarmScreen({ farmId, embedded = false }: { farmId: string; embedded?: boolean }) {
+export function FarmScreen({ farmId }: { farmId: string }) {
   const { t } = useTranslation();
   const { data: fields, isPending, isError, refetch, isRefetching } = useFields();
   const farm = useMemo(() => groupFarms(fields ?? []).find((f) => f.id === farmId), [fields, farmId]);
@@ -38,31 +36,23 @@ export function FarmScreen({ farmId, embedded = false }: { farmId: string; embed
       <StateMessage icon="offline" title={t("home.errorTitle")} body={t("home.errorBody")} actionLabel={t("common.retry")} onAction={refetch} />
     );
   else if (!farm) body = <StateMessage icon="notFound" title="" body={t("farms.notFound")} />;
-  else body = <FarmDetail farm={farm} embedded={embedded} />;
+  else body = <FarmDetail farm={farm} />;
 
-  const content = (
-    <ScrollView
-      contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1, paddingBottom: space.xxl }}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
-    >
-      {body}
-    </ScrollView>
-  );
-  if (embedded)
-    return (
-      <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.page }}>
-        {content}
-      </SafeAreaView>
-    );
   return (
     <>
       <Stack.Screen options={{ title: shown(farm?.name ?? "") }} />
-      {content}
+      <ScrollView
+        contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1, paddingBottom: space.xxl }}
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
+      >
+        {body}
+      </ScrollView>
     </>
   );
 }
 
-function FarmDetail({ farm, embedded }: { farm: Farm; embedded: boolean }) {
+/** A farm's map, facts and parcels: also the home of an owner with one farm. */
+export function FarmDetail({ farm }: { farm: Farm }) {
   const { t } = useTranslation();
   const router = useRouter();
   const isOwner = useAuth().profile?.role === "farm_owner";
@@ -73,11 +63,6 @@ function FarmDetail({ farm, embedded }: { farm: Farm; embedded: boolean }) {
 
   return (
     <>
-      {embedded ? (
-        <AppText variant="title" accessibilityRole="header">
-          {farm.name}
-        </AppText>
-      ) : null}
       {isOwner ? null : <WeekButtons value={period} onChange={setPeriod} pictureDate={picture} />}
 
       <View style={{ height: MAP_HEIGHT, borderRadius: radius.card, overflow: "hidden", borderWidth: 1, borderColor: colors.border }}>

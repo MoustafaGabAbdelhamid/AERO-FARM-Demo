@@ -1,9 +1,10 @@
+import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
-import { Button } from "@/components/Button";
+import { Button, IconButton } from "@/components/Button";
 import { LanguageList, LookList } from "@/components/SettingsLists";
 import { Icon } from "@/components/Icon";
 import { askFirst } from "@/components/Popup";
@@ -14,6 +15,7 @@ import { useAuth } from "@/features/auth/authStore";
 export default function AccountScreen() {
   const { t } = useTranslation();
   const { profile, signOut } = useAuth();
+  const router = useRouter();
 
   // Ask first: a wrong tap shouldn't log out someone who may not remember the password.
   const confirmSignOut = () =>
@@ -25,9 +27,13 @@ export default function AccountScreen() {
       style={{ flex: 1, backgroundColor: colors.page }}
     >
       <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
-        <AppText variant="title" accessibilityRole="header">
-          {t("account.title")}
-        </AppText>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+          {/* The admin comes here by a button, not by the menu. */}
+          {profile?.role === "admin" ? <IconButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))} /> : null}
+          <AppText variant="title" accessibilityRole="header">
+            {t("account.title")}
+          </AppText>
+        </View>
 
         <View
           style={{

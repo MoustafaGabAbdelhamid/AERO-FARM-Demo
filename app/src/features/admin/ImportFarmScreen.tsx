@@ -129,7 +129,7 @@ export function ImportFarmScreen() {
       await queryClient.invalidateQueries();
       tell({ icon: "healthy", tone: "success", title: t("admin.import.savedTitle"), body: t("admin.import.savedBody", { count: parcels.length }) });
       if (router.canGoBack()) router.back();
-      else router.replace("/admin/farms");
+      else router.replace("/farms");
     } catch (e) {
       const msg = String((e as { message?: string })?.message ?? e);
       setSaveError(msg.includes("already exists") ? t("admin.import.exists") : msg.includes("too big") ? t("admin.import.tooBig") : t("admin.import.failed"));
