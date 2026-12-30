@@ -48,14 +48,3 @@ export function CountBadge({ count }: { count: number }) {
     </View>
   );
 }
-
-/** The farm's name tag, in the middle of the farm on the small map of a farm card. */
-export function FarmTag({ name }: { name: string }) {
-  return (
-    <View style={{ maxWidth: 220, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: mapStyle.tag }}>
-      <AppText style={{ fontFamily: fonts.semibold, fontSize: 14, lineHeight: 21, color: mapStyle.tagText }} numberOfLines={1}>
-        {name}
-      </AppText>
-    </View>
-  );
-}

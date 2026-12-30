@@ -9,7 +9,8 @@ const PHOTO = readFileSync(new URL("../files/wheat.jpg", import.meta.url));
 const FAR = [22.4, 28.6];
 
 test("an inspector sees only their own requests", async () => {
-  const requests = await (await login("inspector.one")).requests();
+  // The browser tests ask for more reports on the Palm parcel.
+  const requests = (await (await login("inspector.one")).requests()).filter((r) => r.parcel !== parcel.palm);
   assert.deepEqual(Object.fromEntries(names(requests, "parcel").map((n) => [n, requests.find((r) => r.parcel === parcel[n]).state])), {
     canal: "waiting",
     house: "rejected",

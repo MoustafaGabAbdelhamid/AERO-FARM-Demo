@@ -62,7 +62,7 @@ const PATCHES = {
   canal: { rest: 0.3, weak: "water", patches: [[33.5, 24, 7.6, 0.74], [33, 24.4, 5.4, 0.92], [32, 25, 2.4, 1.05]], from: 3 },
   long: { rest: 0.08, weak: "chlorophyll", patches: [[29, 42, 2.6, 0.45]], from: 9 },
   house: { rest: 0.9, weak: "water", patches: [[50, 34.5, 6, 1.1]], from: 6 },
-  south: { rest: 0.52, weak: "vegetation", patches: [[42, 43, 4.4, 0.1], [52, 43, 2.4, 0.8]], from: 5 },
+  south: { rest: 0.6, weak: "vegetation", patches: [[41, 43, 3, 0.1], [52, 43, 2.4, 0.8]], from: 5 },
 };
 const CLOUDY = [2, 6]; // weeks ago with clouds over everything
 

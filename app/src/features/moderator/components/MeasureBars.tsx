@@ -5,6 +5,8 @@ import Animated, { useReducedMotion } from "react-native-reanimated";
 
 import { AppText } from "@/components/AppText";
 import { Icon, type IconName } from "@/components/Icon";
+import { Card } from "@/components/List";
+import { STATUS, type Status } from "@/constants/labels";
 import { colors, space } from "@/constants/theme";
 import type { Health } from "@/features/fields/types";
 
@@ -16,31 +18,32 @@ const ROWS: [keyof Health, IconName][] = [
   ["salinity", "salinity"],
 ];
 
-export function MeasureBars({ health }: { health: Health }) {
+/** status: the score's bar has the colour of the state it leads to. */
+export function MeasureBars({ health, status }: { health: Health; status: Status }) {
   const { t } = useTranslation();
   const still = useReducedMotion();
   return (
-    <View style={{ gap: space.sm }}>
+    <Card>
       {ROWS.map(([key, icon]) => {
         const value = Math.round(health[key]);
         const main = key === "score";
         return (
-          <View key={key} accessible accessibilityLabel={`${t(`measure.${key}`)}: ${value}%`} style={{ gap: 2 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-              <Icon name={icon} size={18} color={colors.brand} />
+          <View key={key} accessible accessibilityLabel={`${t(`measure.${key}`)}: ${value}`} style={{ gap: 6 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+              <Icon name={icon} size={20} color={colors.textSecondary} />
               <AppText variant={main ? "bodyStrong" : "secondary"} style={{ flex: 1 }}>
                 {t(`measure.${key}`)}
               </AppText>
-              <AppText variant="bodyStrong">{`${value}%`}</AppText>
+              <AppText variant="bodyStrong">{String(value)}</AppText>
             </View>
-            <View style={{ flexDirection: "row", height: main ? 10 : 6, borderRadius: 5, overflow: "hidden", backgroundColor: colors.placeholder }}>
+            <View style={{ flexDirection: "row", height: main ? 8 : 6, borderRadius: 4, overflow: "hidden", backgroundColor: colors.sunk }}>
               <Animated.View
-                style={{ width: `${value}%`, borderRadius: 5, backgroundColor: colors.brand, transitionProperty: "width", transitionDuration: still ? 0 : 300 }}
+                style={{ width: `${value}%`, borderRadius: 4, backgroundColor: main ? STATUS[status].solid : colors.brand, transitionProperty: "width", transitionDuration: still ? 0 : 300 }}
               />
             </View>
           </View>
         );
       })}
-    </View>
+    </Card>
   );
 }

@@ -132,7 +132,6 @@ export const mapStyle = {
   line: "#FFFFFF", // borders of parcels and of the chosen square
   gridLine: "rgba(255, 255, 255, 0.6)", // between the squares, in the browser's drawing
   ground: "#6E6450", // the browser's drawing, instead of a satellite picture
-  farmFill: "rgba(255, 255, 255, 0.45)", // a farm as one shape, on farm cards
   asked: "#8A8F94", // a square that already has an open request
   tag: "rgba(12, 23, 27, 0.84)", // names and notes: light text on dark, readable on any land
   tagSolid: "#0C171B",

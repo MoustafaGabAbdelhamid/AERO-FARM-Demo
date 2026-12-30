@@ -20,12 +20,9 @@ export type FarmMapProps = {
   parcels: MapParcel[];
   onPressParcel?: (id: string) => void;
   showLabels?: boolean; // the name on each parcel
-  // "outline": the farm as one shape, parcels not told apart (farm cards). "status": each parcel in its colour.
   marks?: MapMark[]; // squares on top of the parcels, e.g. the ones to visit
   showMe?: boolean; // the person's own position as a dot
-  variant?: "status" | "outline";
-  farmTag?: string; // the farm's name in its middle (farm cards)
-  interactive?: boolean; // false: a still picture, no zoom or drag (farm cards); default true
+  bottomInset?: number; // space covered by a panel, so the farm is framed above it
 };
 
 /** A point inside the parcel for its label: the middle of its corners. */
@@ -46,9 +43,6 @@ export function middleOf(points: LatLng[]): LatLng {
     longitude: (Math.min(...lngs) + Math.max(...lngs)) / 2,
   };
 }
-
-// The farm shape on farm cards: plain white so it shows on the satellite picture.
-export const OUTLINE_FILL = mapStyle.farmFill;
 
 /** Fill colour, label border and opacity of a parcel on the map. */
 export function paintOf(p: MapParcel, statusSolid: string, statusBorder: string, fillOpacity: number, noDataOpacity: number) {

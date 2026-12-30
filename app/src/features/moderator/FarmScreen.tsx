@@ -1,114 +1,111 @@
-// Farm screen: the farm's map with its parcels coloured by condition, the total area and the crops.
-// Moderators also get the crop tags and the week buttons (forecasts are theirs only); farm owners see
-// only their own parcels. Under the map: the parcels as a list. Tap a parcel to open it.
+// A farm for moderators: its map in the colours of now, next week or in 2 weeks (forecasts are theirs
+// only), and its parcels in a panel under it, the worst first. Tap a parcel to open it.
 import { Stack, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
-import { Skeleton } from "@/components/Motion";
-import { CropIcon } from "@/components/CropIcon";
-import { Icon } from "@/components/Icon";
+import { ChoiceChips, Segments } from "@/components/Form";
+import { Tag } from "@/components/Label";
+import { List, ListRow } from "@/components/List";
+import { MapButton, MapPanel, PANEL_HALF } from "@/components/MapParts";
+import { LoadingScreen } from "@/components/Motion";
+import { MOST_WITH_SQUARES, ParcelPicture } from "@/components/ParcelPicture";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, radius, space } from "@/constants/theme";
-import { useAuth } from "@/features/auth/authStore";
+import { StatusChip } from "@/components/StatusChip";
+import { needsAttention, SEVERITY } from "@/constants/labels";
+import { colors, space } from "@/constants/theme";
+import { PictureDate } from "@/features/fields/components/PictureDate";
 import { useFields } from "@/features/fields/hooks";
-import type { Period } from "@/features/fields/types";
-import { areaLabelValues } from "@/lib/geo";
-import { shown } from "@/lib/names";
+import { PERIOD_OFFSET_DAYS, PERIODS, type Period } from "@/features/fields/types";
+import { shortDate } from "@/lib/dates";
 import { FarmMap } from "./components/FarmMap";
-import { ParcelList } from "./components/ParcelList";
-import { WeekButtons } from "./components/WeekButtons";
-import { cropMix, feddan, groupFarms, type Farm } from "./farms";
-
-const MAP_HEIGHT = 380;
+import { TrialNote } from "./components/TrialNote";
+import { badParcels, feddan, groupFarms, newestPicture, type Farm } from "./farms";
 
 export function FarmScreen({ farmId }: { farmId: string }) {
   const { t } = useTranslation();
-  const { data: fields, isPending, isError, refetch, isRefetching } = useFields();
+  const { data: fields, isPending, isError, refetch } = useFields();
   const farm = useMemo(() => groupFarms(fields ?? []).find((f) => f.id === farmId), [fields, farmId]);
-
-  let body: React.ReactNode;
-  if (isPending) body = <Skeleton height={MAP_HEIGHT} />;
-  else if (isError)
-    body = (
-      <StateMessage icon="offline" title={t("home.errorTitle")} body={t("home.errorBody")} actionLabel={t("common.retry")} onAction={refetch} />
-    );
-  else if (!farm) body = <StateMessage icon="notFound" title="" body={t("farms.notFound")} />;
-  else body = <FarmDetail farm={farm} />;
-
-  return (
-    <>
-      <Stack.Screen options={{ title: shown(farm?.name ?? "") }} />
-      <ScrollView
-        contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1, paddingBottom: space.xxl }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
-      >
-        {body}
-      </ScrollView>
-    </>
-  );
+  if (isPending) return <LoadingScreen map />;
+  if (isError)
+    return <StateMessage icon="offline" title={t("home.errorTitle")} body={t("home.errorBody")} actionLabel={t("common.retry")} onAction={() => void refetch()} />;
+  if (!farm) return <StateMessage icon="notFound" title="" body={t("farms.notFound")} />;
+  return <FarmDetail farm={farm} />;
 }
 
-/** A farm's map, facts and parcels: also the home of an owner with one farm. */
-export function FarmDetail({ farm }: { farm: Farm }) {
-  const { t } = useTranslation();
+function FarmDetail({ farm }: { farm: Farm }) {
+  const { t, i18n } = useTranslation();
   const router = useRouter();
-  const isOwner = useAuth().profile?.role === "farm_owner";
+  const { height } = useWindowDimensions();
   const [period, setPeriod] = useState<Period>("today");
-  const picture = farm.parcels.find((f) => f.updatedAt)?.updatedAt;
-  const open = (id: string, focus?: "problem") =>
-    router.push({ pathname: "/field/[id]", params: focus ? { id, focus } : { id } });
+  const [onlyBad, setOnlyBad] = useState<"all" | "bad">("all");
+  const picture = newestPicture(farm.parcels);
+  const bad = badParcels(farm.parcels, "today");
+  const listed = [...(period === "today" && onlyBad === "bad" ? bad : farm.parcels)].sort((a, b) => SEVERITY[b.status[period]] - SEVERITY[a.status[period]]);
+  const open = (id: string) => router.push({ pathname: "/field/[id]", params: { id } });
 
   return (
-    <>
-      {isOwner ? null : <WeekButtons value={period} onChange={setPeriod} pictureDate={picture} />}
+    <View style={{ flex: 1, backgroundColor: colors.page }}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <FarmMap
+        parcels={farm.parcels.map((f) => ({ id: f.id, name: f.name, boundary: f.boundary, status: f.status[period] }))}
+        onPressParcel={open}
+        bottomInset={height * PANEL_HALF}
+      />
+      <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
 
-      <View style={{ height: MAP_HEIGHT, borderRadius: radius.card, overflow: "hidden", borderWidth: 1, borderColor: colors.border }}>
-        <FarmMap
-          showLabels={!isOwner}
-          parcels={farm.parcels.map((f) => ({
-            id: f.id,
-            name: f.name,
-            boundary: f.boundary,
-            status: f.status[period],
-          }))}
-          onPressParcel={(id) => open(id)}
-        />
-      </View>
-      <AppText variant="caption">{t("farms.mapHint")}</AppText>
-
-      <Facts farm={farm} />
-      <ParcelList farmId={farm.id} parcels={farm.parcels} role={isOwner ? "farm_owner" : "moderator"} period={period} onOpen={open} />
-    </>
-  );
-}
-
-/** Total area and the crops grown, with how much of each. */
-function Facts({ farm }: { farm: Farm }) {
-  const { t } = useTranslation();
-  return (
-    <View style={{ gap: space.sm, padding: space.lg, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-        <Icon name="fields" size={22} color={colors.brand} />
-        <AppText variant="bodyStrong" style={{ flex: 1 }}>
-          {t("farms.totalArea")}: {t("common.area", areaLabelValues(farm.areaHa))}
-        </AppText>
-      </View>
-      <AppText variant="caption">{t("moderator.farmLine", { count: farm.parcels.length })}</AppText>
-      <AppText variant="bodyStrong" style={{ marginTop: space.xs }}>
-        {t("farms.crops")}
-      </AppText>
-      {cropMix(farm.parcels).map((c) => (
-        <View key={c.crop} style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <CropIcon crop={c.crop} size={20} />
-          <AppText variant="body" style={{ flex: 1 }}>
-            {t(`crop.${c.crop}`)}
+      <MapPanel>
+        <View style={{ gap: 2 }}>
+          <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26, lineHeight: 38 }}>
+            {farm.name}
           </AppText>
-          <AppText variant="secondary">{t("farms.feddan", { n: feddan(c.areaHa) })}</AppText>
+          {!picture ? (
+            <AppText variant="caption">{t("moderator.noPicture")}</AppText>
+          ) : period === "today" ? (
+            <PictureDate day={picture} />
+          ) : (
+            <AppText variant="caption" accessibilityLiveRegion="polite">
+              {t("moderator.forecastFor", { date: shortDate(picture, PERIOD_OFFSET_DAYS[period], i18n.language), picture: shortDate(picture, 0, i18n.language) })}
+            </AppText>
+          )}
         </View>
-      ))}
+
+        {picture ? <Segments value={period} onChange={setPeriod} choices={PERIODS.map((p) => ({ value: p, label: t(`moderator.period.${p}`) }))} /> : null}
+        {period === "today" && bad.length > 0 ? (
+          <ChoiceChips
+            value={onlyBad}
+            onChange={setOnlyBad}
+            choices={[
+              { value: "all", label: t("moderator.showAll", { n: farm.parcels.length }) },
+              { value: "bad", label: t("moderator.showBad", { n: bad.length }) },
+            ]}
+          />
+        ) : null}
+
+        <List>
+          {listed.map((f) => (
+            <ListRow
+              key={f.id}
+              title={f.name}
+              sub={`${t(`crop.${f.crop}`)} · ${t("farms.feddan", { n: feddan(f.areaHa) })}`}
+              lead={<ParcelPicture field={f} period={period} withSquares={farm.parcels.length <= MOST_WITH_SQUARES} />}
+              labels={
+                <>
+                  <StatusChip status={f.status[period]} size="sm" />
+                  {period !== "today" && needsAttention(f.status[period]) && !needsAttention(f.status.today) && f.status.today !== "noData" ? (
+                    <Tag tone="warning" text={t("moderator.nowHealthy")} />
+                  ) : null}
+                </>
+              }
+              onPress={() => open(f.id)}
+            />
+          ))}
+        </List>
+        <TrialNote parcels={farm.parcels} />
+        <View style={{ height: space.sm }} />
+      </MapPanel>
     </View>
   );
 }
