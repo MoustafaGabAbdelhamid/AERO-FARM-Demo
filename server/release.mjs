@@ -2,9 +2,10 @@
 //                                     npm run release -- back  the version before
 // First a fresh backup comes to this computer. Then the new version starts beside the old one: only when it
 // answers does Railway send people to it, so a version that doesn't start changes nothing.
+// What Railway runs (health check, volumes) is in .railway/railway.ts and changes with `config apply`.
 // The database only grows (see db/): the version before also works with a newer database.
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +32,6 @@ if (!version) throw new Error("There is no earlier release");
 const folder = mkdtempSync(join(tmpdir(), "aerofarm-release-"));
 execFileSync("tar", ["-x", "-C", folder], { input: execFileSync("git", ["archive", version, "."], { cwd: HERE, maxBuffer: 256 * 1024 * 1024 }) });
 for (const f of ["node_modules"]) rmSync(join(folder, f), { recursive: true, force: true });
-cpSync(join(HERE, "railway.json"), join(folder, "railway.json"));
 try {
   railway("up", `"${folder}"`, "--service", "backend", "--ci");
 } finally {
