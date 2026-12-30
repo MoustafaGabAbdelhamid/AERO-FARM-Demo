@@ -33,7 +33,7 @@ const folder = mkdtempSync(join(tmpdir(), "aerofarm-release-"));
 execFileSync("tar", ["-x"], { cwd: folder, input: execFileSync("git", ["archive", version, "."], { cwd: HERE, maxBuffer: 256 * 1024 * 1024 }) });
 for (const f of ["node_modules"]) rmSync(join(folder, f), { recursive: true, force: true });
 try {
-  railway("up", `"${folder}"`, "--service", "backend", "--ci");
+  railway("up", `"${folder}"`, "--path-as-root", "--service", "backend", "--ci");
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }
