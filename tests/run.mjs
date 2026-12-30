@@ -1,0 +1,41 @@
+// npm test            starts a throwaway copy of the server with made-up farms, runs all tests, removes it
+// npm run test:server | test:browser    only one kind
+// npm run up | down   keeps the copy, to look at the app or to run tests again and again
+import { spawnSync } from "node:child_process";
+import { readdirSync } from "node:fs";
+
+import { remove, running, start } from "./lib/copy.mjs";
+import { fill } from "./made-up/fill-supabase.mjs";
+
+const args = process.argv.slice(2);
+const kinds = args.filter((a) => !a.startsWith("--"));
+const timed = async (label, work) => {
+  const from = Date.now();
+  const result = await work();
+  console.log(`${label} (${Math.round((Date.now() - from) / 1000)} s)`);
+  return result;
+};
+async function up() {
+  remove(); // what is left of a run that was stopped halfway
+  const copy = await timed("Test copy started", start);
+  await timed("Made-up farms and people added", () => fill(copy));
+}
+
+if (args.includes("--down")) {
+  remove();
+} else if (args.includes("--up")) {
+  await up();
+} else {
+  const kept = running();
+  let failed = true;
+  try {
+    if (!kept) await up();
+    const files = (kinds.length ? kinds : ["server", "browser"]).flatMap((k) =>
+      readdirSync(new URL(`./${k}/`, import.meta.url)).filter((f) => f.endsWith(".test.mjs")).map((f) => `${k}/${f}`),
+    );
+    failed = spawnSync(process.execPath, ["--test", "--test-concurrency=1", ...files], { stdio: "inherit", cwd: new URL(".", import.meta.url) }).status !== 0;
+  } finally {
+    if (!kept) remove();
+  }
+  process.exitCode = failed ? 1 : 0;
+}

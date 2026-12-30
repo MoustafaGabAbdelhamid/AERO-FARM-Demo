@@ -1,0 +1,99 @@
+// The real app in a real browser at phone size, talking only to the test copy.
+import { spawnSync } from "node:child_process";
+import { existsSync, rmSync } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
+import http from "node:http";
+import { tmpdir } from "node:os";
+import { extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+import { onlyLocal } from "./address.mjs";
+import { running } from "./copy.mjs";
+import { PASSWORD } from "../made-up/data.mjs";
+
+const APP = fileURLToPath(new URL("../../app/", import.meta.url));
+const OUT = join(tmpdir(), "aerofarm-tests-web");
+const SHOTS = fileURLToPath(new URL("../shots/", import.meta.url));
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".ico": "image/x-icon", ".ttf": "font/ttf", ".css": "text/css" };
+
+/** Builds the web app with the copy's address. These settings win over app/.env.local. */
+export function build() {
+  const copy = running();
+  onlyLocal(copy.url);
+  rmSync(OUT, { recursive: true, force: true });
+  const r = spawnSync("npx", ["expo", "export", "--platform", "web", "--output-dir", `"${OUT}"`], {
+    cwd: APP,
+    shell: true,
+    encoding: "utf8",
+    env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: copy.url, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: copy.publicKey },
+  });
+  if (r.status !== 0 || !existsSync(join(OUT, "index.html"))) throw new Error(`The web app couldn't be built:\n${r.stdout}\n${r.stderr}`);
+}
+
+/** Serves the built app and opens browsers for it. Every address outside this computer is blocked. */
+export async function open() {
+  const server = http.createServer(async (request, response) => {
+    let file = join(OUT, decodeURIComponent(new URL(request.url, "http://x").pathname));
+    if (!file.startsWith(OUT) || !(await stat(file).then((s) => s.isFile(), () => false))) file = join(OUT, "index.html");
+    response.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Cache-Control": "no-store" });
+    response.end(await readFile(file));
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  // Edge is part of Windows; Chrome is on GitHub's computers.
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome" });
+
+  return {
+    async phone({ language = "en", dark = false, width = 390, height = 844, at = null } = {}) {
+      const context = await browser.newContext({
+        viewport: { width, height },
+        locale: language === "ar" ? "ar-EG" : "en-GB",
+        colorScheme: dark ? "dark" : "light",
+        ...(at ? { geolocation: { latitude: at[0], longitude: at[1], accuracy: 5 }, permissions: ["geolocation"] } : {}),
+      });
+      const outside = [];
+      await context.route("**/*", (route) => {
+        const url = new URL(route.request().url());
+        if (url.hostname === "127.0.0.1" || ["data:", "blob:"].includes(url.protocol)) return route.continue();
+        outside.push(url.hostname);
+        return route.abort();
+      });
+      const page = await context.newPage();
+      const problems = [];
+      page.on("pageerror", (e) => problems.push(e.message));
+      return {
+        page,
+        outside,
+        problems,
+        go: async (path) => {
+          await page.goto(base + path);
+          await page.evaluate(() => document.fonts.ready);
+        },
+        logIn: async (username, password = PASSWORD) => {
+          await page.goto(`${base}/login`);
+          await page.locator("input").nth(0).fill(username);
+          await page.locator("input").nth(1).fill(password);
+          await page.getByRole("button", { name: /^\u200f?(Log in|دخول)$/ }).click();
+        },
+        shot: (name) => page.screenshot({ path: join(SHOTS, `${name}.png`) }),
+        close: () => context.close(),
+      };
+    },
+    close: async () => {
+      await browser.close();
+      server.close();
+    },
+  };
+}
+
+/** Waits until a text can really be read: inside the window, not only somewhere in the page. */
+export async function readable(page, text, timeout = 10_000) {
+  const found = page.getByText(text).filter({ visible: true }).first();
+  await found.waitFor({ timeout });
+  const box = await found.boundingBox();
+  const size = page.viewportSize();
+  if (!box || box.y < 0 || box.x < -1 || box.y + box.height > size.height || box.x + box.width > size.width + 1)
+    throw new Error(`"${text}" is outside the window: ${JSON.stringify(box)}`);
+  return found;
+}

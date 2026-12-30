@@ -1,0 +1,16 @@
+{
+  "name": "aerofarm-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node run.mjs",
+    "test:server": "node run.mjs server",
+    "test:browser": "node run.mjs browser",
+    "up": "node run.mjs --up",
+    "down": "node run.mjs --down"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
+    "playwright-core": "1.57.0"
+  }
+}

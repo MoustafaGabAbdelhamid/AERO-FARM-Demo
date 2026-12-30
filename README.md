@@ -144,6 +144,21 @@ set function_url = 'http://supabase_kong_app:8000/functions/v1/satellite', app_k
 
 Run `npx supabase stop` when you finish.
 
+## Run the tests (optional)
+
+The tests start a throwaway copy of the server with made-up farms and people, log in as each kind of
+person, open the app in a browser, and remove the copy again. They need Docker Desktop, and they
+refuse to run against any address that isn't your own computer.
+
+```
+cd app && npm install
+cd ../tests && npm install
+npm test
+```
+
+`npm run up` keeps the copy, so you can run the tests again and again. `npm run down` removes it.
+The made-up logins are in `tests/made-up/data.mjs`.
+
 ## Project structure
 
 ```
@@ -157,6 +172,7 @@ app/                    The phone app
 supabase/               The backend
   migrations/           Every database change, in order: tables, security rules, functions
   functions/            Server functions: satellite pictures, people, sensor readings
+tests/                  Tests that log in as each kind of person, with made-up farms
 .github/                Automatic checks and forms
 ```
 
