@@ -22,8 +22,8 @@ app.use(async (c, next) => {
   c.header("cache-control", "no-store");
   await next();
 });
-app.use("/admin/farms", bodyLimit({ maxSize: 25 * 1024 * 1024, onError: () => no(413, "too_big") }));
-app.use(async (c, next) => (/\/v1\/(admin\/farms|photos)$/.test(c.req.path) ? next() : bodyLimit({ maxSize: 512 * 1024, onError: () => no(413, "too_big") })(c, next)));
+app.use("/admin/farms/*", bodyLimit({ maxSize: 25 * 1024 * 1024, onError: () => no(413, "too_big") }));
+app.use(async (c, next) => (/\/v1\/(admin\/farms(\/check)?|requests\/[^/]+\/photos\/[^/]+)$/.test(c.req.path) ? next() : bodyLimit({ maxSize: 512 * 1024, onError: () => no(413, "too_big") })(c, next)));
 
 app.onError((e, c) => {
   const { status, error } = answerOf(e);

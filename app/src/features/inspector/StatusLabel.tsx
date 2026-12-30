@@ -1,4 +1,4 @@
-// The state of a request in a few words.
+// The state of a request in a few words: for the inspector ("Rejected: redo it"), or for the admin ("Rejected").
 import { useTranslation } from "react-i18next";
 
 import type { IconName } from "@/components/Icon";
@@ -11,9 +11,10 @@ const LOOK: Record<RequestStatus, { tone: Tone; icon: IconName }> = {
   pending: { tone: "plain", icon: "eye" },
   approved: { tone: "success", icon: "healthy" },
   rejected: { tone: "danger", icon: "redo" },
+  cancelled: { tone: "plain", icon: "close" },
 };
 
-export function StatusLabel({ status }: { status: RequestStatus }) {
+export function StatusLabel({ status, forAdmin = false }: { status: RequestStatus; forAdmin?: boolean }) {
   const { t } = useTranslation();
-  return <Tag text={t(`inspect.state.${status}`)} {...LOOK[status]} />;
+  return <Tag text={forAdmin ? t(`admin.requests.state.${status}`) : t(`inspect.state.${status}`)} {...LOOK[status]} />;
 }

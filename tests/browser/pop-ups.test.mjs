@@ -74,7 +74,7 @@ test("rejecting a report opens a sheet for the reason, and the inspector gets it
   // A report of its own, so that other tests keep theirs.
   const inspector = await login("inspector.one");
   const request = await newRequest("palm", 1);
-  await inspector.sendReport({ request: request.id, at: request.middle, crop: null, photos: [await inspector.uploadPhoto(new Uint8Array([255, 216, 255, 224]))] });
+  await inspector.sendReport({ request: request.id, at: request.middle, crop: null, photos: [await inspector.uploadPhoto(request.id, new Uint8Array([255, 216, 255, 224]))] });
 
   const phone = await phoneOf("admin.one");
   await phone.go("/admin/photos");

@@ -12,6 +12,7 @@ test("a new person can log in, sees what they get, and loses it again", async ()
   const username = unique();
   const made = await admin.addPerson({ fullName: "شخص جديد", role: "farm_owner", username });
   const me = await login(username, made.password);
+  await me.choosePassword("their-own-choice");
   assert.deepEqual(await me.parcels(), []);
 
   const access = await admin.give(made.profileId, farm.green, parcel.long);

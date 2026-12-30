@@ -8,10 +8,14 @@ export const REQUEST_STYLE: Record<RequestStatus, (typeof STATUS)[keyof typeof S
   pending: IN_REVIEW,
   approved: STATUS.healthy,
   rejected: STATUS.critical,
+  cancelled: STATUS.noData,
 };
 
 /** Something the inspector still has to do. */
 export const isToDo = (r: { status: RequestStatus }) => r.status === "waiting" || r.status === "rejected";
+
+/** Still in work: it can't be asked a second time. */
+export const isOpen = (r: { status: RequestStatus }) => r.status !== "approved" && r.status !== "cancelled";
 
 type Numbered = { id: string; parcelId: string; squareKey: string | null; requestedAt: string };
 
@@ -29,7 +33,7 @@ export function squareNumbers<T extends Numbered>(requests: T[]): Map<string, nu
 }
 
 // What he must do first comes first: redo, then new, then what waits for the admin.
-const TODO_ORDER: Record<RequestStatus, number> = { rejected: 0, waiting: 1, pending: 2, approved: 3 };
+const TODO_ORDER: Record<RequestStatus, number> = { rejected: 0, waiting: 1, pending: 2, approved: 3, cancelled: 4 };
 
 type Ordered = { status: RequestStatus; requestedAt: string };
 export const byWhatIsFirst = (a: Ordered, b: Ordered) => TODO_ORDER[a.status] - TODO_ORDER[b.status] || b.requestedAt.localeCompare(a.requestedAt);

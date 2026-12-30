@@ -28,12 +28,13 @@ import { FieldMap } from "@/features/fields/components/FieldMap";
 import { useField } from "@/features/fields/hooks";
 import { middleOf } from "@/features/moderator/components/farmMapShared";
 import { shown } from "@/lib/names";
+import { newNumber } from "@/lib/number";
 import { useCrops, useMyRequests } from "./hooks";
 import { errorCode, inspectionsRepo, MAX_PHOTO_BYTES, type ReportRequest } from "./inspectionsRepo";
 import { byWhatIsFirst, isToDo, squareNumbers } from "./requestStyle";
 import { StatusLabel } from "./StatusLabel";
 
-type Photo = { uri: string; base64: string };
+type Photo = { number: string; uri: string; base64: string };
 type Spot = { lat: number; lng: number; accuracyM: number; distanceM: number; at: number };
 type SpotState =
   | { kind: "checking" }
@@ -101,9 +102,10 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
           {isToDo(request) ? (
             <ReportForm key={request.id} request={request} onDirections={() => void openInMaps(middleOf(place), field.name)} onSent={() => setSent(true)} />
           ) : (
-            <View style={{ gap: space.sm }}>
+            <View style={{ gap: space.md }}>
               <StatusLabel status={request.status} />
               <AppText variant="body">{t(`inspect.stateHint.${request.status}`)}</AppText>
+              {request.status === "cancelled" ? <Button label={t("inspect.toList")} kind="secondary" onPress={() => router.dismissTo("/")} inline /> : null}
             </View>
           )}
         </View>
@@ -157,6 +159,7 @@ function ReportForm({ request, onDirections, onSent }: { request: ReportRequest;
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const started = useRef(false);
+  const [number] = useState(newNumber); // of this report: sending it again after a lost answer counts once
 
   const checkLocation = async () => {
     setSpot({ kind: "checking" });
@@ -202,7 +205,7 @@ function ReportForm({ request, onDirections, onSent }: { request: ReportRequest;
     const a = result.assets[0];
     if (!a.base64) return setPhotoError(t("inspect.photoFailed"));
     if (a.base64.length * 0.75 > MAX_PHOTO_BYTES) return setPhotoError(t("inspect.photoTooBig"));
-    setPhotos((list) => [...list, { uri: a.uri, base64: a.base64! }].slice(0, request.photosNeeded));
+    setPhotos((list) => [...list, { number: newNumber(), uri: a.uri, base64: a.base64! }].slice(0, request.photosNeeded));
   };
 
   const choices = [...(crops.data ?? []), { id: NOTHING_PLANTED, crop: "none" as const, nameEn: "", nameAr: "" }];
@@ -221,9 +224,10 @@ function ReportForm({ request, onDirections, onSent }: { request: ReportRequest;
     setSaveError(null);
     try {
       const paths: string[] = [];
-      for (const p of photos) paths.push(await inspectionsRepo.uploadPhoto(p.base64));
+      for (const p of photos) paths.push(await inspectionsRepo.uploadPhoto(request.id, p.number, p.base64));
       await inspectionsRepo.submitReport({
         requestId: request.id,
+        number,
         lat: spot.spot.lat,
         lng: spot.spot.lng,
         accuracyM: spot.spot.accuracyM,
@@ -237,6 +241,7 @@ function ReportForm({ request, onDirections, onSent }: { request: ReportRequest;
       onSent();
     } catch (e) {
       const code = errorCode(e);
+      if (code === "cancelled" || code === "not_found") void queryClient.invalidateQueries({ queryKey: ["requests"] }); // the page then says so
       setSaveError(
         code === "photo_too_big"
           ? t("inspect.photoTooBig")

@@ -80,7 +80,7 @@ export const api = {
   put: <T = void>(path: string, body: unknown) => ask<T>("PUT", path, { body }),
   patch: <T = void>(path: string, body: unknown) => ask<T>("PATCH", path, { body }),
   remove: <T = void>(path: string, body: unknown = {}, long = false) => ask<T>("DELETE", path, { body, long }),
-  upload: <T>(path: string, bytes: Uint8Array) => ask<T>("POST", path, { bytes }),
+  upload: <T>(path: string, bytes: Uint8Array) => ask<T>("PUT", path, { bytes }),
   /** A private file, for <Image>: the phone must show its key, the browser sends its cookie by itself. */
   file: async (path: string) => ({ uri: BASE + path, headers: await headers() }),
 };

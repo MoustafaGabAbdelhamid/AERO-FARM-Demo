@@ -8,7 +8,7 @@ import { View } from "react-native";
 import { AppText } from "@/components/AppText";
 import { BottomBar } from "@/components/BottomBar";
 import { Button } from "@/components/Button";
-import { CropField, CropSheet, NOTHING_PLANTED } from "@/components/CropSheet";
+import { CropField, CropSheet, NOTHING_PLANTED, useCropName } from "@/components/CropSheet";
 import { EnglishNameField, TextField } from "@/components/Form";
 import { FormScroll } from "@/components/FormScroll";
 import { Banner } from "@/components/Label";
@@ -38,6 +38,7 @@ function ParcelForm({ parcel, farmName }: { parcel: ParcelRow; farmName: string 
   const router = useRouter();
   const queryClient = useQueryClient();
   const crops = useCrops().data ?? [];
+  const nameOf = useCropName();
   const [name, setName] = useState(parcel.nameAr);
   const [english, setEnglish] = useState(parcel.nameEn); // null = the app's own English
   const [cropId, setCropId] = useState(parcel.cropId ?? NOTHING_PLANTED);
@@ -54,10 +55,10 @@ function ParcelForm({ parcel, farmName }: { parcel: ParcelRow; farmName: string 
     setNameError(null);
     setFailed(false);
     try {
-      await adminRepo.updateParcel(parcel.id, { name, english: shownEnglish, cropId: cropId === NOTHING_PLANTED ? null : cropId });
+      const { result } = await adminRepo.updateParcel(parcel.id, { name, english: shownEnglish, cropId: cropId === NOTHING_PLANTED ? null : cropId });
       await queryClient.invalidateQueries({ queryKey: ["admin"] });
       await queryClient.invalidateQueries({ queryKey: ["fields"] });
-      showToast({ text: t("admin.saved") });
+      showToast({ text: result ? t(`admin.crop.${result}`, { crop: nameOf(crops, cropId) }) : t("admin.saved") });
       if (router.canGoBack()) router.back();
       else router.replace({ pathname: "/admin/farm", params: { id: parcel.farmId } });
     } catch (e) {

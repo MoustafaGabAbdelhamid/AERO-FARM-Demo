@@ -125,7 +125,7 @@ async function reports(server, admin, id, parcel, crop) {
   for (const [key, state] of Object.entries(wanted)) {
     if (state === "waiting") continue;
     const request = (await inspector.requests()).find((r) => r.parcel === parcel[key]);
-    const photos = [await inspector.uploadPhoto(photo), await inspector.uploadPhoto(photo)];
+    const photos = [await inspector.uploadPhoto(request.id, photo), await inspector.uploadPhoto(request.id, photo)];
     await inspector.sendReport({ request: request.id, at: request.middle, crop: crop.Onion, note: "الأوراق صفراء بالقرب من الترعة.", photos });
     if (state === "sent") continue;
     const report = (await admin.reports()).find((r) => r.request === request.id);

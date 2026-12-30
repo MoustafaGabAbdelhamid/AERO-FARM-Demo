@@ -1,0 +1,36 @@
+// Suggestions: a moderator marks squares of a parcel and says why somebody should go there. The admin
+// accepts (which asks an inspector for the reports) or declines with a reason. A moderator reads their own.
+import { useQuery } from "@tanstack/react-query";
+
+import { api } from "@/lib/api";
+import { both } from "@/lib/names";
+
+export type Suggestion = {
+  id: string;
+  parcelId: string;
+  parcelName: string;
+  farmId: string;
+  farmName: string;
+  madeBy: string;
+  madeAt: string;
+  reason: string;
+  squares: { x: number; y: number }[];
+  state: "waiting" | "accepted" | "declined";
+  answer: string | null; // the admin's reason
+};
+type Answer = Suggestion & { parcelNameEn: string | null; farmNameEn: string | null; madeByEn: string | null };
+
+export const suggestionsRepo = {
+  list: async (): Promise<Suggestion[]> =>
+    (await api.get<{ suggestions: Answer[] }>("/suggestions")).suggestions.map(({ parcelNameEn, farmNameEn, madeByEn, ...s }) => ({
+      ...s,
+      parcelName: both(s.parcelName, parcelNameEn),
+      farmName: both(s.farmName, farmNameEn),
+      madeBy: both(s.madeBy, madeByEn),
+    })),
+  make: (parcelId: string, squares: { x: number; y: number }[], reason: string) => api.post("/suggestions", { parcel: parcelId, squares, reason: reason.trim() }),
+  accept: async (id: string, inspectorId: string, photos: number) => (await api.post<{ made: number }>(`/admin/suggestions/${id}`, { accept: true, inspector: inspectorId, photos })).made,
+  decline: (id: string, answer: string) => api.post(`/admin/suggestions/${id}`, { accept: false, answer: answer.trim() }),
+};
+
+export const useSuggestions = (wanted = true) => useQuery({ queryKey: ["suggestions"], queryFn: suggestionsRepo.list, enabled: wanted });

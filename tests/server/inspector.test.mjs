@@ -9,8 +9,8 @@ const PHOTO = readFileSync(new URL("../files/wheat.jpg", import.meta.url));
 const FAR = [22.4, 28.6];
 
 test("an inspector sees only their own requests", async () => {
-  // The browser tests ask for more reports on the Palm parcel.
-  const requests = (await (await login("inspector.one")).requests()).filter((r) => r.parcel !== parcel.palm);
+  // Other tests ask for more reports on the Palm parcel, and cancel some elsewhere.
+  const requests = (await (await login("inspector.one")).requests()).filter((r) => r.parcel !== parcel.palm && r.state !== "cancelled");
   assert.deepEqual(Object.fromEntries(names(requests, "parcel").map((n) => [n, requests.find((r) => r.parcel === parcel[n]).state])), {
     canal: "waiting",
     house: "rejected",
@@ -47,7 +47,7 @@ test("the whole path: asked, refused for a wrong place or too few photos, sent, 
   assert.equal(request.state, "waiting");
 
   const crop = (await me.crops()).find((c) => c.name === "Wheat").id;
-  const report = { request: request.id, at: request.middle, crop, photos: [await me.uploadPhoto(PHOTO), await me.uploadPhoto(PHOTO)] };
+  const report = { request: request.id, number: crypto.randomUUID(), at: request.middle, crop, photos: [await me.uploadPhoto(request.id, PHOTO), await me.uploadPhoto(request.id, PHOTO)] };
   await assert.rejects(me.sendReport({ ...report, at: FAR }));
   await assert.rejects(me.sendReport({ ...report, photos: report.photos.slice(1) }));
   await assert.rejects(other.sendReport(report));
@@ -55,15 +55,18 @@ test("the whole path: asked, refused for a wrong place or too few photos, sent, 
 
   await me.sendReport(report);
   assert.equal((await mine()).state, "pending");
-  await assert.rejects(me.sendReport(report), undefined, "the same report twice");
+  // Sent again after a lost answer: it succeeds and counts once. Another report on it is refused.
+  await me.sendReport(report);
+  await assert.rejects(me.sendReport({ ...report, number: crypto.randomUUID() }), /already_sent/);
 
   const sent = async () => (await admin.reports()).filter((r) => r.request === request.id);
-  const [first] = await sent();
+  const [first, ...more] = await sent();
+  assert.equal(more.length, 0);
   await assert.rejects(me.review(first.id, true), Refused);
   await admin.review(first.id, false, "too dark");
   assert.deepEqual([(await mine()).state, (await mine()).reason], ["rejected", "too dark"]);
 
-  await me.sendReport({ ...report, photos: [await me.uploadPhoto(PHOTO), await me.uploadPhoto(PHOTO)] });
+  await me.sendReport({ ...report, number: crypto.randomUUID(), photos: [await me.uploadPhoto(request.id, PHOTO), await me.uploadPhoto(request.id, PHOTO)] });
   await admin.review((await sent()).find((r) => !r.review).id, true);
   assert.equal((await mine()).state, "approved");
 
@@ -74,8 +77,18 @@ test("the whole path: asked, refused for a wrong place or too few photos, sent, 
   assert.ok((await other.reports()).every((r) => r.inspector === who["inspector.one"]));
 });
 
-test("an inspector can't put a photo in somebody else's folder", async () => {
-  await assert.rejects((await login("inspector.two")).uploadPhoto(PHOTO, `${who["inspector.one"]}/not-mine.jpg`), Refused);
+test("photos go only to an own open request, and the same photo sent twice is one", async () => {
+  const me = await login("inspector.one");
+  const other = await login("inspector.two");
+  const requests = await me.requests();
+  const open = requests.find((r) => r.state === "waiting");
+  await assert.rejects(other.uploadPhoto(open.id, PHOTO), Refused);
+  await assert.rejects(me.uploadPhoto(requests.find((r) => r.state === "approved").id, PHOTO), Refused);
+  await assert.rejects(me.uploadPhoto(open.id, new TextEncoder().encode("<svg>not a photo</svg>")), /not_a_photo/);
+  const number = crypto.randomUUID();
+  const path = await me.uploadPhoto(open.id, PHOTO, number);
+  assert.equal(await me.uploadPhoto(open.id, PHOTO, number), path);
+  assert.ok(path.startsWith(who["inspector.one"]));
 });
 
 test("an inspector changes nothing about farms, crops, access or people", async () => {

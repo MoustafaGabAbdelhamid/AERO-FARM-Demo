@@ -22,6 +22,7 @@ import { colors, mapStyle, space } from "@/constants/theme";
 import { FieldMap } from "@/features/fields/components/FieldMap";
 import { useFields, useFieldSquares } from "@/features/fields/hooks";
 import type { Field, FieldSquare } from "@/features/fields/types";
+import { isOpen } from "@/features/inspector/requestStyle";
 import { inspectionsRepo, type ReportRequest } from "@/features/inspector/inspectionsRepo";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
 import { groupFarms } from "@/features/moderator/farms";
@@ -137,7 +138,7 @@ export function AskScreen({ inspectorId }: { inspectorId: string }) {
             key={parcel.id}
             parcel={parcel}
             picked={picks.filter((p) => p.parcel.id === parcel.id).map((p) => p.square)}
-            asked={requests.data.filter((r) => r.parcelId === parcel.id && r.status !== "approved")}
+            asked={requests.data.filter((r) => r.parcelId === parcel.id && isOpen(r))}
             onToggle={(square) => toggle(parcel, square)}
           />
         ) : (
@@ -165,7 +166,7 @@ export function AskScreen({ inspectorId }: { inspectorId: string }) {
           </AppText>
         </View>
         {parcel ? <Button label={t("admin.requests.backToFarm")} icon="fields" kind="soft" small inline onPress={() => setParcelId(null)} /> : null}
-        {parcel && requests.data.some((r) => r.parcelId === parcel.id && r.status !== "approved") ? <AppText variant="caption">{t("admin.requests.asked")}</AppText> : null}
+        {parcel && requests.data.some((r) => r.parcelId === parcel.id && isOpen(r)) ? <AppText variant="caption">{t("admin.requests.asked")}</AppText> : null}
         <StateLegend />
       </View>
       <BottomBar>

@@ -100,7 +100,7 @@ export async function makePerson(p: NewPerson, password: string): Promise<string
       ]);
       const id = user!.id as string;
       await ask(`insert into login.account ("userId", "accountId", "providerId", password) values ($1::uuid, $1::text, 'credential', $2)`, [id, hash]);
-      await ask("insert into public.profiles (id, full_name, role, username, phone) values ($1, $2, $3, $4, $5)", [id, p.fullName, p.role, p.username, p.phone]);
+      await ask("insert into public.profiles (id, full_name, role, username, phone, must_choose_password) values ($1, $2, $3, $4, $5, $6)", [id, p.fullName, p.role, p.username, p.phone, p.role !== "admin"]);
       return id;
     });
   } catch (e) {
@@ -109,12 +109,37 @@ export async function makePerson(p: NewPerson, password: string): Promise<string
   }
 }
 
+/** The person's own choice. The current password must be right, unless the admin just made it for them. */
+export async function choosePassword(person: string, current: string | null, password: string, keepSession: Headers): Promise<"done" | "wrong" | "too_short"> {
+  if (password.length < 8) return "too_short";
+  const [p] = await owner("select a.password as hash, p.must_choose_password as must, p.username from login.account a join public.profiles p on p.id = a.\"userId\" where a.\"userId\" = $1 and a.\"providerId\" = 'credential'", [person]);
+  if (!p) return "wrong";
+  if (!p.must) {
+    if (await tooMany(p.username, null)) return "wrong";
+    const right = current !== null && (p.hash.startsWith("$2") ? await bcrypt.compare(current, p.hash) : await verifyPassword({ hash: p.hash, password: current }));
+    if (!right) {
+      await owner("insert into login.wrong_tries (username) values ($1)", [p.username]);
+      return "wrong";
+    }
+  }
+  const hash = await hashPassword(password);
+  const session = await auth.api.getSession({ headers: keepSession });
+  await together(async (ask) => {
+    await ask(`update login.account set password = $2, "updatedAt" = now() where "userId" = $1 and "providerId" = 'credential'`, [person, hash]);
+    await ask("update public.profiles set must_choose_password = false where id = $1", [person]);
+    // Every other phone and browser of this person is logged out.
+    await ask('delete from login.session where "userId" = $1 and id <> $2', [person, session!.session.id]);
+  });
+  return "done";
+}
+
 /** The old password stops working, and every phone of this person is logged out. */
-export async function setPassword(person: string, password: string): Promise<void> {
+export async function setPassword(person: string, password: string, mustChoose = false): Promise<void> {
   const hash = await hashPassword(password);
   await together(async (ask) => {
     const changed = await ask(`update login.account set password = $2, "updatedAt" = now() where "userId" = $1 and "providerId" = 'credential' returning id`, [person, hash]);
     if (changed.length === 0) throw new Error("not_found");
+    await ask("update public.profiles set must_choose_password = $2 where id = $1", [person, mustChoose]);
     await ask('delete from login.session where "userId" = $1', [person]);
   });
 }

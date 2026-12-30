@@ -68,7 +68,7 @@ import { ThermometerIcon } from "phosphor-react-native/src/icons/Thermometer";
 import { DropHalfIcon } from "phosphor-react-native/src/icons/DropHalf";
 import { CrosshairIcon } from "phosphor-react-native/src/icons/Crosshair";
 import { ShieldCheckIcon } from "phosphor-react-native/src/icons/ShieldCheck";
-import { TrashIcon } from "phosphor-react-native/src/icons/Trash";
+import { ArchiveIcon } from "phosphor-react-native/src/icons/Archive";
 import { EyeSlashIcon } from "phosphor-react-native/src/icons/EyeSlash";
 import { SquaresFourIcon } from "phosphor-react-native/src/icons/SquaresFour";
 
@@ -134,7 +134,7 @@ const ICONS = {
   moisture: DropHalfIcon,
   gps: CrosshairIcon,
   verified: ShieldCheckIcon,
-  remove: TrashIcon,
+  archive: ArchiveIcon,
   eye: EyeIcon,
   eyeOff: EyeSlashIcon,
   dashboard: SquaresFourIcon,

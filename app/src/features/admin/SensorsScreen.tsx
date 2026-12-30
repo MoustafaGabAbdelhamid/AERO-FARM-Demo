@@ -1,5 +1,5 @@
-// Admin: the sensor boxes: whether each one works. Tap one to rename it, make a new key, switch it off or
-// delete it. A box's secret key is shown once, to be put in the box's settings.
+// Admin: the sensor boxes: whether each one works. Tap one to rename it, make a new key, or switch
+// it off. A box's secret key is shown once, to be put in the box's settings.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,7 +28,7 @@ export function SensorsScreen() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const sensors = useQuery({ queryKey: ["sensors", "all"], queryFn: () => listSensors(), refetchInterval: 60_000 });
-  const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms }).data ?? [];
+  const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms }).data?.filter((f) => !f.archivedAt) ?? [];
   const parcels = useQuery({ queryKey: ["admin", "parcels"], queryFn: adminRepo.parcels }).data ?? [];
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -201,22 +201,6 @@ function BoxSheet({ box, onClose, onChanged, onKey }: { box: Sensor; onClose: ()
               body: t("admin.sensors.newKeyConfirm"),
               yes: t("admin.sensors.newKey"),
               onYes: () => void adminRepo.newSensorKey(box.id).then((key) => onKey({ name: box.name, key }), () => tellFailed(t("admin.person.failed"))),
-            })
-          }
-        />
-        <Button
-          label={t("admin.sensors.delete")}
-          icon="remove"
-          kind="dangerQuiet"
-          disabled={busy}
-          onPress={() =>
-            ask({
-              tone: "danger",
-              icon: "remove",
-              title: t("admin.sensors.delete"),
-              body: t("admin.sensors.deleteConfirm", { name: box.name }),
-              yes: t("admin.sensors.delete"),
-              onYes: () => void adminRepo.deleteSensor(box.id).then(onChanged, () => tellFailed(t("admin.person.failed"))),
             })
           }
         />

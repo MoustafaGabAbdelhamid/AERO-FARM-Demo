@@ -26,6 +26,9 @@ export type PictureJob = {
 };
 /** What needs the admin's care: a farm without its pictures, a missing backup. */
 export type Warnings = { farmsWithoutPictures: { id: string; name: string }[]; backup: { missing: boolean; last: string | null } };
+export type ArchiveInfo = { people: number; reports: number; openRequests: number; archivedAt: string | null; nameTaken: boolean };
+export type CropResult = "now" | "next";
+export type CropChange = { id: string; from: number | null; to: number | null; madeAt: string; madeBy: string | null; canUndo: boolean };
 export const jobActive = (job: PictureJob | null | undefined) => job?.state === "waiting" || job?.state === "reading";
 
 
@@ -75,14 +78,21 @@ export const adminRepo = {
   updatePerson: (profileId: string, details: { fullName: string; english: string; phone: string }) =>
     api.patch(`/admin/people/${profileId}`, { fullName: details.fullName.trim(), nameEn: ownEnglish(details.fullName, details.english), phone: details.phone.trim() || null }),
 
-  /** Removes a person and their login. Refused ("has_history") for someone who sent reports. */
-  deletePerson: (profileId: string) => api.remove(`/admin/people/${profileId}`),
 
   assignments: async (profileId: string): Promise<Assignment[]> =>
     (await api.get<{ access: { id: string; farm: string; parcel: string | null }[] }>(`/access?person=${profileId}`)).access.map((a) => ({ id: a.id, farmId: a.farm, parcelId: a.parcel })),
   /** Gives several parcels of one farm at once; parcelIds null = the whole farm (never to a farm owner). */
   assignMany: (profileId: string, farmId: string, parcelIds: string[] | null) => api.post(`/admin/people/${profileId}/access`, { farm: farmId, parcels: parcelIds }),
-  unassign: (assignmentId: string) => api.remove(`/admin/access/${assignmentId}`),
+  /** The open requests an inspector would lose with this access, and who else could take them. */
+  openRequestsOf: async (assignmentId: string): Promise<{ open: number; others: { id: string; name: string }[] }> => {
+    const a = await api.get<{ open: number; others: { id: string; fullName: string; nameEn: string | null }[] }>(`/admin/access/${assignmentId}/requests`);
+    return { open: a.open, others: a.others.map((o) => ({ id: o.id, name: both(o.fullName, o.nameEn) })) };
+  },
+  /** The inspectors who may go to this parcel. */
+  whoCanVisit: async (parcelId: string): Promise<{ id: string; name: string }[]> =>
+    (await api.get<{ inspectors: { id: string; fullName: string; nameEn: string | null }[] }>(`/admin/parcels/${parcelId}/inspectors`)).inspectors.map((p) => ({ id: p.id, name: both(p.fullName, p.nameEn) })),
+  /** requests: what happens to the open ones: "cancel", or the inspector who takes them. */
+  unassign: (assignmentId: string, requests?: string) => api.remove(`/admin/access/${assignmentId}`, requests ? { requests } : {}),
 
   /** A new sensor box on a parcel. The key is shown ONCE; only its hash is stored. */
   async createSensor(parcelId: string, name: string): Promise<{ deviceId: string; deviceKey: string }> {
@@ -92,13 +102,29 @@ export const adminRepo = {
   newSensorKey: async (deviceId: string) => (await api.post<{ key: string }>(`/admin/sensors/${deviceId}/key`)).key,
   setSensorActive: (deviceId: string, isActive: boolean) => api.patch(`/admin/sensors/${deviceId}`, { active: isActive }),
   renameSensor: (deviceId: string, name: string, english: string) => api.patch(`/admin/sensors/${deviceId}`, { name: name.trim(), nameEn: ownEnglish(name, english) }),
-  /** Removes a sensor box and everything it sent. */
-  deleteSensor: (deviceId: string) => api.remove(`/admin/sensors/${deviceId}`),
 
   renameFarm: (farmId: string, name: string, english: string) => api.patch(`/admin/farms/${farmId}`, { name: name.trim(), nameEn: ownEnglish(name, english) }),
-  /** A parcel's name and crop (cropId null = nothing planted). Its shape comes from the KML file. */
+  /**
+   * A parcel's name and crop (cropId null = nothing planted). Its shape comes from the KML file. Answers "now"
+   * (the newest result was worked out again), "next" (it counts from the next picture) or null (the same crop).
+   */
   updateParcel: (parcelId: string, details: { name: string; english: string; cropId: number | null }) =>
-    api.patch(`/admin/parcels/${parcelId}`, { name: details.name.trim(), nameEn: ownEnglish(details.name, details.english), crop: details.cropId }),
-  /** Deletes a farm with everything on it, its file and its photos. */
-  deleteFarm: (farmId: string) => api.remove(`/admin/farms/${farmId}`, {}, true),
+    api.patch<{ result: CropResult | null }>(`/admin/parcels/${parcelId}`, { name: details.name.trim(), nameEn: ownEnglish(details.name, details.english), crop: details.cropId }),
+  /** What archiving would mean, and whether its name is used by another farm now. */
+  archiveInfo: (farmId: string) => api.get<ArchiveInfo>(`/admin/farms/${farmId}/archive`),
+  archiveFarm: (farmId: string) => api.post(`/admin/farms/${farmId}/archive`),
+  restoreFarm: (farmId: string, name?: string) => api.post(`/admin/farms/${farmId}/restore`, name ? { name: name.trim() } : {}),
+  problems: (farmId: string) => api.get<{ parcels: { id: string; why: "too_small" | "clouds" | "waiting" }[]; silent: boolean }>(`/admin/farms/${farmId}/problems`),
+  /** The places in the list of the shapes that can't hold a single 10 m square. Nothing is saved. */
+  checkShapes: async (parcels: KmlParcel[]): Promise<number[]> =>
+    // By number: two shapes in a file may have the same name.
+    (await api.post<{ tooSmall: string[] }>("/admin/farms/check", { parcels: parcels.map((p, i) => ({ name: String(i), crop_id: null, geometry: p.geometry })) }, true)).tooSmall.map(Number),
+
+  /** After approving: the seen crop becomes the parcel's (null = nothing planted). */
+  takeCrop: async (reportId: string, cropId: number | null) => (await api.post<{ result: CropResult }>(`/admin/reports/${reportId}/crop`, { crop: cropId })).result,
+  cropChangeOf: async (reportId: string): Promise<CropChange | null> => {
+    const { change } = await api.get<{ change: (CropChange & { madeByEn: string | null }) | null }>(`/admin/reports/${reportId}/crop`);
+    return change && { ...change, madeBy: change.madeBy && both(change.madeBy, change.madeByEn) };
+  },
+  undoCrop: async (changeId: string) => (await api.post<{ result: CropResult }>(`/admin/crop-changes/${changeId}/undo`)).result,
 };

@@ -3,6 +3,7 @@
 import { owner } from "./db.ts";
 import { nightlyBackup } from "./backup.ts";
 import { keepError } from "./errors.ts";
+import { removeFiles } from "./files.ts";
 import { readWeek } from "./satellite.ts";
 
 const LOOK_EVERY_MS = Number(process.env.WORKER_EVERY_MS ?? 15_000);
@@ -54,14 +55,21 @@ export async function sendPushes(): Promise<void> {
   }
 }
 
+/** Photos of a report that was never sent. A phone without a signal may still send it, so they wait a month. */
+export async function removeUnusedPhotos(): Promise<void> {
+  const old = await owner("select path from private.files f where kind = 'photo' and created_at < now() - interval '30 days' and not exists (select 1 from public.inspection_photos ip where ip.photo_path = f.path)");
+  await removeFiles("photo", old.map((f) => f.path));
+}
+
 /** Once a day, also when the backend was off at that hour: looks for new pictures of every farm. */
 export async function daily(now = new Date()): Promise<boolean> {
   const day = new Date(now.getTime() - DAILY_AT_UTC * 3_600_000).toISOString().slice(0, 10); // the day changes at that hour
   const [first] = await owner("insert into upkeep.days (day) values ($1) on conflict do nothing returning day", [day]);
   if (!first) return false;
-  await owner("update public.sat_jobs set state = 'waiting', tries = 0, busy_until = null, asked_at = now() where state in ('done', 'failed')");
+  await owner("update public.sat_jobs set state = 'waiting', tries = 0, busy_until = null, asked_at = now() where state in ('done', 'failed') and farm_id in (select id from public.farms where archived_at is null)");
   await owner(`delete from login.session where "expiresAt" < now()`);
   await owner("delete from upkeep.days where day < $1::date - 60", [day]);
+  await removeUnusedPhotos();
   await owner("delete from upkeep.errors where last_at < now() - interval '90 days'");
   await nightlyBackup(now);
   return true;

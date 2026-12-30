@@ -6,6 +6,9 @@ import { inspectionsRepo, type CropChoice, type Inspection } from "@/features/in
 
 export const useReports = () => useQuery({ queryKey: ["inspections", "all"], queryFn: () => inspectionsRepo.list() });
 
+/** Sent, and nobody checked it yet. */
+export const waitsForAdmin = (r: Inspection) => !r.review && !!r.requestId;
+
 /** The inspector saw another crop than the recorded one. A second crop that is the recorded one counts as the same. */
 export function otherCrop(report: Inspection, field: Field | null | undefined, crops: CropChoice[]): boolean {
   if (!field || crops.length === 0) return false;

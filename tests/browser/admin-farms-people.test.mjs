@@ -56,14 +56,20 @@ test("a farm is added in three steps, each says which one it is", async () => {
   await readable(page, "Farm saved");
   await page.getByRole("button", { name: "OK" }).click();
   await onTop(page, page.getByRole("button", { name: /Giza · 2 parcels/ })).first().waitFor();
-  // Deleting still works as today, and asks first.
+  // Archiving asks first, says what it means, and can be undone. Nothing can be deleted.
   await onTop(page, page.getByRole("button", { name: /Giza · 2 parcels/ })).first().click();
-  await press(page, "Delete farm");
-  const question = page.getByRole("dialog", { name: "Delete farm" });
-  await question.getByText(/can't be undone/).waitFor();
-  await question.getByRole("button", { name: "Delete farm" }).click();
-  await readable(page, /^\d+ farms?, \d+ parcels$/);
+  await page.getByText("Waits for its first picture").first().waitFor();
+  assert.equal(await page.getByRole("button", { name: /delete/i }).count(), 0);
+  await press(page, "Archive this farm");
+  const question = page.getByRole("dialog", { name: /^Archive / });
+  await question.getByText(/0 reports are kept|It has no reports/).waitFor();
+  await question.getByRole("button", { name: "Archive the farm" }).click();
+  await readable(page, "Farm archived");
+  await page.getByText("Archived farms").waitFor();
   await page.getByRole("button", { name: /Giza · 2 parcels/ }).waitFor({ state: "detached" });
+  await onTop(page, page.getByRole("button", { name: /Archived \d+/ })).first().click();
+  await press(page, "Bring the farm back");
+  await onTop(page, page.getByRole("button", { name: "Archive this farm" })).first().waitFor();
 });
 
 test("a parcel's crop is changed on its own page, and nothing about its health is shown", async () => {
@@ -77,6 +83,21 @@ test("a parcel's crop is changed on its own page, and nothing about its health i
   assert.doesNotMatch(await page.locator("body").innerText(), /Healthy|Transition/);
   const boss = await login("admin.one");
   await boss.changeCrop(parcel.south, (await boss.crops()).find((c) => c.name === "Onion").id);
+});
+
+test("a shape that is too small is named and left out before saving", async () => {
+  const { page } = await admin("/admin/import");
+  const chooser = page.waitForEvent("filechooser");
+  await press(page, "Choose a KML file");
+  const pump = square("غرفة الطلمبة", 0.003).replace(/<coordinates>.*<\/coordinates>/, "<coordinates>29.103,22.9,0 29.10302,22.9,0 29.10302,22.90002,0 29.103,22.90002,0 29.103,22.9,0</coordinates>");
+  await (await chooser).setFiles({ name: "farm.kml", mimeType: "application/vnd.google-earth.kml+xml", buffer: Buffer.from(kml.replace("</Document>", `${pump}</Document>`)) });
+  await page.getByRole("textbox", { name: "Farm name" }).fill(`مزرعة ${unique()}`);
+  await press(page, /^Governorate/);
+  await page.getByRole("dialog").getByRole("radio", { name: "Giza" }).click();
+  await press(page, "Next: check the borders");
+  await readable(page, "1 shape can’t be added");
+  await page.getByText(/is too small: no 10 × 10 m square fits in it/).waitFor();
+  assert.equal(await onTop(page, page.locator('[data-testid^="shape-"]')).count(), 2);
 });
 
 test("a new person: the login is shown once with Copy buttons, then they get parcels", async () => {
@@ -96,6 +117,7 @@ test("a new person: the login is shown once with Copy buttons, then they get par
   await readable(page, "Password · Copied");
   const password = await page.evaluate(() => navigator.clipboard.readText());
   const me = await login(username, password);
+  await me.choosePassword("their-own-choice");
   assert.equal((await me.me()).username, username);
 
   await press(page, "Give parcels");
@@ -124,21 +146,20 @@ test("a new person: the login is shown once with Copy buttons, then they get par
   assert.notEqual(second, password);
   await assert.rejects(me.parcels(), Refused); // logged out at once
   const again = await login(username, second);
+  await again.choosePassword("their-own-choice");
   assert.equal((await again.parcels()).length, 1);
   await secret.getByRole("button", { name: "I've written it down" }).click();
   await secret.waitFor({ state: "hidden" });
 
-  // Off, and deleted.
+  // Off, after one question. There is no way to delete a person.
   await page.getByRole("switch", { name: "Can use the app" }).click();
+  await page.getByRole("dialog", { name: "Switch off Test Person?" }).getByRole("button", { name: "Switch off" }).click();
   await page.getByText(/^Switched off:/).waitFor();
   assert.deepEqual(await again.parcels(), []);
-  await press(page, "Delete person");
-  await page.getByRole("dialog").getByRole("button", { name: "Delete person" }).click();
-  await readable(page, /people$/);
-  await page.getByText(username).waitFor({ state: "detached" });
+  assert.equal(await page.getByRole("button", { name: /delete/i }).count(), 0);
 });
 
-test("a sensor box: its key once, a new name, off, deleted", async () => {
+test("a sensor box: its key once, off, and never deleted", async () => {
   const name = `Box ${unique()}`;
   const { page } = await admin("/admin/sensors");
   await press(page, "Add a sensor box");
@@ -156,8 +177,6 @@ test("a sensor box: its key once, a new name, off, deleted", async () => {
   await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
   const box = page.getByRole("dialog", { name });
   await box.getByRole("switch", { name: "Box is on" }).click();
-  await page.getByText("Turned off").waitFor();
-  await box.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("dialog", { name: "Delete" }).getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("button", { name: new RegExp(`^${name}`) }).waitFor({ state: "detached" });
+  await page.getByText("Switched off").waitFor();
+  assert.equal(await page.getByRole("button", { name: /delete/i }).count(), 0);
 });

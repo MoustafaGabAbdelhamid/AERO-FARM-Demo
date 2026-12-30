@@ -197,11 +197,13 @@
       "waiting": "New request",
       "pending": "Waiting for review",
       "approved": "Approved",
-      "rejected": "Rejected: redo it"
+      "rejected": "Rejected: redo it",
+      "cancelled": "Cancelled by the Admin"
     },
     "stateHint": {
       "pending": "You sent this report. The Admin will check it.",
-      "approved": "The Admin approved this report. Nothing more to do."
+      "approved": "The Admin approved this report. Nothing more to do.",
+      "cancelled": "You don’t need to go there. This is not because of your work."
     },
     "photosLocked": "The camera opens when you are at the right place.",
     "photoN": "Photo {{n}}",
@@ -217,7 +219,6 @@
     "squaresHere_one": "{{count}} report on this parcel",
     "squaresHere_other": "{{count}} reports on this parcel",
     "toDo": "To do",
-    "sentList": "Sent",
     "noneTitle": "No reports asked yet",
     "noneBody": "When the Admin asks for a report, the place appears here.",
     "askedOn": "Asked {{date}}",
@@ -240,7 +241,8 @@
     "toList": "Back to the list",
     "placeSquare": "{{name}}, square {{n}}",
     "away": "{{km}} km away",
-    "awayM": "{{m}} m away"
+    "awayM": "{{m}} m away",
+    "doneList": "Earlier"
   },
   "sensors": {
     "title": "What the field sensor says",
@@ -326,7 +328,12 @@
       "bordersHint": "Each shape becomes one parcel. If one is wrong, correct it in the file and choose it again.",
       "chooseGovernorate": "Choose the governorate",
       "namesAndCrops": "Names and crops",
-      "whichCrop": "Which crop is on {{name}}?"
+      "whichCrop": "Which crop is on {{name}}?",
+      "tooMany": "This file has {{count}} parcels. The most in one file is {{most}}. Split it into smaller files.",
+      "allTooSmall": "Every shape in this file is too small: no 10 × 10 m square fits in them.",
+      "cantAdd_one": "{{count}} shape can’t be added",
+      "cantAdd_other": "{{count}} shapes can’t be added",
+      "tooSmall": "“{{name}}” is too small: no 10 × 10 m square fits in it."
     },
     "people": {
       "add": "Add a person",
@@ -372,39 +379,27 @@
       "giveFarm": "Give the whole farm",
       "giveParcels_one": "Give {{count}} parcel",
       "giveParcels_other": "Give {{count}} parcels",
-      "delete": "Delete person",
-      "deleteHint": "Removes the person and their login. Someone who sent reports can only be turned off, so the reports are kept.",
-      "deleteConfirm": "Delete {{name}} and their login? This can't be undone.",
-      "hasHistory": "They sent reports, so they can't be deleted. Turn them off instead (\"Can use the app\" above).",
       "newPasswordFor": "New password for {{name}}",
       "edit": "Change name or phone",
       "phoneNumber": "Phone number",
       "noPhone": "Not written yet",
       "chooseFarm": "Which farm?",
       "whenOn": "If you switch this off, they see nothing any more, even if they are logged in.",
-      "whenOff": "Switched off: they can’t see anything."
+      "whenOff": "Switched off: they can’t see anything.",
+      "offTitle": "Switch off {{name}}?",
+      "offBody": "They can’t use the app any more, and they are logged out. Their reports are kept.",
+      "offYes": "Switch off"
     },
     "photos": {
-      "waiting": "To check",
       "all": "All",
       "emptyTitle": "No reports",
-      "empty": {
-        "waiting": "No report is waiting for review.",
-        "all": "Inspectors haven't sent any reports yet.",
-        "approved": "No report is approved yet.",
-        "rejected": "No report is rejected."
-      },
       "photoOf": "Photo {{n}} of {{parcel}}",
       "mixed": "More than one crop in the parcel",
-      "approved": "Approved",
-      "rejected": "Rejected",
       "approve": "Approve",
       "reject": "Reject",
       "reason": "Message to the Inspector",
       "sendReject": "Reject the report",
       "rejectedBecause": "Rejected: “{{reason}}”",
-      "delete": "Delete this report",
-      "deleteConfirm": "Delete the report on {{parcel}} and its photos? The request is removed too. This can't be undone.",
       "rejectTitle": "Why must it be redone?",
       "recorded": "Recorded",
       "seen": "Seen",
@@ -420,7 +415,6 @@
       "crops": "Approving never changes the recorded crop.",
       "approvedToast": "Report approved",
       "rejectedToast": "Report rejected",
-      "deletedToast": "Report deleted",
       "notFound": "This report isn’t there any more.",
       "ready": {
         "dark": "Too dark",
@@ -432,7 +426,9 @@
         "unclear": "The photos aren’t clear. Please hold the phone still and come closer.",
         "place": "The photos show another place. Please go to the blue square."
       },
-      "squareOf": "{{farm}} · Square {{n}}"
+      "squareOf": "{{farm}} · Square {{n}}",
+      "empty": "No report is waiting for review.",
+      "arrived": "Arrived {{when}}, when the signal came back"
     },
     "sensors": {
       "title": "Sensor boxes",
@@ -452,10 +448,8 @@
       "newKeyConfirm": "The old key stops working at once. Continue?",
       "working": "Working",
       "notSending": "Not sending",
-      "off": "Turned off",
+      "off": "Switched off",
       "rename": "Rename",
-      "delete": "Delete",
-      "deleteConfirm": "Delete {{name}} and everything it sent? This can't be undone.",
       "chooseParcel": "Which parcel?"
     },
     "username": "Username",
@@ -480,10 +474,7 @@
       "made_other": "{{count}} reports asked.",
       "photos_one": "{{count}} photo",
       "photos_other": "{{count}} photos",
-      "cancel": "Cancel request",
-      "cancelConfirm": "Cancel the report asked on {{parcel}}?",
-      "delete": "Delete request",
-      "deleteConfirm": "Delete the request on {{parcel}} with its reports and photos? This can't be undone.",
+      "cancel": "Cancel the request",
       "noSquares": "This parcel has no satellite picture yet. Its squares appear after the first one.",
       "tapParcel": "Tap a parcel to choose its squares.",
       "tapSquares": "Tap every square to visit",
@@ -499,7 +490,22 @@
       "remove": "Leave out {{name}}",
       "askFor": "Ask for reports",
       "chosen_zero": "No square chosen yet",
-      "asked": "Grey: already asked"
+      "asked": "Grey: already asked",
+      "state": {
+        "waiting": "Waiting",
+        "pending": "Sent",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled"
+      },
+      "noneBody": "Open an Inspector under People and tap “Ask for reports”.",
+      "older": "Older reports, sent without a request",
+      "notFound": "This request isn’t there any more.",
+      "cancelTitle": "Cancel this request?",
+      "cancelBody": "{{name}} sees “Cancelled by the Admin”. It stays in your list.",
+      "photosNeeded": "Photos",
+      "photosHint": "You can change this until a report is sent.",
+      "sent": "What was sent"
     },
     "save": "Save",
     "saved": "Saved.",
@@ -510,12 +516,6 @@
       "parcelsHint": "Tap a parcel to change its name or crop. Its border comes from the KML file.",
       "parcelName": "Parcel name",
       "parcelNameTaken": "Another parcel in this farm already has this name.",
-      "delete": "Delete farm",
-      "deleteHint": "Deletes the farm with its parcels, results, reports and sensor boxes. Use it to upload a corrected KML file again.",
-      "deleteConfirm_one": "Delete {{name}} and its {{count}} parcel? Everything on it is deleted. This can't be undone.",
-      "deleteConfirm_other": "Delete {{name}} and its {{count}} parcels? Everything on it is deleted. This can't be undone.",
-      "deleting": "Deleting…",
-      "deleteFailed": "The farm couldn't be fully deleted. Check the internet and try again.",
       "pictures": "Satellite pictures",
       "picturesHint": "The cloud checks for new pictures every day by itself. Weeks with clouds are skipped.",
       "picturesGet": "Check for new pictures",
@@ -536,7 +536,76 @@
     "copy": "Copy {{what}}",
     "copied": "Copied",
     "key": "Key",
-    "done": "Done"
+    "done": "Done",
+    "reports": {
+      "check": "To check",
+      "requests": "All requests",
+      "suggestions": "Suggestions"
+    },
+    "crop": {
+      "ask": "Change the crop to {{crop}}?",
+      "askApproved": "Approved. Change the crop to {{crop}} too?",
+      "body": "The records say: {{crop}}. A new crop changes the newest result of the whole parcel.",
+      "change": "Change to {{crop}}",
+      "notNow": "Not now, keep {{crop}}",
+      "which": "Two crops were seen. Which one is the parcel’s?",
+      "one": "A parcel has one crop.",
+      "pick": "Choose one",
+      "noneTitle": "Set this parcel to “No crop”?",
+      "noneBody": "Health results and alerts stop until a crop is recorded again.",
+      "setNone": "Set to “No crop”",
+      "keep": "Keep the crop",
+      "update": "Update the crop",
+      "now": "The crop is now {{crop}}. The newest result was worked out again.",
+      "next": "The crop is now {{crop}}. It counts from the next picture.",
+      "changed": "Crop: {{from}} → {{to}}",
+      "changedBy": "Changed by {{name}}, {{when}}.",
+      "undo": "Undo, back to {{crop}}",
+      "cannotUndo": "The crop was changed again after this. It is now {{crop}}, so this can’t be undone here."
+    },
+    "archive": {
+      "open": "Archive this farm",
+      "title": "Archive {{name}}?",
+      "people_zero": "Nobody else sees it",
+      "people_one": "{{count}} person can’t see it any more",
+      "people_other": "{{count}} people can’t see it any more",
+      "reports_zero": "It has no reports",
+      "reports_one": "{{count}} report is kept",
+      "reports_other": "{{count}} reports are kept",
+      "requests_one": "{{count}} open request is cancelled",
+      "requests_other": "{{count}} open requests are cancelled",
+      "canReturn": "You can bring it back later.",
+      "yes": "Archive the farm",
+      "done": "Farm archived",
+      "list": "Archived farms",
+      "since": "Archived {{date}}",
+      "keeps_zero": "It gets no new pictures. Its parcels and access are kept.",
+      "keeps_one": "It gets no new pictures. Its parcels, access and {{count}} report are kept.",
+      "keeps_other": "It gets no new pictures. Its parcels, access and {{count}} reports are kept.",
+      "nameUsed": "Another farm uses its name now",
+      "nameUsedBody": "Give this one a new name to bring it back.",
+      "newName": "New name",
+      "bringBack": "Bring the farm back",
+      "back": "The farm is back"
+    },
+    "problem": {
+      "too_small": "Too small: no 10 × 10 m square fits inside its border",
+      "clouds": "Under clouds: no clear picture yet",
+      "waiting": "Waits for its first picture",
+      "silent": "The picture worker doesn’t answer",
+      "silentBody": "No answer for 10 minutes. It tries again by itself."
+    },
+    "take": {
+      "title_one": "{{name}} has {{count}} open request here",
+      "title_other": "{{name}} has {{count}} open requests here",
+      "what": "What should happen to them?",
+      "give": "Give them to {{name}}",
+      "hasFarm": "Has this farm too",
+      "cancel_one": "Cancel it",
+      "cancel_other": "Cancel them",
+      "yes": "Take {{what}} away",
+      "changed": "New requests arrived in the meantime. Try again."
+    }
   },
   "farms": {
     "feddan": "{{n}} feddan",
@@ -629,7 +698,13 @@
       "farms_one": "{{count}} farm",
       "farms_other": "{{count}} farms",
       "people_one": "{{count}} person",
-      "people_other": "{{count}} people"
+      "people_other": "{{count}} people",
+      "requests_zero": "No requests yet",
+      "requests_one": "{{count}} request",
+      "requests_other": "{{count}} requests",
+      "suggestions_zero": "No new suggestions",
+      "suggestions_one": "{{count}} suggestion",
+      "suggestions_other": "{{count}} suggestions"
     },
     "welcome": "Welcome",
     "loading": "One moment…"
@@ -679,5 +754,29 @@
     "pictures": "{{name}}: pictures failed",
     "picturesBody": "The satellite job stopped. It tries again tonight.",
     "openFarm": "Open the farm"
+  },
+  "suggest": {
+    "squares_one": "{{count}} square",
+    "squares_other": "{{count}} squares",
+    "noneWaiting": "No suggestions",
+    "noneWaitingBody": "When a moderator suggests a visit, you see it here.",
+    "accept": "Accept",
+    "decline": "Decline",
+    "whyNot": "Why not?",
+    "whyNotLabel": "Reason, {{name}} sees it",
+    "sendDecline": "Decline the suggestion",
+    "declinedToast": "Suggestion declined",
+    "acceptTitle": "Accept the suggestion",
+    "from": "From {{name}}",
+    "answered": "Already answered",
+    "answeredBody": "Another Admin answered this suggestion.",
+    "nobody": "No Inspector has this farm",
+    "nobodyBody": "Give {{farm}} to an Inspector first.",
+    "openRequests_zero": "No open requests",
+    "openRequests_one": "{{count}} open request",
+    "openRequests_other": "{{count}} open requests",
+    "photosEach": "Photos in each square",
+    "acceptAndAsk_one": "Accept and ask for {{count}} report",
+    "acceptAndAsk_other": "Accept and ask for {{count}} reports"
   }
 }

@@ -92,9 +92,8 @@ export function connect(copy, Refused) {
         const { place } = await ask("POST", `/requests/${request}/place`, { lat, lng, accuracy });
         return place && { ok: place.ok, distance: place.distance };
       },
-      // The backend chooses the place. With a path: is there any way to choose it?
-      uploadPhoto: async (bytes, path) => (await ask(path ? "PUT" : "POST", path ? `/photos/${path}` : "/photos", new Uint8Array(bytes))).path,
-      sendReport: async ({ request, at: [lat, lng], crop, secondCrop = null, note = "", photos }) => ask("POST", `/requests/${request}/report`, { lat, lng, accuracy: 5, crop, secondCrop, note, photos }),
+      uploadPhoto: async (request, bytes, number = crypto.randomUUID()) => (await ask("PUT", `/requests/${request}/photos/${number}`, new Uint8Array(bytes))).path,
+      sendReport: async ({ request, at: [lat, lng], crop, secondCrop = null, note = "", photos, number = crypto.randomUUID() }) => ask("POST", `/requests/${request}/report`, { number, lat, lng, accuracy: 5, crop, secondCrop, note, photos }),
       reports: async () =>
         (await get("/reports")).reports.map((r) => ({ id: r.id, request: r.requestId, parcel: r.parcelId, inspector: r.inspectorId, review: r.review, reason: r.reviewNote, crop: r.cropId, note: r.note, photos: r.photoPaths })),
       photo: async (path) => (await get(`/photos/${path}`)).byteLength,
@@ -106,7 +105,10 @@ export function connect(copy, Refused) {
       newPassword: async (id) => ask("POST", `/admin/people/${id}/password`),
       setActive: async (id, active) => ask("PATCH", `/admin/people/${id}`, { active }),
       give: async (who, farm, parcel = null) => (await ask("POST", `/admin/people/${who}/access`, { farm, parcels: parcel && [parcel] })).ids[0],
-      takeAway: async (id) => ask("DELETE", `/admin/access/${id}`),
+      takeAway: async (id, requests) => ask("DELETE", `/admin/access/${id}`, { requests }),
+      choosePassword: async (password, current) => ask("POST", "/me/password", { password, current }),
+      change: async (what) => ask("PATCH", "/me", what),
+      send: ask,
       renameFarm: async (id, name) => ask("PATCH", `/admin/farms/${id}`, { name }),
       changeCrop: async (parcel, crop) => ask("PATCH", `/admin/parcels/${parcel}`, { crop }),
       nameInEnglish: async (kind, id, nameEn) => ask("PATCH", `/admin/${kind}/${id}`, { nameEn }),

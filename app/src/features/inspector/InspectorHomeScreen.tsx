@@ -42,7 +42,7 @@ export function InspectorHomeScreen() {
       ) : (
         <>
           <Part title={t("inspect.toDo")} requests={toDo} numbers={numbers} />
-          <Part title={t("inspect.sentList")} requests={sent} numbers={numbers} />
+          <Part title={t("inspect.doneList")} requests={sent} numbers={numbers} />
         </>
       )}
     </RolePage>
@@ -84,7 +84,7 @@ function Part({ title, requests, numbers }: { title: string; requests: ReportReq
               .filter(Boolean)
               .join(" · ")}
             lead={
-              r.status === "rejected" ? <Lead icon="redo" tone="danger" size={48} /> : r.status === "waiting" ? <Lead icon="notFound" size={48} /> : <Lead icon="report" tone="plain" size={48} />
+              r.status === "rejected" ? <Lead icon="redo" tone="danger" size={48} /> : r.status === "waiting" ? <Lead icon="notFound" size={48} /> : <Lead icon={r.status === "cancelled" ? "close" : "report"} tone="plain" size={48} />
             }
             labels={<StatusLabel status={r.status} />}
             onPress={() => router.push({ pathname: "/inspect/[id]", params: { id: r.id } })}

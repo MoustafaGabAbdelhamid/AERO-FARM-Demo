@@ -29,7 +29,9 @@ export function pictureType(bytes: Uint8Array): string | null {
 export async function saveFile(kind: "photo" | "kml", path: string, bytes: Uint8Array, type: string, person: string): Promise<void> {
   const place = placeOf(kind, path);
   await mkdir(dirname(place), { recursive: true });
-  await writeFile(place, bytes, { flag: "wx" }); // never over another file
+  // Never over another file. One that is there without its line in the list is left from a try that broke off.
+  const [known] = await owner("select 1 from private.files where path = $1", [path]);
+  await writeFile(place, bytes, { flag: known ? "wx" : "w" });
   try {
     await owner("insert into private.files (path, kind, owner_id, bytes, type) values ($1, $2, $3, $4, $5)", [path, kind, person, bytes.length, type]);
   } catch (e) {
@@ -43,6 +45,11 @@ export async function readPhoto(path: string): Promise<{ bytes: Uint8Array<Array
   if (!file) return null;
   const bytes = await readFile(placeOf("photo", path)).catch(() => null);
   return bytes && { bytes: new Uint8Array(bytes), type: file.type };
+}
+
+export async function readKml(path: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const bytes = await readFile(placeOf("kml", path)).catch(() => null);
+  return bytes && new Uint8Array(bytes);
 }
 
 export async function removeFiles(kind: "photo" | "kml", paths: string[]): Promise<void> {

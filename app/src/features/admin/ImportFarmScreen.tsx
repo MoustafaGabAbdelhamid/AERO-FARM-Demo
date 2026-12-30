@@ -30,6 +30,8 @@ import { shown } from "@/lib/names";
 import { adminRepo } from "./adminRepo";
 import { parseKml, type KmlParcel } from "./kml";
 
+const MOST_PARCELS = 300; // in one file
+
 // Other words people write for a crop in a KML file (English names come from the database).
 const SYNONYMS: Record<string, string[]> = {
   maize: ["corn", "ذرة"],
@@ -72,6 +74,8 @@ export function ImportFarmScreen() {
   const [farmName, setFarmName] = useState("");
   const [governorateId, setGovernorateId] = useState<number | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [tooSmall, setTooSmall] = useState<string[]>([]);
+  const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -94,7 +98,12 @@ export function ImportFarmScreen() {
         setFileError(t("admin.import.noShapes"));
         return;
       }
+      if (parsed.parcels.length > MOST_PARCELS) {
+        setFileError(t("admin.import.tooMany", { count: parsed.parcels.length, most: MOST_PARCELS }));
+        return;
+      }
       setKmlText(text);
+      setTooSmall([]);
       setFileName(asset.name);
       setSkipped(parsed.skipped);
       // Each parcel gets the crop its file names; the rest the admin picks one by one.
@@ -117,7 +126,24 @@ export function ImportFarmScreen() {
   const names = parcels.map((p) => p.name.trim());
   const namesOk = names.every((n) => n.length > 0) && new Set(names).size === names.length;
   const cropsOk = parcels.every((p) => p.cropId !== null);
-  const ready = [!!kmlText && parcels.length > 0 && farmName.trim().length > 0 && governorateId !== null, true, namesOk && cropsOk && !saving][step - 1];
+  const ready = [!!kmlText && parcels.length > 0 && farmName.trim().length > 0 && governorateId !== null && !checking, true, namesOk && cropsOk && !saving][step - 1];
+
+  /** The backend tries the shapes first: one that can't hold a single square is named and left out. */
+  const checkShapes = async () => {
+    setChecking(true);
+    setFileError(null);
+    try {
+      const bad = await adminRepo.checkShapes(parcels);
+      if (bad.length === parcels.length) return setFileError(t("admin.import.allTooSmall"));
+      setTooSmall((earlier) => [...earlier, ...bad.map((i) => parcels[i].name)]);
+      setParcels((list) => list.filter((_, i) => !bad.includes(i)));
+      setStep(2);
+    } catch (e) {
+      setFileError(t(errorCode(e) === "bad_shape" ? "admin.import.tooBig" : "admin.import.failed"));
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const save = async () => {
     if (!kmlText || governorateId === null) return;
@@ -191,6 +217,9 @@ export function ImportFarmScreen() {
             <View style={{ height: 380, borderRadius: radius.card, overflow: "hidden" }}>
               <FarmMap parcels={parcels.flatMap((p, i) => ringsOf(p).map((boundary, k) => ({ id: `${i}-${k}`, name: p.name, boundary, status: "noData" as const, outlineOnly: true })))} />
             </View>
+            {tooSmall.length > 0 ? (
+              <Banner tone="warning" title={t("admin.import.cantAdd", { count: tooSmall.length })} body={tooSmall.map((name) => t("admin.import.tooSmall", { name: shown(name) })).join("\n")} />
+            ) : null}
             <AppText variant="secondary">{t("admin.import.bordersHint")}</AppText>
           </>
         ) : (
@@ -222,7 +251,7 @@ export function ImportFarmScreen() {
             {step > 1 ? <Button label={t("common.goBack")} kind="secondary" onPress={() => setStep(step - 1)} /> : null}
             <Button
               label={t(step === 1 ? "admin.import.nextBorders" : step === 2 ? "admin.import.nextCrops" : "admin.import.save")}
-              onPress={() => (step < 3 ? setStep(step + 1) : void save())}
+              onPress={() => (step === 1 ? void checkShapes() : step === 2 ? setStep(3) : void save())}
               disabled={!ready}
             />
           </>

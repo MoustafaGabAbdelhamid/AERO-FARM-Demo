@@ -1,5 +1,5 @@
 // Admin: one farm: its map, its satellite pictures, its parcels (tap one to change its name or crop), its
-// name, and deleting it, for example to upload a corrected KML file again.
+// name, and archiving it. An archived farm keeps everything, is seen only by the admin, and can come back.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -10,11 +10,11 @@ import { AppText } from "@/components/AppText";
 import { Button, ButtonRow } from "@/components/Button";
 import { EnglishNameField, TextField } from "@/components/Form";
 import { FormScroll } from "@/components/FormScroll";
-import { Banner } from "@/components/Label";
+import { Banner, Tag } from "@/components/Label";
 import { Card, Lead, List, ListRow } from "@/components/List";
 import { LoadingScreen } from "@/components/Motion";
 import { ParcelPicture } from "@/components/ParcelPicture";
-import { askFirst, Sheet, showToast } from "@/components/Popup";
+import { askFirst, Sheet, showToast, tell } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, space } from "@/constants/theme";
 import { toCrop } from "@/features/fields/fieldsRepo";
@@ -35,8 +35,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
   const fields = (useFields().data ?? []).filter((f) => f.farmId === id);
   const farm = farms.data?.find((f) => f.id === id);
   const [naming, setNaming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const problems = useQuery({ queryKey: ["admin", "problems", id], queryFn: () => adminRepo.problems(id), enabled: !!farm && !farm.archivedAt, refetchInterval: 60_000 }).data;
 
   if (farms.isPending) return <LoadingScreen map />;
   if (farms.isError)
@@ -47,28 +46,30 @@ export function AdminFarmScreen({ id }: { id: string }) {
     await queryClient.invalidateQueries({ queryKey: ["admin"] });
     await queryClient.invalidateQueries({ queryKey: ["fields"] });
   };
-  const remove = () =>
+  const archive = async () => {
+    const info = await adminRepo.archiveInfo(id).catch(() => null);
+    if (!info) return tell({ tone: "danger", icon: "critical", title: t("admin.person.failed") });
+    const kept = [t("admin.archive.people", { count: info.people }), t("admin.archive.reports", { count: info.reports }), ...(info.openRequests > 0 ? [t("admin.archive.requests", { count: info.openRequests })] : [])];
     askFirst({
-      tone: "danger",
-      icon: "remove",
-      title: t("admin.farm.delete"),
-      body: t("admin.farm.deleteConfirm", { name: farm.name, count: farm.parcelCount }),
-      yes: t("admin.farm.delete"),
+      tone: "warning",
+      icon: "archive",
+      title: t("admin.archive.title", { name: shown(farm.name) }),
+      body: `${kept.map((line) => `• ${line}`).join("\n")}\n\n${t("admin.archive.canReturn")}`,
+      yes: t("admin.archive.yes"),
       onYes: () =>
-        void (async () => {
-          setFailed(false);
-          setDeleting(true);
-          try {
-            await adminRepo.deleteFarm(id);
-            await refresh();
+        void adminRepo.archiveFarm(id).then(
+          async () => {
+            showToast({ text: t("admin.archive.done") });
             if (router.canGoBack()) router.back();
             else router.replace("/farms");
-          } catch {
-            setDeleting(false);
-            setFailed(true);
-          }
-        })(),
+            await refresh();
+            for (const key of ["requests", "inspections"]) await queryClient.invalidateQueries({ queryKey: [key] });
+          },
+          () => tell({ tone: "danger", icon: "critical", title: t("admin.person.failed") }),
+        ),
     });
+  };
+  if (farm.archivedAt) return <Archived farm={farm} onBack={refresh} />;
 
   const list = (parcels.data ?? []).filter((p) => p.farmId === id).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
@@ -93,7 +94,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
           </View>
           <Button label={t("admin.farm.editName")} icon="manage" kind="soft" small inline onPress={() => setNaming(true)} />
 
-          <Pictures farmId={id} disabled={deleting} />
+          <Pictures farmId={id} silent={!!problems?.silent} />
 
           <View style={{ gap: space.md }}>
             <AppText variant="section" accessibilityRole="header">
@@ -104,11 +105,13 @@ export function AdminFarmScreen({ id }: { id: string }) {
               {list.map((p) => {
                 const crop = toCrop(p.cropEn);
                 const field = fields.find((f) => f.id === p.id);
+                const why = problems?.parcels.find((x) => x.id === p.id)?.why;
                 return (
                   <ListRow
                     key={p.id}
                     title={p.name}
                     sub={`${p.cropEn ? t(`crop.${crop}`, { defaultValue: p.cropEn }) : t("crop.none")} · ${t("admin.farms.feddan", { value: p.areaFeddan.toFixed(1) })}`}
+                    labels={why ? <Tag text={t(`admin.problem.${why}`)} tone={why === "too_small" ? "danger" : "plain"} icon={why === "clouds" ? "noData" : "info"} /> : undefined}
                     lead={field ? <ParcelPicture field={field} size={48} plain /> : <Lead icon="fields" tone="plain" size={48} />}
                     onPress={() => router.push({ pathname: "/admin/parcel", params: { id: p.id } })}
                   />
@@ -117,18 +120,52 @@ export function AdminFarmScreen({ id }: { id: string }) {
             </List>
           </View>
 
-          {failed ? <Banner tone="danger" title={t("admin.farm.deleteFailed")} /> : null}
-          <View style={{ gap: space.sm }}>
-            {deleting ? (
-              <Working text={t("admin.farm.deleting")} />
-            ) : (
-              <Button label={t("admin.farm.delete")} icon="remove" kind="dangerQuiet" small inline onPress={remove} />
-            )}
-            <AppText variant="caption">{t("admin.farm.deleteHint")}</AppText>
-          </View>
+          <Button label={t("admin.archive.open")} icon="archive" kind="dangerQuiet" small inline onPress={() => void archive()} />
         </View>
       </FormScroll>
       {naming ? <NameSheet farm={farm} onClose={() => setNaming(false)} onSaved={refresh} /> : null}
+    </View>
+  );
+}
+
+/** An archived farm: kept as it was, seen only by the admin. It can come back, with a new name if its own is used now. */
+function Archived({ farm, onBack }: { farm: FarmRow; onBack: () => Promise<void> }) {
+  const { t, i18n } = useTranslation();
+  const info = useQuery({ queryKey: ["admin", "archiveInfo", farm.id], queryFn: () => adminRepo.archiveInfo(farm.id) });
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const taken = info.data?.nameTaken ?? false;
+  const bringBack = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await adminRepo.restoreFarm(farm.id, taken ? name : undefined);
+      showToast({ text: t("admin.archive.back") });
+      await onBack();
+    } catch (e) {
+      setError(errorCode(e) === "exists" ? t("admin.farm.nameTaken") : t("admin.person.failed"));
+      await info.refetch();
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.page }}>
+      <Stack.Screen options={{ title: shown(farm.name) }} />
+      <FormScroll contentContainerStyle={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg }}>
+        <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26 }}>
+          {farm.name}
+        </AppText>
+        <Banner tone="plain" icon="archive" title={t("admin.archive.since", { date: shortDate((farm.archivedAt ?? "").slice(0, 10), 0, i18n.language) })} body={t("admin.archive.keeps", { count: info.data?.reports ?? 0 })} />
+        {taken ? (
+          <>
+            <Banner tone="warning" title={t("admin.archive.nameUsed")} body={t("admin.archive.nameUsedBody")} />
+            <TextField label={t("admin.archive.newName")} value={name} onChangeText={setName} maxLength={80} />
+          </>
+        ) : null}
+        {error ? <Banner tone="danger" title={error} /> : null}
+        <Button label={t("admin.archive.bringBack")} onPress={() => void bringBack()} disabled={busy || info.isPending || (taken && name.trim().length < 2)} inline />
+      </FormScroll>
     </View>
   );
 }
@@ -143,7 +180,7 @@ const Working = ({ text }: { text: string }) => (
 );
 
 /** The satellite pictures: the backend gets them by itself; the admin can ask for a check now. */
-function Pictures({ farmId, disabled }: { farmId: string; disabled: boolean }) {
+function Pictures({ farmId, silent }: { farmId: string; silent: boolean }) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [failed, setFailed] = useState(false);
@@ -176,6 +213,7 @@ function Pictures({ farmId, disabled }: { farmId: string; disabled: boolean }) {
         {t("admin.farm.pictures")}
       </AppText>
       <AppText variant="secondary">{t("admin.farm.picturesHint")}</AppText>
+      {silent ? <Banner tone="warning" title={t("admin.problem.silent")} body={t("admin.problem.silentBody")} /> : null}
       {reading && job.data ? (
         <Working text={job.data.total > 0 ? t("admin.farm.picturesReading", { done: Math.min(job.data.done + 1, job.data.total), total: job.data.total }) : t("admin.farm.picturesWaiting")} />
       ) : (
@@ -191,7 +229,7 @@ function Pictures({ farmId, disabled }: { farmId: string; disabled: boolean }) {
           ) : null}
           {failed ? <Banner tone="danger" title={t("admin.farm.picturesFailed")} /> : null}
           <ButtonRow>
-            <Button label={t("admin.farm.picturesGet")} icon="refresh" kind="secondary" small onPress={() => void ask()} disabled={disabled} />
+            <Button label={t("admin.farm.picturesGet")} icon="refresh" kind="secondary" small onPress={() => void ask()} />
           </ButtonRow>
         </>
       )}

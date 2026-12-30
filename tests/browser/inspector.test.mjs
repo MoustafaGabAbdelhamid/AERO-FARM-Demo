@@ -31,8 +31,8 @@ test("the list has what to do first, and what was sent below", async () => {
   const place = (words) => text.indexOf(words);
   assert.ok(place("Rejected: redo it") > place("To do"));
   assert.ok(place("Rejected: redo it") < place("New request"));
-  assert.ok(place("Sent") > place("New request"));
-  assert.ok(place("Approved") > place("Sent"));
+  assert.ok(place("Earlier") > place("New request"));
+  assert.ok(place("Approved") > place("Earlier"));
 });
 
 test("an inspector reads no result of the model and no recorded crop", async () => {

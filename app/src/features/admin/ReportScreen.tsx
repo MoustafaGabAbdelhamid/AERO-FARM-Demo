@@ -17,7 +17,7 @@ import { Banner } from "@/components/Label";
 import { Card } from "@/components/List";
 import { LoadingScreen } from "@/components/Motion";
 import { Photo } from "@/components/Photo";
-import { askFirst, Sheet, showToast } from "@/components/Popup";
+import { Sheet, showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
 import { NEEDS_REPORT } from "@/constants/labels";
 import { colors, fonts, mapStyle, radius, space } from "@/constants/theme";
@@ -30,6 +30,7 @@ import { squareNumbers } from "@/features/inspector/requestStyle";
 import { StatusLabel } from "@/features/inspector/StatusLabel";
 import { dayAndTime } from "@/lib/dates";
 import { shown } from "@/lib/names";
+import { CropAfter, CropQuestion } from "./CropQuestion";
 import { otherCrop, useReports } from "./reports";
 
 const READY = ["dark", "unclear", "place"] as const; // the usual reasons to reject
@@ -64,34 +65,37 @@ function Report({ report }: { report: Inspection }) {
   const different = otherCrop(report, field, crops);
   const waits = !report.review && !!report.requestId;
   const seenIds = [report.cropId ?? NOTHING_PLANTED, ...(report.secondCropId === null ? [] : [report.secondCropId])];
+  const late = Date.parse(report.receivedAt) - Date.parse(report.photoDate) > 15 * 60_000; // it waited on the phone for a signal
   const distance = Math.round(report.distanceM ?? 0);
   const place = report.forSquare ? (distance >= 1 ? "nearSquare" : "insideSquare") : distance >= 1 ? "nearEdge" : "inside";
 
-  /** Does it, says so, and goes back to the list. */
-  const finish = async (work: () => Promise<void>, done: string) => {
+  const [asking, setAsking] = useState<"approved" | "later" | null>(null); // the question about the crop
+
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["inspections"] });
+    await queryClient.invalidateQueries({ queryKey: ["requests"] });
+  };
+  /** Saves the answer and says so. Then back to the list, or first the question about the crop. */
+  const answer = async (approve: boolean) => {
     setBusy(true);
     setFailed(false);
     try {
-      await work();
-      showToast({ text: done });
-      if (router.canGoBack()) router.back();
-      else router.replace("/reports");
-      await queryClient.invalidateQueries({ queryKey: ["inspections"] });
-      await queryClient.invalidateQueries({ queryKey: ["requests"] });
+      await inspectionsRepo.review(report.id, approve, approve ? undefined : reason);
     } catch {
       setFailed(true);
       setBusy(false);
+      return;
     }
+    if (approve && different && field) {
+      setAsking("approved");
+      setBusy(false);
+    } else {
+      showToast({ text: t(approve ? "admin.photos.approvedToast" : "admin.photos.rejectedToast") });
+      if (router.canGoBack()) router.back();
+      else router.replace("/reports");
+    }
+    await refresh();
   };
-  const remove = () =>
-    askFirst({
-      tone: "danger",
-      icon: "remove",
-      title: t("admin.photos.delete"),
-      body: t("admin.photos.deleteConfirm", { parcel: report.parcelName }),
-      yes: t("admin.photos.delete"),
-      onYes: () => void finish(() => (report.requestId ? inspectionsRepo.deleteRequest(report.requestId) : inspectionsRepo.deleteOldReport(report)), t("admin.photos.deletedToast")),
-    });
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.page }}>
@@ -99,7 +103,7 @@ function Report({ report }: { report: Inspection }) {
       <ScrollView contentContainerStyle={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
         <View style={{ gap: space.sm }}>
           <AppText variant="secondary">{number ? t("admin.photos.squareOf", { farm: report.farmName, n: number }) : report.farmName}</AppText>
-          {waits || !report.requestId ? null : <StatusLabel status={report.review ?? "pending"} />}
+          {waits || !report.requestId ? null : <StatusLabel status={report.review ?? "pending"} forAdmin />}
           {report.review === "rejected" && report.reviewNote ? <AppText variant="body" raw>{t("admin.photos.rejectedBecause", { reason: report.reviewNote })}</AppText> : null}
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
@@ -112,11 +116,16 @@ function Report({ report }: { report: Inspection }) {
           <CropBox title={t("admin.photos.recorded")} crops={field ? [{ crop: field.crop, name: t(`crop.${field.crop}`) }] : []} />
           <CropBox title={t("admin.photos.seen")} attention={different} crops={seenIds.map((c) => ({ crop: crops.find((x) => x.id === c)?.crop ?? "none", name: nameOf(crops, c) }))} />
         </View>
+        {report.review === "approved" && report.requestId && field ? <CropAfter report={report} field={field} different={different} onAsk={() => setAsking("later")} /> : null}
         {report.isMixed ? <AppText variant="secondary">{t("admin.photos.mixed")}</AppText> : null}
 
         <Card>
           {report.inspectorName ? <Fact icon="account" text={report.inspectorName} /> : null}
-          <Fact icon="oldData" text={t("admin.photos.made", { when: dayAndTime(report.photoDate, i18n.language) })} />
+          <Fact
+            icon="oldData"
+            text={t("admin.photos.made", { when: dayAndTime(report.photoDate, i18n.language) })}
+            more={late ? t("admin.photos.arrived", { when: dayAndTime(report.receivedAt, i18n.language) }) : undefined}
+          />
           <Fact icon="gps" text={t(`admin.photos.place.${place}`, { m: distance })} more={t("admin.photos.gps", { acc: Math.round(report.gpsAccuracyM) })} />
           {report.note ? <Fact icon="note" text={report.note} written /> : null}
         </Card>
@@ -135,15 +144,14 @@ function Report({ report }: { report: Inspection }) {
             />
           </View>
         ) : null}
-        <AppText variant="caption">{t("admin.photos.crops")}</AppText>
-        <Button label={t("admin.photos.delete")} icon="remove" kind="dangerQuiet" small inline onPress={remove} disabled={busy} />
+        {waits ? <AppText variant="caption">{t("admin.photos.crops")}</AppText> : null}
         {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
       </ScrollView>
 
       {waits ? (
         <BottomBar>
           <Button label={t("admin.photos.reject")} kind="dangerQuiet" onPress={() => setRejecting(true)} disabled={busy} />
-          <Button label={t("admin.photos.approve")} icon="gotIt" onPress={() => void finish(() => inspectionsRepo.review(report.id, true), t("admin.photos.approvedToast"))} disabled={busy} />
+          <Button label={t("admin.photos.approve")} icon="gotIt" onPress={() => void answer(true)} disabled={busy} />
         </BottomBar>
       ) : null}
 
@@ -163,7 +171,7 @@ function Report({ report }: { report: Inspection }) {
             kind="danger"
             onPress={() => {
               setRejecting(false);
-              void finish(() => inspectionsRepo.review(report.id, false, reason), t("admin.photos.rejectedToast"));
+              void answer(false);
             }}
           />
         </ButtonRow>
@@ -171,6 +179,7 @@ function Report({ report }: { report: Inspection }) {
           <Button label={t("common.goBack")} kind="quiet" onPress={() => setRejecting(false)} />
         </ButtonRow>
       </Sheet>
+      {asking && field ? <CropQuestion report={report} field={field} justApproved={asking === "approved"} onClose={() => setAsking(null)} /> : null}
     </View>
   );
 }

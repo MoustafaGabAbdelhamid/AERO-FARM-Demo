@@ -49,7 +49,7 @@ export function AdminHomeScreen() {
       <View style={{ gap: space.md }}>
         <Tile icon="report" value={waiting.data?.length} label={t("admin.dashboard.toCheck")} attention={!!waiting.data?.length} href="/reports" />
         <View style={{ flexDirection: "row", gap: space.md }}>
-          <Tile icon="fields" value={farms.data?.length} label={t("admin.dashboard.farms")} href="/farms" />
+          <Tile icon="fields" value={farms.data?.filter((f) => !f.archivedAt).length} label={t("admin.dashboard.farms")} href="/farms" />
           <Tile icon="people" value={managed?.length} label={t("admin.dashboard.people")} href="/people" />
         </View>
       </View>

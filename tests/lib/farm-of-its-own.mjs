@@ -22,7 +22,9 @@ export async function farmOfItsOwn({ parcels = 1, owners = 1 } = {}) {
     const username = `t.${crypto.randomUUID().slice(0, 8)}`;
     const made = await admin.addPerson({ fullName: `${role} for a test`, role, username });
     await admin.give(made.profileId, farm, parcel);
-    return login(username, made.password);
+    const me = await login(username, made.password);
+    await me.choosePassword("their-own-choice");
+    return Object.assign(me, { username });
   };
   return {
     id: farm,

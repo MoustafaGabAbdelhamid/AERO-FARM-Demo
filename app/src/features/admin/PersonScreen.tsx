@@ -1,8 +1,8 @@
 // Admin: one person: name and phone, their parcels (give several at once, or remove), the reports asked
-// (inspectors), a new password, on or off, and delete. Farm owners get single parcels; moderators and
+// (inspectors), a new password, and on or off. Farm owners get single parcels; moderators and
 // inspectors can also get a whole farm. The role and username can't change: the username is their login.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Stack, useRouter } from "expo-router";
+import { Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -12,7 +12,7 @@ import { Button, ButtonRow, IconButton } from "@/components/Button";
 import { CheckChips, EnglishNameField, SwitchRow, TextField } from "@/components/Form";
 import { FormScroll } from "@/components/FormScroll";
 import { Banner } from "@/components/Label";
-import { Card, Lead, List, ListRow } from "@/components/List";
+import { Card, ChoiceMark, Lead, List, ListRow } from "@/components/List";
 import { LoadingScreen } from "@/components/Motion";
 import { ParcelPicture } from "@/components/ParcelPicture";
 import { PickField } from "@/components/PickField";
@@ -40,15 +40,15 @@ export function PersonScreen({ id }: { id: string }) {
 function PersonPage({ person }: { person: Person }) {
   const { t } = useTranslation();
   const { id } = person;
-  const router = useRouter();
   const queryClient = useQueryClient();
   const { profile: me } = useAuth();
-  const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms }).data ?? [];
+  const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms }).data?.filter((f) => !f.archivedAt) ?? [];
   const parcels = useQuery({ queryKey: ["admin", "parcels"], queryFn: adminRepo.parcels }).data ?? [];
-  const given = useQuery({ queryKey: ["admin", "assignments", id], queryFn: () => adminRepo.assignments(id) }).data ?? [];
+  const given = useQuery({ queryKey: ["admin", "assignments", id], queryFn: () => adminRepo.assignments(id) }).data?.filter((a) => farms.some((f) => f.id === a.farmId)) ?? []; // an archived farm isn't shown
   const fields = useFields().data ?? [];
   const [sheet, setSheet] = useState<"details" | "give" | null>(null);
   const [login, setLogin] = useState<NewLogin | null>(null);
+  const [taking, setTaking] = useState<Taking | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isAdmin = person.role === "admin";
@@ -59,7 +59,7 @@ function PersonPage({ person }: { person: Person }) {
     try {
       await work();
     } catch (e) {
-      setError(e instanceof Error && e.message === "has_history" ? t("admin.person.hasHistory") : t("admin.person.failed"));
+      setError(t(e instanceof Error && e.message === "open_requests" ? "admin.take.changed" : "admin.person.failed"));
     } finally {
       setBusy(false);
     }
@@ -77,32 +77,36 @@ function PersonPage({ person }: { person: Person }) {
       onYes: () => void run(async () => setLogin(await adminRepo.newPassword(id))),
     });
   const takeAway = (a: Assignment, what: string) =>
-    askFirst({
-      tone: "warning",
-      icon: "close",
-      title: t("admin.person.remove"),
-      body: t("admin.person.removeConfirm", { what }),
-      yes: t("admin.person.remove"),
-      onYes: () =>
-        void run(async () => {
-          await adminRepo.unassign(a.id);
-          await refreshGiven();
-        }),
+    void run(async () => {
+      // An inspector may have open requests there: they need an answer first.
+      const { open, others } = person.role === "inspector" ? await adminRepo.openRequestsOf(a.id) : { open: 0, others: [] };
+      if (open > 0) return setTaking({ access: a, what, open, others });
+      askFirst({
+        tone: "warning",
+        icon: "close",
+        title: t("admin.person.remove"),
+        body: t("admin.person.removeConfirm", { what }),
+        yes: t("admin.person.remove"),
+        onYes: () =>
+          void run(async () => {
+            await adminRepo.unassign(a.id);
+            await refreshGiven();
+          }),
+      });
     });
-  const remove = () =>
+  const setActive = (on: boolean) =>
+    void run(async () => {
+      await adminRepo.setActive(id, on);
+      await refreshPeople();
+    });
+  const switchOff = () =>
     askFirst({
       tone: "danger",
-      icon: "remove",
-      title: t("admin.person.delete"),
-      body: t("admin.person.deleteConfirm", { name: person.fullName }),
-      yes: t("admin.person.delete"),
-      onYes: () =>
-        void run(async () => {
-          await adminRepo.deletePerson(id);
-          if (router.canGoBack()) router.back();
-          else router.replace("/people");
-          await refreshPeople();
-        }),
+      icon: "off",
+      title: t("admin.person.offTitle", { name: shown(person.fullName) }),
+      body: t("admin.person.offBody"),
+      yes: t("admin.person.offYes"),
+      onYes: () => setActive(false),
     });
 
   return (
@@ -177,30 +181,34 @@ function PersonPage({ person }: { person: Person }) {
                     <SwitchRow
                       label={t("admin.person.active")}
                       value={person.isActive}
-                      onChange={(on) =>
-                        void run(async () => {
-                          await adminRepo.setActive(id, on);
-                          await refreshPeople();
-                        })
-                      }
+                      onChange={(on) => (on ? setActive(true) : switchOff())}
                     />
                     <AppText variant="caption">{t(person.isActive ? "admin.person.whenOn" : "admin.person.whenOff")}</AppText>
                   </>
                 )}
               </Card>
             </View>
-            {id === me?.id ? null : (
-              <View style={{ gap: space.sm }}>
-                <Button label={t("admin.person.delete")} icon="remove" kind="dangerQuiet" small inline onPress={remove} disabled={busy} />
-                <AppText variant="caption">{t("admin.person.deleteHint")}</AppText>
-              </View>
-            )}
           </>
         )}
       </FormScroll>
 
       {sheet === "details" ? <DetailsSheet person={person} onClose={() => setSheet(null)} onSaved={refreshPeople} /> : null}
       {sheet === "give" ? <GiveSheet person={person} farms={farms} parcels={parcels} given={given} onClose={() => setSheet(null)} onGiven={refreshGiven} /> : null}
+      {taking ? (
+        <TakeSheet
+          name={person.fullName}
+          taking={taking}
+          onClose={() => setTaking(null)}
+          onTake={(requests) => {
+            setTaking(null);
+            void run(async () => {
+              await adminRepo.unassign(taking.access.id, requests);
+              await refreshGiven();
+              await queryClient.invalidateQueries({ queryKey: ["requests"] });
+            });
+          }}
+        />
+      ) : null}
       <SecretSheet
         title={t("admin.person.newPasswordFor", { name: person.fullName })}
         lines={
@@ -213,6 +221,31 @@ function PersonPage({ person }: { person: Person }) {
         onDone={() => setLogin(null)}
       />
     </View>
+  );
+}
+
+type Taking = { access: Assignment; what: string; open: number; others: { id: string; name: string }[] };
+
+/** The inspector has open requests there: give them to somebody else, or cancel them. */
+function TakeSheet({ name, taking, onClose, onTake }: { name: string; taking: Taking; onClose: () => void; onTake: (requests: string) => void }) {
+  const { t } = useTranslation();
+  const [choice, setChoice] = useState<string | null>(null);
+  const choices = [...taking.others.map((o) => ({ value: o.id, title: t("admin.take.give", { name: shown(o.name) }), sub: t("admin.take.hasFarm") })), { value: "cancel", title: t("admin.take.cancel", { count: taking.open }), sub: undefined }];
+  return (
+    <Sheet visible title={t("admin.take.title", { name: shown(name), count: taking.open })} onClose={onClose}>
+      <AppText variant="secondary">{t("admin.take.what")}</AppText>
+      <List>
+        {choices.map((c) => (
+          <ListRow key={c.value} role="radio" title={c.title} sub={c.sub} lead={<ChoiceMark on={choice === c.value} one />} selected={choice === c.value} onPress={() => setChoice(c.value)} />
+        ))}
+      </List>
+      <ButtonRow>
+        <Button label={t("admin.take.yes", { what: shown(taking.what) })} kind="danger" onPress={() => choice && onTake(choice)} disabled={!choice} />
+      </ButtonRow>
+      <ButtonRow>
+        <Button label={t("common.goBack")} kind="quiet" onPress={onClose} />
+      </ButtonRow>
+    </Sheet>
   );
 }
 

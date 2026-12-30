@@ -1,16 +1,16 @@
 // What owners, moderators and inspectors ask for. The database's access rules decide which rows they get.
 import { Hono } from "hono";
-import { randomUUID } from "node:crypto";
 
 import { as, owner, type Ask } from "./db.ts";
 import { MAX_PHOTO, pictureType, readPhoto, saveFile } from "./files.ts";
 import { bodyOf, changed, id, no, type App } from "./http.ts";
+import { choosePassword } from "./login.ts";
 
 export const everyone = new Hono<App>();
 
 export const meOf = async (person: string) => {
   const [me] = await owner(
-    `select id, full_name as "fullName", name_en as "nameEn", username, role, phone, language, is_active as "isActive" from public.profiles where id = $1`, // is switched off: the app says so
+    `select id, full_name as "fullName", name_en as "nameEn", username, role, phone, language, is_active as "isActive", must_choose_password as "mustChoosePassword", seen_welcome as "seenWelcome" from public.profiles where id = $1`, // is switched off: the app says so
     [person],
   );
   return me ?? null;
@@ -18,11 +18,26 @@ export const meOf = async (person: string) => {
 
 everyone.get("/me", async (c) => c.json({ person: await meOf(c.var.person) }));
 
+/** What a person changes about themselves. Not their name, role or username: only the admin does. */
 everyone.patch("/me", async (c) => {
-  const language = (await bodyOf(c)).text("language", 2);
-  if (language !== "ar" && language !== "en") no(400, "bad_request");
+  const b = await bodyOf(c);
+  const language = b.has("language") ? b.text("language", 2) : null;
+  if (language !== null && language !== "ar" && language !== "en") no(400, "bad_request");
   changed(await as(c.var.person, (ask) => ask("select 1 as one where private.my_role() is not null")));
-  await owner("update public.profiles set language = $2 where id = $1", [c.var.person, language]);
+  const phone = b.has("phone") ? b.textOrNull("phone", 20)?.trim() || null : null;
+  if (phone && !/^\+?[\d ()-]{6,20}$/.test(phone)) no(400, "bad_phone");
+  await owner(
+    `update public.profiles set language = coalesce($2, language), phone = case when $3 then $4 else phone end, seen_welcome = seen_welcome or $5 where id = $1`,
+    [c.var.person, language, b.has("phone"), phone, b.has("seenWelcome")],
+  );
+  return c.body(null, 204);
+});
+
+everyone.post("/me/password", async (c) => {
+  const b = await bodyOf(c);
+  const result = await choosePassword(c.var.person, b.textOrNull("current", 200), b.text("password", 200), c.req.raw.headers);
+  if (result !== "done") no(400, result === "too_short" ? "too_short" : "wrong_password");
+  await owner("insert into public.activity (who, what, person_id) values ($1, 'password_chosen', $1)", [c.var.person]);
   return c.body(null, 204);
 });
 
@@ -64,7 +79,7 @@ async function parcelsFor(ask: Ask, only: string | null) {
      join public.farms f on f.id = p.farm_id
      left join public.crops c on c.id = p.crop_id
      left join (${results}) s on s.parcel_id = p.id
-     where $1::uuid is null or p.id = $1`,
+     where p.id = $1 or ($1::uuid is null and f.archived_at is null)`,
     [only],
   );
 }
@@ -144,6 +159,41 @@ everyone.get("/access", async (c) => {
   });
 });
 
+/** Did the owners act? For moderators and the admin. */
+everyone.get("/parcels/:id/owners", async (c) =>
+  c.json({
+    owners: await as(c.var.person, (ask) => ask(`select name, name_en as "nameEn", since, done_at as "doneAt", better_at as "betterAt" from public.owner_actions($1)`, [id(c.req.param("id"))])),
+  }),
+);
+
+// ---- Suggestions: a moderator proposes a visit ------------------------------------------------------------------
+
+everyone.get("/suggestions", async (c) =>
+  c.json({
+    suggestions: await as(c.var.person, (ask) =>
+      ask(
+        `select s.id, s.parcel_id as "parcelId", p.name as "parcelName", p.name_en as "parcelNameEn", p.farm_id as "farmId", f.name as "farmName", f.name_en as "farmNameEn",
+                private.name_of(s.made_by) as "madeBy", private.name_en_of(s.made_by) as "madeByEn", s.made_at as "madeAt", s.reason, s.squares, s.state, s.answer, s.answered_at as "answeredAt"
+         from public.suggestions s join public.parcels p on p.id = s.parcel_id join public.farms f on f.id = p.farm_id
+         order by s.state = 'waiting' desc, s.made_at desc limit 500`,
+      ),
+    ),
+  }),
+);
+everyone.post("/suggestions", async (c) => {
+  const b = await bodyOf(c);
+  const squares = b.list("squares", 50).map((s) => {
+    const { x, y } = (s ?? {}) as { x?: unknown; y?: unknown };
+    return Number.isInteger(x) && Number.isInteger(y) ? { x, y } : no(400, "bad_request");
+  });
+  const [made] = await as(c.var.person, async (ask) => {
+    const [all] = await ask("select count(*)::int as n from jsonb_array_elements($2::jsonb) e join public.parcel_pixels x on x.parcel_id = $1 and x.pixel_x = (e ->> 'x')::int and x.pixel_y = (e ->> 'y')::int", [b.id("parcel"), JSON.stringify(squares)]);
+    if (squares.length > 0 && all!.n !== squares.length) no(400, "no_square");
+    return ask("insert into public.suggestions (parcel_id, made_by, reason, squares) values ($1, private.person(), $2, $3::jsonb) returning id", [b.id("parcel"), b.text("reason", 500).trim(), JSON.stringify(squares)]);
+  });
+  return c.json({ id: made!.id }, 201);
+});
+
 // ---- Alerts of a farm owner -------------------------------------------------------------------------
 
 everyone.get("/alerts", async (c) =>
@@ -181,7 +231,7 @@ everyone.get("/requests", async (c) => {
     requests: await as(c.var.person, (ask) =>
       ask(
         `select id, parcel_id as "parcelId", parcel_name as "parcelName", parcel_name_en as "parcelNameEn", farm_id as "farmId", farm_name as "farmName", farm_name_en as "farmNameEn",
-                inspector_id as "inspectorId", inspector_name as "inspectorName", inspector_name_en as "inspectorNameEn", photos_needed as "photosNeeded", status, requested_at as "requestedAt", last_review_note as "lastReviewNote",
+                inspector_id as "inspectorId", inspector_name as "inspectorName", inspector_name_en as "inspectorNameEn", photos_needed as "photosNeeded", status, requested_at as "requestedAt", closed_at as "closedAt", last_review_note as "lastReviewNote",
                 square, pixel_x as x, pixel_y as y
          from public.report_request_list where $1::uuid is null or inspector_id = $1 order by requested_at desc`,
         [inspector ? id(inspector) : null],
@@ -198,18 +248,29 @@ everyone.post("/requests/:id/place", async (c) => {
   return c.json({ place: r ?? null });
 });
 
-/** One photo. It gets its own name in the person's own folder. */
-everyone.post("/photos", async (c) => {
-  changed(await as(c.var.person, (ask) => ask("select 1 as one where private.my_role() = 'inspector'")));
+/** One photo for an open request. The phone gives it a number, so sending it again changes nothing. */
+everyone.put("/requests/:id/photos/:number", async (c) => {
+  const number = id(c.req.param("number"));
+  changed(
+    await as(c.var.person, (ask) =>
+      ask("select 1 as one from public.report_requests where id = $1 and inspector_id = private.person() and private.my_role() = 'inspector' and status in ('waiting', 'rejected')", [id(c.req.param("id"))]),
+    ),
+  );
   if (Number(c.req.header("content-length") ?? 0) > MAX_PHOTO) no(413, "photo_too_big");
   const bytes = new Uint8Array(await c.req.arrayBuffer());
   if (bytes.length > MAX_PHOTO) no(413, "photo_too_big");
   const type = pictureType(bytes);
   if (!type) no(400, "not_a_photo");
-  const path = `${c.var.person}/${randomUUID()}.${type.split("/")[1]!.replace("jpeg", "jpg")}`;
-  await saveFile("photo", path, bytes, type, c.var.person);
-  return c.json({ path }, 201);
+  const path = `${c.var.person}/${number}.jpg`; // the name says nothing; the type is kept beside it
+  const [have] = await owner("select owner_id from private.files where path = $1", [path]);
+  if (!have) await saveFile("photo", path, bytes, type, c.var.person);
+  return c.json({ path }, have ? 200 : 201);
 });
+
+/** The owners of the parcel and their numbers, only while this request is open. */
+everyone.get("/requests/:id/owners", async (c) =>
+  c.json({ owners: await as(c.var.person, (ask) => ask(`select name, name_en as "nameEn", phone from public.request_owners($1)`, [id(c.req.param("id"))])) }),
+);
 
 everyone.get("/photos/:folder/:name", async (c) => {
   const path = `${c.req.param("folder")}/${c.req.param("name")}`;
@@ -228,11 +289,13 @@ everyone.get("/photos/:folder/:name", async (c) => {
   return c.body(file.bytes);
 });
 
+/** The number is made on the phone: the same report sent twice counts once. */
 everyone.post("/requests/:id/report", async (c) => {
   const b = await bodyOf(c);
   const [r] = await as(c.var.person, (ask) =>
-    ask("select public.submit_report($1, $2, $3, $4, $5::smallint, $6::smallint, $7, $8::text[]) as id", [
+    ask("select public.submit_report($1, $2, $3, $4, $5, $6::smallint, $7::smallint, $8, $9::text[]) as id", [
       id(c.req.param("id")),
+      b.id("number"),
       b.number("lat"),
       b.number("lng"),
       b.number("accuracy"),
@@ -250,7 +313,7 @@ everyone.get("/reports", async (c) =>
     reports: await as(c.var.person, (ask) =>
       ask(
         `select id, request_id as "requestId", parcel_id as "parcelId", parcel_name as "parcelName", parcel_name_en as "parcelNameEn", farm_name as "farmName", farm_name_en as "farmNameEn",
-                inspector_id as "inspectorId", inspector_name as "inspectorName", inspector_name_en as "inspectorNameEn", photo_date as "photoDate", gps_accuracy_m as "gpsAccuracyM", distance_to_parcel_m as "distanceM", lat, lng,
+                inspector_id as "inspectorId", inspector_name as "inspectorName", inspector_name_en as "inspectorNameEn", photo_date as "photoDate", received_at as "receivedAt", reviewed_at as "reviewedAt", gps_accuracy_m as "gpsAccuracyM", distance_to_parcel_m as "distanceM", lat, lng,
                 crop_id as "cropId", second_crop_id as "secondCropId", is_mixed_parcel as "isMixed", note, review, review_note as "reviewNote",
                 photo_paths as "photoPaths", for_square as "forSquare"
          from public.inspection_list order by photo_date desc`,

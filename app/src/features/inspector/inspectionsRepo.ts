@@ -10,8 +10,8 @@ import type { LatLng } from "@/lib/geo";
 import { lists } from "@/lib/lists";
 import { both } from "@/lib/names";
 
-export type RequestStatus = "waiting" | "pending" | "approved" | "rejected";
-export const REQUEST_STATUSES: RequestStatus[] = ["waiting", "pending", "rejected", "approved"];
+export type RequestStatus = "waiting" | "pending" | "approved" | "rejected" | "cancelled";
+export const REQUEST_STATUSES: RequestStatus[] = ["waiting", "pending", "rejected", "approved", "cancelled"];
 
 export type ReportRequest = {
   id: string;
@@ -37,6 +37,8 @@ export type Inspection = {
   farmName: string;
   inspectorName: string | null;
   photoDate: string;
+  receivedAt: string; // later than photoDate when there was no signal
+  reviewedAt: string | null;
   gpsAccuracyM: number;
   distanceM: number | null; // from the asked square, or from the parcel
   forSquare: boolean;
@@ -57,6 +59,7 @@ export type SpotCheck = { distanceM: number; allowedM: number; ok: boolean };
 
 export type NewReport = {
   requestId: string;
+  number: string; // the same for every try, so that a report sent twice counts once
   lat: number;
   lng: number;
   accuracyM: number;
@@ -116,16 +119,17 @@ export const inspectionsRepo = {
     return place && { distanceM: place.distance, allowedM: place.allowed, ok: place.ok };
   },
 
-  /** Uploads one photo; answers its path. */
-  async uploadPhoto(base64: string): Promise<string> {
+  /** Uploads one photo of a request; answers its path. Sent again with the same number, it is the same photo. */
+  async uploadPhoto(requestId: string, number: string, base64: string): Promise<string> {
     const bytes = base64ToBytes(base64);
     if (bytes.length > MAX_PHOTO_BYTES) throw new Error("photo_too_big");
-    return (await api.upload<{ path: string }>("/photos", bytes)).path;
+    return (await api.upload<{ path: string }>(`/requests/${requestId}/photos/${number}`, bytes)).path;
   },
 
   submitReport: async (n: NewReport): Promise<string> =>
     (
       await api.post<{ id: string }>(`/requests/${n.requestId}/report`, {
+        number: n.number,
         lat: n.lat,
         lng: n.lng,
         accuracy: Math.round(n.accuracyM * 10) / 10,
@@ -143,12 +147,9 @@ export const inspectionsRepo = {
   requestReports: async (inspectorId: string, squares: PickedSquare[]): Promise<number> =>
     (await api.post<{ made: number }>("/admin/requests", { inspector: inspectorId, squares: squares.map((s) => ({ parcel: s.parcelId, x: s.x, y: s.y, photos: s.photos })) })).made,
 
-  /** Admin: delete a request in any state, with its reports and their photos. */
-  deleteRequest: (requestId: string) => api.remove(`/admin/requests/${requestId}`),
+  /** Admin: the number of photos, while nothing has been sent. */
+  setPhotos: (requestId: string, photos: number) => api.patch(`/admin/requests/${requestId}`, { photos }),
 
-  /** Admin: delete an old report made before requests existed, with its photos. */
-  deleteOldReport: (report: Inspection) => api.remove(`/admin/reports/${report.id}`),
-
-  /** Admin: cancel a request nothing has been sent for. */
+  /** Admin: cancel an open request. It stays in the lists as cancelled. */
   cancelRequest: (requestId: string) => api.post(`/admin/requests/${requestId}/cancel`),
 };
