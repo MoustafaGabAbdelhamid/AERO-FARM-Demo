@@ -27,7 +27,7 @@ if (!first) {
   const { file, size } = await fetchBackup({ now: true });
   console.log(`Backup first: ${file} (${(size / 1e6).toFixed(1)} MB)`);
 }
-const releases = git("tag", "--list", "release-*", "--sort=-creatordate").split("\n").filter(Boolean);
+const releases = git("tag", "--list", "release-*", "--sort=-refname").split("\n").filter(Boolean);
 const version = back ? releases[1] : "HEAD";
 if (!version) throw new Error("There is no earlier release");
 
