@@ -5,14 +5,14 @@ import type BottomSheet from "@gorhom/bottom-sheet";
 import { Stack, useRouter } from "expo-router";
 import { useMemo, useRef, useState, type ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button, ButtonRow, IconButton } from "@/components/Button";
 import { CropLabel } from "@/components/CropIcon";
 import { Icon } from "@/components/Icon";
 import { Banner, Tag } from "@/components/Label";
-import { MapButton, MapNote, MapPanel, PANEL_HALF } from "@/components/MapParts";
+import { MapButton, MapNote, MapPanel, usePanelInset } from "@/components/MapParts";
 import { LoadingScreen } from "@/components/Motion";
 import { StateLegend } from "@/components/StateLegend";
 import { StateMessage } from "@/components/StateMessage";
@@ -47,7 +47,7 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const panel = useRef<ComponentRef<typeof BottomSheet>>(null);
-  const { height } = useWindowDimensions();
+  const { onLayout, inset } = usePanelInset();
   const [period, setPeriod] = useState<Period>("today");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [tapped, setTapped] = useState(false); // the note is only for the first time
@@ -66,7 +66,7 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
   const health = past ? averageHealth(squares, week?.score) : period === "today" ? field.health : undefined;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.page }}>
+    <View onLayout={onLayout} style={{ flex: 1, backgroundColor: colors.page }}>
       <Stack.Screen options={{ headerShown: false }} />
       <FieldMap
         field={field}
@@ -78,10 +78,10 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
           setTapped(true);
           panel.current?.snapToIndex(1);
         }}
-        bottomInset={height * PANEL_HALF}
+        bottomInset={inset}
       />
       <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
-      {!tapped && squares.length > 0 ? <MapNote icon="tapHint" text={t("moderator.tapHint")} bottom={height * PANEL_HALF} /> : null}
+      {!tapped && squares.length > 0 ? <MapNote icon="tapHint" text={t("moderator.tapHint")} bottom={inset} /> : null}
 
       <MapPanel ref={panel}>
         {selected ? (
@@ -94,7 +94,7 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
               </Banner>
             ) : null}
             <View style={{ gap: space.sm }}>
-              <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26, lineHeight: 38 }}>
+              <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26 }}>
                 {field.name}
               </AppText>
               <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
@@ -209,7 +209,7 @@ function SquarePart({ square, past, onClose }: { square: FieldSquare; past: bool
     <>
       <View style={{ gap: space.sm }} accessibilityLiveRegion="polite">
         <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <AppText variant="title" accessibilityRole="header" style={{ flex: 1, fontSize: 24, lineHeight: 36 }}>
+          <AppText variant="title" accessibilityRole="header" style={{ flex: 1, fontSize: 24 }}>
             {t("moderator.square")}
           </AppText>
           <IconButton icon="close" label={t("common.close")} fill={colors.sunk} size={20} onPress={onClose} />

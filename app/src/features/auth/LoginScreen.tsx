@@ -77,7 +77,7 @@ export function LoginScreen() {
             backgroundColor: colors.page,
           }}
         >
-          <AppText variant="title" accessibilityRole="header" style={{ lineHeight: 40 }}>
+          <AppText variant="title" accessibilityRole="header">
             {t("login.title")}
           </AppText>
           {error ? <Banner tone={error === "offline" ? "warning" : "danger"} icon={error === "offline" ? "offline" : "stressed"} title={t(`login.error.${error}`)} /> : null}

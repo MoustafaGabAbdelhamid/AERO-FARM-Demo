@@ -109,7 +109,7 @@ export const fontSize = {
   small: 14, // labels of a few words, and the names in the menu
 } as const;
 
-export const lineHeight = (size: number) => Math.round(size * 1.6);
+export const lineHeight = (size: number, arabic: boolean) => Math.round(size * (arabic || size < 22 ? 1.6 : 1.4)); // Arabic letters reach further down
 
 // Text may grow with the phone's font setting, but only up to 1.3x so layouts don't break.
 export const maxFontScale = 1.3;

@@ -12,6 +12,7 @@ import { useAuth } from "@/features/auth/authStore";
 import { useFields } from "@/features/fields/hooks";
 import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
 import { useSettings } from "@/lib/settings";
+import { shown } from "@/lib/names";
 
 // Each role sees only its own places. The admin has four, so Account is a button at the top of them.
 export default function TabsLayout() {
@@ -35,7 +36,7 @@ export default function TabsLayout() {
           : { title: t("tabs.farms"), icon: "fields" };
   const place = (title: string, icon: IconName, count = 0) => ({
     title,
-    tabBarBadge: count > 0 ? count : undefined,
+    tabBarBadge: count > 0 ? shown(String(count)) : undefined,
     tabBarLabel: ({ color }: { color: unknown }) => (
       <AppText variant="small" color={color as string} numberOfLines={1} allowFontScaling={false} style={{ fontFamily: fonts.semibold, fontSize: labelSize, lineHeight: 22, marginTop: 2, textAlign: "center" }}>
         {title}

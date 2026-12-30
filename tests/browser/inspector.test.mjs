@@ -74,6 +74,18 @@ test("far away, the steps after the first are locked and say why", async () => {
   assert.equal(await phone.page.getByRole("button", { name: /Take photo/ }).count(), 0);
 });
 
+test("without a location signal the search ends, with advice and a way to try again", async () => {
+  const { id, middle } = await request("canal", "waiting");
+  const phone = await inspector(middle);
+  await phone.page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = () => {}; // never answers
+  });
+  await phone.go(`/inspect/${id}`);
+  await readable(phone.page, "Finding your location…");
+  await phone.page.getByText(/^Your location couldn't be found/).waitFor({ timeout: 25_000 });
+  await phone.page.getByRole("button", { name: "Check again" }).waitFor();
+});
+
 test("a rejected request shows the admin's reason first", async () => {
   const { id, middle, reason } = await request("house", "rejected");
   const phone = await inspector(middle);

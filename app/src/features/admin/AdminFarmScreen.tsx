@@ -84,7 +84,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
         ) : null}
         <View style={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg }}>
           <View style={{ gap: 2 }}>
-            <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26, lineHeight: 38 }}>
+            <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26 }}>
               {farm.name}
             </AppText>
             <AppText variant="secondary">

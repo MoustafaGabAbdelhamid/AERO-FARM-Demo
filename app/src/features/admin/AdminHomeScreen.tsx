@@ -75,7 +75,7 @@ function Tile({ icon, value, label, href, attention = false }: { icon: IconName;
       })}
     >
       <View style={{ flex: 1 }}>
-        <AppText color={words} style={{ fontFamily: fonts.semibold, fontSize: 30, lineHeight: 42 }}>
+        <AppText color={words} style={{ fontFamily: fonts.semibold, fontSize: 30 }}>
           {number}
         </AppText>
         <AppText variant="secondary" color={words} style={{ fontFamily: fonts.semibold }}>

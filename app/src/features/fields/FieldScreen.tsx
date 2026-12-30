@@ -5,13 +5,13 @@ import { requestForegroundPermissionsAsync } from "expo-location";
 import { Stack, useRouter } from "expo-router";
 import { useMemo, useRef, useState, type ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, useWindowDimensions, View } from "react-native";
+import { Platform, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button, ButtonRow, IconButton } from "@/components/Button";
 import { CropLabel } from "@/components/CropIcon";
 import { Icon, type IconName } from "@/components/Icon";
-import { MapButton, MapNote, MapPanel, PANEL_HALF } from "@/components/MapParts";
+import { MapButton, MapNote, MapPanel, usePanelInset } from "@/components/MapParts";
 import { LoadingScreen } from "@/components/Motion";
 import { showToast } from "@/components/Popup";
 import { StateLegend } from "@/components/StateLegend";
@@ -43,7 +43,7 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
   const { t } = useTranslation();
   const router = useRouter();
   const panel = useRef<ComponentRef<typeof BottomSheet>>(null);
-  const { height } = useWindowDimensions();
+  const { onLayout, inset } = usePanelInset();
   const { data: squares = [] } = useFieldSquares(field.id);
   const [selected, setSelected] = useState<FieldSquare | null>(null);
   const [tapped, setTapped] = useState(false); // the note is only for the first time
@@ -57,7 +57,7 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
   const findMe = async () => setShowMe((await requestForegroundPermissionsAsync()).granted);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.page }}>
+    <View onLayout={onLayout} style={{ flex: 1, backgroundColor: colors.page }}>
       <Stack.Screen options={{ headerShown: false }} />
       <FieldMap
         field={field}
@@ -69,14 +69,14 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
           setTapped(true);
           panel.current?.snapToIndex(1);
         }}
-        bottomInset={height * PANEL_HALF}
+        bottomInset={inset}
         frameOn={problemArea}
         showMe={showMe}
       />
       <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
       {/* The browser's drawing has no place to show yet. */}
       {Platform.OS === "web" ? null : <MapButton icon="gps" label={t("owner.myPlace")} side="end" onPress={() => void findMe()} />}
-      {!tapped && squares.length > 0 ? <MapNote icon="tapHint" text={t("field.tapHint")} bottom={height * PANEL_HALF} /> : null}
+      {!tapped && squares.length > 0 ? <MapNote icon="tapHint" text={t("field.tapHint")} bottom={inset} /> : null}
 
       <MapPanel ref={panel}>
         {selected ? <SquarePart square={selected} name={field.name} onClose={() => setSelected(null)} /> : <ParcelPart field={field} />}
@@ -98,7 +98,7 @@ function ParcelPart({ field }: { field: Field }) {
   return (
     <>
       <View style={{ gap: space.sm }}>
-        <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26, lineHeight: 38 }}>
+        <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26 }}>
           {field.name}
         </AppText>
         <StatusChip status={status} />
@@ -141,7 +141,7 @@ function SquarePart({ square, name, onClose }: { square: FieldSquare; name: stri
     <>
       <View style={{ gap: space.sm }} accessibilityLiveRegion="polite">
         <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <AppText variant="title" accessibilityRole="header" style={{ flex: 1, fontSize: 24, lineHeight: 36 }}>
+          <AppText variant="title" accessibilityRole="header" style={{ flex: 1, fontSize: 24 }}>
             {t("moderator.square")}
           </AppText>
           <IconButton icon="close" label={t("common.close")} fill={colors.sunk} size={20} onPress={onClose} />

@@ -160,7 +160,7 @@ export function Segments<T extends string | number>({ label, choices, value, onC
   return (
     <View style={{ gap: 6 }}>
       {label ? <AppText variant="bodyStrong">{label}</AppText> : null}
-      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 4, padding: 4, borderRadius: radius.card, backgroundColor: colors.sunk }}>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, padding: 4, borderRadius: radius.card, backgroundColor: colors.sunk }}>
         {choices.map((c) => {
           const on = c.value === value;
           return (
@@ -170,8 +170,8 @@ export function Segments<T extends string | number>({ label, choices, value, onC
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
               style={{
-                flexGrow: 1,
-                flexShrink: 1,
+                flexGrow: 1, // large text on a small phone: a choice goes to the next line, never a part of a word
+                maxWidth: "100%",
                 minHeight: touch.small,
                 alignItems: "center",
                 justifyContent: "center",

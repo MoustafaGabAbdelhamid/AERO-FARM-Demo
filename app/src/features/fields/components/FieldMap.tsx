@@ -7,7 +7,7 @@ import MapView, { Polygon, type MapPressEvent } from "react-native-maps";
 import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import { nearestSquare, type LatLng } from "@/lib/geo";
-import { keepInside } from "@/lib/mapBounds";
+import { keepInside, startRegion } from "@/lib/mapBounds";
 import { newTapFilter } from "@/lib/mapTaps";
 import type { Field, FieldSquare, MapMark } from "../types";
 
@@ -30,6 +30,7 @@ const withAlpha = (hex: string, alpha: number) => {
 export function FieldMap({ field, squares, selected, onSelect, bottomInset, frameOn, marks = [], showMe = false }: Props) {
   const mapRef = useRef<MapView>(null);
   const [isNewTap] = useState(newTapFilter);
+  const [height, setHeight] = useState(0);
 
   const frameField = () =>
     mapRef.current?.fitToCoordinates(frameOn && frameOn.length > 0 ? frameOn : field.boundary, {
@@ -48,9 +49,11 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
       ref={mapRef}
       style={StyleSheet.absoluteFill}
       mapType="satellite"
+      initialRegion={startRegion(field.boundary)}
+      onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
       onMapReady={frameField}
       onPress={handlePress}
-      onRegionChangeComplete={(region) => keepInside(mapRef.current, region, field.boundary)}
+      onRegionChangeComplete={(region) => keepInside(mapRef.current, region, field.boundary, height > 0 ? bottomInset / height : 0)}
       rotateEnabled={false}
       pitchEnabled={false}
       toolbarEnabled={false}

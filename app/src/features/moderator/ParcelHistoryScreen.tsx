@@ -15,7 +15,6 @@ import { colors, space } from "@/constants/theme";
 import { useField, useFieldHistory } from "@/features/fields/hooks";
 import type { WeekStatus } from "@/features/fields/types";
 import { shortDate } from "@/lib/dates";
-import { shown } from "@/lib/names";
 import { ScoreLine } from "./components/ScoreLine";
 import { TrialNote } from "./components/TrialNote";
 import { dayOf, trendOf } from "./scoreTrend";
@@ -30,7 +29,7 @@ export function ParcelHistoryScreen({ id }: { id: string }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.page }}>
-      <Stack.Screen options={{ title: field ? `${t("moderator.historyButton")} · ${shown(field.name)}` : t("moderator.historyButton") }} />
+      <Stack.Screen options={{ title: t("moderator.historyButton") }} />
       {isPending ? (
         <LoadingScreen />
       ) : isError ? (
@@ -39,7 +38,8 @@ export function ParcelHistoryScreen({ id }: { id: string }) {
         <StateMessage icon="oldData" title="" body={t("moderator.historyEmpty")} />
       ) : (
         <ScrollView contentContainerStyle={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
-          <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26, lineHeight: 38 }}>
+          {field ? <AppText variant="secondary">{`${field.name} · ${field.farmName}`}</AppText> : null}
+          <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26 }}>
             {!trend ? t("moderator.noScore") : trend.kind === "steady" ? t("moderator.steady", { to: trend.to }) : t(`moderator.${trend.kind}`, { count: trend.weeks, from: trend.from, to: trend.to })}
           </AppText>
           <ScoreLine weeks={weeks} />
@@ -71,14 +71,16 @@ function WeekRow({ week, onPress }: { week: WeekStatus; onPress: () => void }) {
       style={({ pressed }) => ({
         minHeight: 56,
         flexDirection: "row",
+        flexWrap: "wrap", // large text: the state goes under the date
         alignItems: "center",
-        gap: 10,
+        columnGap: 10,
+        rowGap: space.xs,
         paddingHorizontal: space.lg,
         paddingVertical: space.sm,
         backgroundColor: pressed ? colors.pressed : "transparent",
       })}
     >
-      <AppText variant="body" style={{ flex: 1 }}>
+      <AppText variant="body" style={{ flexGrow: 1 }}>
         {date}
       </AppText>
       <StatusChip status={week.status} size="sm" text={words} />

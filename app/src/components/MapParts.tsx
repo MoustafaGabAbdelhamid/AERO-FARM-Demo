@@ -1,7 +1,7 @@
 // What lies on and under every map: round-cornered buttons, a short note, and the panel below.
 import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
-import type { ReactNode, Ref } from "react";
-import { View } from "react-native";
+import { useState, type ReactNode, type Ref } from "react";
+import { useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, fonts, mapStyle, radius, space } from "@/constants/theme";
@@ -44,6 +44,12 @@ export function MapNote({ icon, text, bottom }: { icon: IconName; text: string; 
 
 /** How much of the page the panel covers: only its top, half of the page, or nearly all of it. */
 export const PANEL_HALF = 0.52;
+/** How much the panel covers, measured on the page itself: the window's height leaves out the phone's bars. */
+export function usePanelInset() {
+  const window = useWindowDimensions().height;
+  const [page, setPage] = useState(window);
+  return { onLayout: (e: LayoutChangeEvent) => setPage(e.nativeEvent.layout.height), inset: page * PANEL_HALF };
+}
 const HEIGHTS = ["24%", `${PANEL_HALF * 100}%`, "92%"];
 
 /** The panel under a map: it can be pulled up and down. */

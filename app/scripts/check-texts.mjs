@@ -7,6 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { pluralForm } from "../src/lib/i18n/plurals.ts";
+
 const SRC = new URL("../src/", import.meta.url).pathname.replace(/^\/(\w:)/, "$1");
 const load = (language) => {
   const flat = {};
@@ -24,6 +26,14 @@ const base = (key) => key.replace(/_(zero|one|two|few|many|other)$/, "");
 test("both languages have the same texts", () => {
   assert.deepEqual([...new Set(Object.keys(ar).map(base))].sort(), [...new Set(Object.keys(en).map(base))].sort());
   for (const key of Object.keys(en)) if (ar[key] && !/_(zero|one|two)$/.test(key)) assert.deepEqual(holes(ar[key]), holes(en[key]), key);
+});
+
+// The phones' JavaScript doesn't know how Arabic counts, so the app brings its own rules.
+test("the app counts as the languages do", () => {
+  for (const language of ["ar", "en"]) {
+    const known = new Intl.PluralRules(language);
+    for (let n = 0; n <= 1205; n++) assert.equal(pluralForm(language, n), known.select(n), `${language} ${n}`);
+  }
 });
 
 // Arabic counts in six ways. A missing one would be shown in English.

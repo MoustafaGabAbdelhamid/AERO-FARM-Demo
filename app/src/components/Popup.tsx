@@ -132,7 +132,7 @@ function WindowTitle({ children }: { children: string }) {
     return () => clearTimeout(timer);
   }, []);
   return (
-    <AppText ref={ref} variant="section" accessibilityRole="header" style={{ fontSize: 22, lineHeight: 34 }}>
+    <AppText ref={ref} variant="section" accessibilityRole="header" style={{ fontSize: 22 }}>
       {children}
     </AppText>
   );

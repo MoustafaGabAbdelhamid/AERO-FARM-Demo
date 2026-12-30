@@ -47,7 +47,7 @@ export function RolePage({ over, title, sub, end, action, children, refreshing =
             variant="title"
             color={colors.heroText}
             textBreakStrategy="balanced"
-            style={[{ fontSize: 30, lineHeight: 42, maxWidth: 330 }, Platform.OS === "web" ? ({ textWrap: "balance" } as object) : null]}
+            style={[{ fontSize: 30, maxWidth: 330 }, Platform.OS === "web" ? ({ textWrap: "balance" } as object) : null]}
           >
             {title}
           </AppText>

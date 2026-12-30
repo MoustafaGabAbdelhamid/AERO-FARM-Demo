@@ -81,6 +81,7 @@ export function InspectorMapScreen() {
             if (r) open(r.id);
           }}
           showMe
+          bottomInset={56} // the note
         />
         {here.length > 0 ? <MapNote icon="tapHint" text={t("inspect.mapHint")} bottom={20} /> : null}
       </View>

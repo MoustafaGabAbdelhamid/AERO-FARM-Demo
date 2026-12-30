@@ -3,13 +3,13 @@
 import { Stack, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { ChoiceChips, Segments } from "@/components/Form";
 import { Tag } from "@/components/Label";
 import { List, ListRow } from "@/components/List";
-import { MapButton, MapPanel, PANEL_HALF } from "@/components/MapParts";
+import { MapButton, MapPanel, usePanelInset } from "@/components/MapParts";
 import { LoadingScreen } from "@/components/Motion";
 import { MOST_WITH_SQUARES, ParcelPicture } from "@/components/ParcelPicture";
 import { StateMessage } from "@/components/StateMessage";
@@ -38,7 +38,7 @@ export function FarmScreen({ farmId }: { farmId: string }) {
 function FarmDetail({ farm }: { farm: Farm }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
-  const { height } = useWindowDimensions();
+  const { onLayout, inset } = usePanelInset();
   const [period, setPeriod] = useState<Period>("today");
   const [onlyBad, setOnlyBad] = useState<"all" | "bad">("all");
   const picture = newestPicture(farm.parcels);
@@ -47,18 +47,18 @@ function FarmDetail({ farm }: { farm: Farm }) {
   const open = (id: string) => router.push({ pathname: "/field/[id]", params: { id } });
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.page }}>
+    <View onLayout={onLayout} style={{ flex: 1, backgroundColor: colors.page }}>
       <Stack.Screen options={{ headerShown: false }} />
       <FarmMap
         parcels={farm.parcels.map((f) => ({ id: f.id, name: f.name, boundary: f.boundary, status: f.status[period] }))}
         onPressParcel={open}
-        bottomInset={height * PANEL_HALF}
+        bottomInset={inset}
       />
       <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
 
       <MapPanel>
         <View style={{ gap: 2 }}>
-          <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26, lineHeight: 38 }}>
+          <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26 }}>
             {farm.name}
           </AppText>
           {!picture ? (

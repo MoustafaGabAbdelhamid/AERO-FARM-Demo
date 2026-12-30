@@ -25,7 +25,7 @@ export function SecretLines({ lines }: { lines: SecretLine[] }) {
               {copied === line.label ? `${line.label} · ${t("admin.copied")}` : line.label}
             </AppText>
             {/* raw: a username, password or key is never changed, not even its digits. */}
-            <AppText raw selectable style={{ fontFamily: fonts.semibold, fontSize: line.value.length > 20 ? 16 : 20, lineHeight: 30 }}>
+            <AppText raw selectable style={{ fontFamily: fonts.semibold, fontSize: line.value.length > 20 ? 16 : 20 }}>
               {line.value}
             </AppText>
           </View>

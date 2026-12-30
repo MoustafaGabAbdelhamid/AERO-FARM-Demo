@@ -113,7 +113,7 @@ function PersonPage({ person }: { person: Person }) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.lg }}>
           <Lead icon="account" size={56} tone={person.isActive ? "info" : "plain"} />
           <View style={{ flex: 1 }}>
-            <AppText variant="title" accessibilityRole="header" style={{ fontSize: 24, lineHeight: 36 }}>
+            <AppText variant="title" accessibilityRole="header" style={{ fontSize: 24 }}>
               {person.fullName}
             </AppText>
             <AppText variant="secondary">{`${t(`account.role.${person.role}`)} · ${person.username}`}</AppText>

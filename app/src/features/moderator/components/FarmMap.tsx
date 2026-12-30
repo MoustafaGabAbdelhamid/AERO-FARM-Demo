@@ -7,7 +7,7 @@ import MapView, { Marker, Polygon, type Region } from "react-native-maps";
 
 import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
-import { keepInside } from "@/lib/mapBounds";
+import { keepInside, startRegion } from "@/lib/mapBounds";
 import { centerOf, paintOf, type FarmMapProps } from "./farmMapShared";
 import { labelLayout } from "./labelLayout";
 import { CountBadge, ParcelLabel } from "./ParcelLabel";
@@ -48,13 +48,14 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset
       ref={mapRef}
       style={StyleSheet.absoluteFill}
       mapType="satellite"
+      initialRegion={startRegion(all)}
       onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       onMapReady={() =>
         mapRef.current?.fitToCoordinates(all, { edgePadding: { top: 48, right: 32, bottom: bottomInset + 32, left: 32 }, animated: false })
       }
       onRegionChangeComplete={(region) => {
         setView({ region, ...size });
-        keepInside(mapRef.current, region, all);
+        keepInside(mapRef.current, region, all, size.h > 0 ? bottomInset / size.h : 0);
       }}
       rotateEnabled={false}
       pitchEnabled={false}

@@ -72,7 +72,7 @@ function AlertCard({ alert, onDone }: { alert: Alert; onDone: () => void }) {
       <View style={{ flexDirection: "row", gap: space.md }}>
         <ParcelPicture field={field} size={64} />
         <View style={{ flex: 1, gap: 5 }}>
-          <AppText variant="bodyStrong" style={{ fontSize: 18, lineHeight: 27 }}>
+          <AppText variant="bodyStrong" style={{ fontSize: 18 }}>
             {forecast || !needsAttention(status) ? field.name : t("owner.alertTitle", { name: field.name })}
           </AppText>
           {forecast ? (

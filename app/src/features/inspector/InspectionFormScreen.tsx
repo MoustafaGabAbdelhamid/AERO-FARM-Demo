@@ -44,6 +44,7 @@ type SpotState =
   | { kind: "ok"; spot: Spot };
 
 const MAP_HEIGHT = 280;
+const LONGEST_SEARCH_MS = 20_000; // without a GPS signal the phone would search for ever
 const SPOT_TOO_OLD_MS = 10 * 60_000; // after 10 minutes, check the location again
 
 export function InspectionFormScreen({ requestId }: { requestId: string }) {
@@ -163,7 +164,14 @@ function ReportForm({ request, onDirections, onSent }: { request: ReportRequest;
       if (!(await Location.hasServicesEnabledAsync())) return setSpot({ kind: "gpsOff" });
       const perm = await Location.requestForegroundPermissionsAsync();
       if (!perm.granted) return setSpot({ kind: "denied" });
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest });
+      const pos = await Promise.race([
+        Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Highest,
+          mayShowUserSettingsDialog: false, // no second question from Google: outside, the GPS alone is exact enough
+        }),
+        new Promise<null>((done) => setTimeout(() => done(null), LONGEST_SEARCH_MS)),
+      ]);
+      if (!pos) return setSpot({ kind: "failed" });
       const accuracyM = pos.coords.accuracy ?? 50;
       const check = await inspectionsRepo.checkSpot(request.id, pos.coords.latitude, pos.coords.longitude, accuracyM);
       if (!check) return setSpot({ kind: "failed" });

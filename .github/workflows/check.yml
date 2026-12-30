@@ -32,6 +32,7 @@ jobs:
       - run: npx expo lint
       - run: npm run check:colours
       - run: npm run check:texts
+      - run: npm run check:maps
 
   # Starts a throwaway copy of the server with made-up farms, and logs in as each kind of person.
   server:
