@@ -1,6 +1,7 @@
 // Shared by the phone and web versions of the farm map.
 import type { Status } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
+import type { MapMark } from "@/features/fields/types";
 import type { LatLng } from "@/lib/geo";
 
 export type MapParcel = {
@@ -20,6 +21,8 @@ export type FarmMapProps = {
   onPressParcel?: (id: string) => void;
   showLabels?: boolean; // the name on each parcel
   // "outline": the farm as one shape, parcels not told apart (farm cards). "status": each parcel in its colour.
+  marks?: MapMark[]; // squares on top of the parcels, e.g. the ones to visit
+  showMe?: boolean; // the person's own position as a dot
   variant?: "status" | "outline";
   farmTag?: string; // the farm's name in its middle (farm cards)
   interactive?: boolean; // false: a still picture, no zoom or drag (farm cards); default true

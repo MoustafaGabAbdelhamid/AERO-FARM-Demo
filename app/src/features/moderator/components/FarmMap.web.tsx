@@ -10,7 +10,7 @@ import { centerOf, middleOf, OUTLINE_FILL, paintOf, type FarmMapProps } from "./
 import { labelLayout } from "./labelLayout";
 import { CountBadge, FarmTag, ParcelLabel } from "./ParcelLabel";
 
-export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "status", farmTag }: FarmMapProps) {
+export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "status", farmTag, marks = [] }: FarmMapProps) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const outline = variant === "outline";
   const pad = 28;
@@ -59,6 +59,9 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "
                 />
               );
             })}
+            {marks.map((m) => (
+              <polygon key={`mark-${m.key}`} data-testid={`square-${m.key}`} points={toPoints(m.corners)} fill={m.color} stroke={mapStyle.line} strokeWidth={2} pointerEvents="none" />
+            ))}
           </svg>
           {showLabels && !outline
             ? parcels.map((p) => {

@@ -10,6 +10,9 @@ export const REQUEST_STYLE: Record<RequestStatus, (typeof STATUS)[keyof typeof S
   rejected: STATUS.critical,
 };
 
+/** Something the inspector still has to do. */
+export const isToDo = (r: { status: RequestStatus }) => r.status === "waiting" || r.status === "rejected";
+
 type Numbered = { id: string; parcelId: string; squareKey: string | null; requestedAt: string };
 
 /** A parcel's squares in a fixed order, to call them "square 1", "square 2", ... */
@@ -28,12 +31,15 @@ export function squareNumbers<T extends Numbered>(requests: T[]): Map<string, nu
 // What he must do first comes first: redo, then new, then what waits for the admin.
 const TODO_ORDER: Record<RequestStatus, number> = { rejected: 0, waiting: 1, pending: 2, approved: 3 };
 
-/** The request that decides a parcel's colour: the one to do first, or else the latest approved. */
+type Ordered = { status: RequestStatus; requestedAt: string };
+export const byWhatIsFirst = (a: Ordered, b: Ordered) => TODO_ORDER[a.status] - TODO_ORDER[b.status] || b.requestedAt.localeCompare(a.requestedAt);
+
+/** The request that a tap on a parcel opens: the one to do first, or else the latest. */
 export function requestForParcel<T extends { parcelId: string; status: RequestStatus; requestedAt: string }>(
   requests: T[],
   parcelId: string,
 ): T | undefined {
   return requests
     .filter((r) => r.parcelId === parcelId)
-    .sort((a, b) => TODO_ORDER[a.status] - TODO_ORDER[b.status] || b.requestedAt.localeCompare(a.requestedAt))[0];
+    .sort(byWhatIsFirst)[0];
 }

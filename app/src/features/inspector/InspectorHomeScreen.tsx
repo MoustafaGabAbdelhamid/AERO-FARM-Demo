@@ -1,59 +1,78 @@
-// Inspector home. One farm: that farm's map straight away. Several: a card per farm, with a bar of
-// how many of his reports are still needed, wait for review, are approved or must be redone.
-import { useMemo } from "react";
+// Inspector home: the requests as a list. What to do comes first (redo, then new), then what was sent.
+import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { View } from "react-native";
 
+import { AppText } from "@/components/AppText";
+import { StatusLabel } from "./StatusLabel";
+import { Lead, List, ListRow } from "@/components/List";
 import { Skeleton } from "@/components/Motion";
 import { RolePage } from "@/components/RolePage";
 import { StateMessage } from "@/components/StateMessage";
-import { useFields } from "@/features/fields/hooks";
-import { FarmCards, type Bar } from "@/features/moderator/FarmCards";
-import { groupFarms, type Farm } from "@/features/moderator/farms";
-import { InspectorFarm } from "./InspectorFarmScreen";
+import { space } from "@/constants/theme";
+import { shortDate } from "@/lib/dates";
 import { useMyRequests } from "./hooks";
-import { REQUEST_STATUSES } from "./inspectionsRepo";
-import { REQUEST_STYLE } from "./requestStyle";
+import type { ReportRequest } from "./inspectionsRepo";
+import { byWhatIsFirst, isToDo, squareNumbers } from "./requestStyle";
 
 export function InspectorHomeScreen() {
   const { t } = useTranslation();
-  const fields = useFields();
-  const requests = useMyRequests();
-  const farms = useMemo(() => groupFarms(fields.data ?? []), [fields.data]);
-
-  const bar = (farm: Farm): Bar => ({
-    caption: t("inspect.reportsBar"),
-    parts: REQUEST_STATUSES.map((st) => {
-      const n = (requests.data ?? []).filter((r) => r.farmId === farm.id && r.status === st).length;
-      return { key: st, color: REQUEST_STYLE[st].solid, value: n, text: `${t(`inspect.state.${st}`)}: ${n}` };
-    }).filter((p) => p.value > 0),
-  });
-
-  const toVisit = (requests.data ?? []).filter((r) => r.status === "waiting" || r.status === "rejected").length;
-  const pending = fields.isPending || requests.isPending;
-  const failed = fields.isError || requests.isError;
-  const refresh = () => {
-    void fields.refetch();
-    void requests.refetch();
-  };
+  const { data = [], isPending, isError, refetch, isRefetching } = useMyRequests();
+  const requests = [...data].sort(byWhatIsFirst);
+  const numbers = squareNumbers(data);
+  const toDo = requests.filter(isToDo);
+  const sent = requests.filter((r) => !isToDo(r));
 
   return (
     <RolePage
       over={t("top.inspector.over")}
-      title={pending ? t("top.loading") : failed ? t("tabs.inspect") : farms.length === 0 ? t("top.welcome") : t("top.inspector.visits", { count: toVisit })}
-      refreshing={fields.isRefetching || requests.isRefetching}
-      onRefresh={refresh}
+      title={isPending ? t("top.loading") : isError ? t("tabs.inspect") : t("top.inspector.visits", { count: toDo.length })}
+      refreshing={isRefetching}
+      onRefresh={() => void refetch()}
     >
-      {pending ? (
+      {isPending ? (
         <Skeleton height={260} />
-      ) : failed ? (
-        <StateMessage icon="offline" title={t("inspect.loadErrorTitle")} body={t("inspect.loadErrorBody")} actionLabel={t("common.retry")} onAction={refresh} />
-      ) : farms.length === 0 ? (
-        <StateMessage icon="fields" title={t("inspect.noParcelsTitle")} body={t("inspect.noParcelsBody")} />
-      ) : farms.length === 1 ? (
-        <InspectorFarm farm={farms[0]} />
+      ) : isError ? (
+        <StateMessage icon="offline" title={t("inspect.loadErrorTitle")} body={t("inspect.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void refetch()} />
+      ) : requests.length === 0 ? (
+        <StateMessage icon="report" title={t("inspect.noneTitle")} body={t("inspect.noneBody")} />
       ) : (
-        <FarmCards farms={farms} bar={bar} />
+        <>
+          <Part title={t("inspect.toDo")} requests={toDo} numbers={numbers} />
+          <Part title={t("inspect.sentList")} requests={sent} numbers={numbers} />
+        </>
       )}
     </RolePage>
+  );
+}
+
+function Part({ title, requests, numbers }: { title: string; requests: ReportRequest[]; numbers: Map<string, number> }) {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  if (requests.length === 0) return null;
+  return (
+    <View style={{ gap: space.md }}>
+      <AppText variant="section" accessibilityRole="header">
+        {title}
+      </AppText>
+      <List>
+        {requests.map((r) => (
+          <ListRow
+            key={r.id}
+            title={r.parcelName}
+            sub={[
+              r.square ? t("inspect.squareN", { n: numbers.get(r.id) }) : t("inspect.wholeParcel"),
+              r.farmName,
+              t("inspect.askedOn", { date: shortDate(r.requestedAt.slice(0, 10), 0, i18n.language) }),
+            ].join(" · ")}
+            lead={
+              r.status === "rejected" ? <Lead icon="redo" tone="danger" size={48} /> : r.status === "waiting" ? <Lead icon="notFound" size={48} /> : <Lead icon="report" tone="plain" size={48} />
+            }
+            labels={<StatusLabel status={r.status} />}
+            onPress={() => router.push({ pathname: "/inspect/[id]", params: { id: r.id } })}
+          />
+        ))}
+      </List>
+    </View>
   );
 }

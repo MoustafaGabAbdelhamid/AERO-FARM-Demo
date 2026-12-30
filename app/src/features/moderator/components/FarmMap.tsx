@@ -18,7 +18,7 @@ const withAlpha = (hex: string, alpha: number) => {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 };
 
-export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "status", farmTag, interactive = true }: FarmMapProps) {
+export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "status", farmTag, interactive = true, marks = [], showMe = false }: FarmMapProps) {
   const mapRef = useRef<MapView>(null);
   const all = useMemo(() => parcels.flatMap((p) => p.boundary), [parcels]);
   const [view, setView] = useState<{ region: Region; w: number; h: number } | null>(null);
@@ -64,6 +64,7 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "
       rotateEnabled={false}
       pitchEnabled={false}
       toolbarEnabled={false}
+      showsUserLocation={showMe}
     >
       {parcels.map((p) => {
         const paint = paintOf(p, STATUS[p.status].solid, STATUS[p.status].border, mapStyle.fillOpacity, mapStyle.noDataFillOpacity);
@@ -84,6 +85,9 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "
           </Fragment>
         );
       })}
+      {marks.map((m) => (
+        <Polygon key={`mark-${m.key}-${m.color}`} coordinates={m.corners} fillColor={m.color} strokeColor={mapStyle.line} strokeWidth={2} zIndex={5} />
+      ))}
       {showLabels && !outline && view
         ? parcels.map((p) => {
             const label = labels[p.id];

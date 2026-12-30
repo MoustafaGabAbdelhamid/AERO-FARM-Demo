@@ -20,7 +20,7 @@ export const SCREENS = {
   "owner.one": [["home", "/"], ["parcel", `/field/${parcel.canal}`], ["healthy", `/field/${parcel.long}`], ["alerts", "/alerts"], ["account", "/account"]],
   "owner.two": [["farms", "/"], ["nopicture", `/field/${parcel.east}`]],
   "owner.new": [["empty", "/"], ["alerts", "/alerts"]],
-  "inspector.one": [["home", "/"], ["farm", `/farm?id=${farm.green}`], ["waiting", request("canal")], ["rejected", request("house")], ["sent", request("long")], ["approved", request("south")]],
+  "inspector.one": [["home", "/"], ["map", "/map"], ["waiting", request("canal")], ["rejected", request("house")], ["sent", request("long")], ["approved", request("south")]],
   "moderator.one": [["home", "/"], ["farm", `/farm?id=${farm.green}`], ["parcel", `/field/${parcel.canal}`], ["history", `/history?id=${parcel.canal}`], ["nofarm", `/farm?id=${farm.hill}`]],
   "admin.one": [["home", "/"], ["photos", "/reports"], ["farms", "/farms"], ["farm", `/admin/farm?id=${farm.green}`], ["import", "/admin/import"], ["people", "/people"], ["owner", `/admin/person/${who["owner.one"]}`], ["inspector", `/admin/person/${who["inspector.one"]}`], ["sensors", "/admin/sensors"]],
 };

@@ -13,7 +13,7 @@ after(() => app?.close());
 
 const MENU = {
   "owner.one": ["My farm", "Alerts", "Account"],
-  "inspector.one": ["Reports", "Account"],
+  "inspector.one": ["Reports", "Map", "Account"],
   "moderator.one": ["Farms", "Account"],
   "admin.one": ["Dashboard", "Reports", "Farms", "People"],
 };

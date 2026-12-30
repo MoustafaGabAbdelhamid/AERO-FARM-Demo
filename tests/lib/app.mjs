@@ -87,9 +87,12 @@ export async function open() {
   };
 }
 
+/** Only what is on the open page. The pages of the other tabs stay loaded behind it, closed to people (inert). */
+export const onTop = (page, found) => found.and(page.locator(":not([inert] *)")).filter({ visible: true });
+
 /** Waits until a text can really be read: inside the window, not only somewhere in the page. */
 export async function readable(page, text, timeout = 10_000) {
-  const found = page.getByText(text).filter({ visible: true }).first();
+  const found = onTop(page, page.getByText(text)).first();
   await found.waitFor({ timeout });
   const size = page.viewportSize();
   let box;

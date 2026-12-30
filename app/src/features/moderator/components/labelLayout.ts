@@ -15,7 +15,7 @@ export const TAG_H = 24;
 const EDGE = 4; // space between the tag and the parcel's edge
 
 // Rough width of the full tag: sign + padding + about 7.5 px per letter, capped like the tag itself.
-const tagWidth = (label: string) => Math.min(130, 32 + label.length * 7.5);
+const tagWidth = (label: string, sign: boolean) => Math.min(130, (sign ? 32 : 14) + label.length * 7.5);
 
 /** Where a straight line through the ring is inside it: its longest piece. axis: the line runs along it. */
 function longestInside(ring: Point[], axis: "x" | "y", at: number): [number, number] | null {
@@ -41,14 +41,16 @@ export function labelLayout(parcels: MapParcel[], project: (p: LatLng) => Point)
     if (!down) continue;
     const height = down[1] - down[0];
     // The tag at a height, if the parcel is wide enough there to leave most of it free.
+    // A parcel without a colour (the inspector's map) has nothing to hide, so its name may take more room.
+    const room = p.outlineOnly ? 1.6 : 3.2;
     const place = (w: number, h: number): Point | null => {
-      if (height < h * 3.2) return null;
+      if (height < h * room) return null;
       const y = down[0] + EDGE + h / 2;
       const across = longestInside(ring, "x", y);
       if (!across || across[1] - across[0] < w + 2 * EDGE) return null;
       return { x: Math.min(Math.max(x, across[0] + EDGE + w / 2), across[1] - EDGE - w / 2), y };
     };
-    const tag = place(tagWidth(shown(p.name)), TAG_H);
+    const tag = place(tagWidth(shown(p.name), !p.outlineOnly && !p.paint), TAG_H);
     if (tag) {
       out[p.id] = { mode: "full", size: TAG_H, ...tag };
       continue;

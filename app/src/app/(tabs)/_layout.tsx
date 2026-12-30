@@ -74,6 +74,9 @@ export default function TabsLayout() {
         <Tabs.Screen name="farms" options={place(t("tabs.farms"), "fields")} />
         <Tabs.Screen name="people" options={place(t("tabs.people"), "people")} />
       </Tabs.Protected>
+      <Tabs.Protected guard={role === "inspector"}>
+        <Tabs.Screen name="map" options={place(t("tabs.map"), "fields")} />
+      </Tabs.Protected>
       <Tabs.Protected guard={role === "farm_owner"}>
         <Tabs.Screen name="alerts" options={place(t("tabs.alerts"), "alerts", newAlerts)} />
       </Tabs.Protected>

@@ -49,6 +49,8 @@ import { UserPlusIcon } from "phosphor-react-native/src/icons/UserPlus";
 import { SignOutIcon } from "phosphor-react-native/src/icons/SignOut";
 import { ClipboardTextIcon } from "phosphor-react-native/src/icons/ClipboardText";
 import { QuestionIcon } from "phosphor-react-native/src/icons/Question";
+import { ArrowCounterClockwiseIcon } from "phosphor-react-native/src/icons/ArrowCounterClockwise";
+import { PaperPlaneTiltIcon } from "phosphor-react-native/src/icons/PaperPlaneTilt";
 import { InfoIcon } from "phosphor-react-native/src/icons/Info";
 import { ImageIcon } from "phosphor-react-native/src/icons/Image";
 import { BroadcastIcon } from "phosphor-react-native/src/icons/Broadcast";
@@ -135,10 +137,12 @@ const ICONS = {
   logOut: SignOutIcon,
   report: ClipboardTextIcon,
   help: QuestionIcon,
+  redo: ArrowCounterClockwiseIcon,
+  send: PaperPlaneTiltIcon,
 } satisfies Record<string, PhosphorIcon>;
 
 // Arrows that point "forward" flip in Arabic (right-to-left).
-const MIRRORED = new Set<IconName>(["forward", "back", "openMaps", "logOut"]);
+const MIRRORED = new Set<IconName>(["forward", "back", "openMaps", "logOut", "redo", "send"]);
 
 // Filled, these are a white sign in a box. A thick line is clearer.
 const LINES = new Set<IconName>(["gotIt", "add", "minus", "close", "forward", "back", "more", "less", "openList"]);
