@@ -143,6 +143,7 @@ npm test
 
 `npm run up` keeps the copy, so you can run the tests again and again. `npm run down` removes it.
 `npm run test:rescue` practises putting a backup back on an empty machine.
+`npm run test:old-app` runs the app of the last release against the backend as it is now.
 
 ## Project structure
 
