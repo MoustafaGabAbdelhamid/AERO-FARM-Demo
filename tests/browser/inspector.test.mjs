@@ -3,7 +3,8 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { build, onTop, open, readable } from "../lib/app.mjs";
-import { parcel, who } from "../lib/names.mjs";
+import { parcel } from "../lib/names.mjs";
+import { newRequest } from "../lib/requests.mjs";
 import { login } from "../lib/server.mjs";
 
 const PHOTO = fileURLToPath(new URL("../files/onion.jpg", import.meta.url));
@@ -21,17 +22,6 @@ async function inspector(at, options) {
   return phone;
 }
 const request = async (p, state) => (await (await login("inspector.one")).requests()).find((r) => r.parcel === parcel[p] && (!state || r.state === state));
-
-/** A new request for inspector.one, on a square of its own. */
-async function ask(p, photos) {
-  const admin = await login("admin.one");
-  const me = await login("inspector.one");
-  const earlier = (await me.requests()).map((r) => r.id);
-  const squares = await admin.squares(parcel[p]);
-  const s = squares[Math.floor(Math.random() * squares.length)];
-  await admin.askForReports(who["inspector.one"], [{ parcel: parcel[p], x: s.x, y: s.y, photos }]);
-  return (await me.requests()).find((r) => !earlier.includes(r.id));
-}
 
 test("the list has what to do first, and what was sent below", async () => {
   const { page } = await inspector();
@@ -95,7 +85,7 @@ test("a rejected request shows the admin's reason first", async () => {
 });
 
 test("the whole visit: right place, photos, crop from big buttons, sent", async () => {
-  const { id, middle } = await ask("palm", 2);
+  const { id, middle } = await newRequest("palm", 2);
   const phone = await inspector(middle);
   const { page } = phone;
   await phone.go(`/inspect/${id}`);

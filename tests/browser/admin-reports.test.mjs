@@ -4,6 +4,7 @@ import { after, before, test } from "node:test";
 
 import { build, onTop, open, readable } from "../lib/app.mjs";
 import { parcel, who } from "../lib/names.mjs";
+import { newRequest } from "../lib/requests.mjs";
 import { login } from "../lib/server.mjs";
 
 const PHOTO = readFileSync(new URL("../files/onion.jpg", import.meta.url));
@@ -24,13 +25,8 @@ async function admin(path, options) {
 
 /** A new report of inspector.one that waits for the admin. */
 async function report(note) {
-  const boss = await login("admin.one");
   const me = await login("inspector.one");
-  const earlier = (await me.requests()).map((r) => r.id);
-  const squares = await boss.squares(parcel.palm);
-  const s = squares[Math.floor(Math.random() * squares.length)];
-  await boss.askForReports(who["inspector.one"], [{ parcel: parcel.palm, x: s.x, y: s.y, photos: 2 }]);
-  const request = (await me.requests()).find((r) => !earlier.includes(r.id));
+  const request = await newRequest("palm", 2);
   const crop = (await me.crops()).find((c) => c.name === "Onion").id;
   await me.sendReport({ request: request.id, at: request.middle, crop, note, photos: [await me.uploadPhoto(PHOTO), await me.uploadPhoto(PHOTO)] });
   return request.id;

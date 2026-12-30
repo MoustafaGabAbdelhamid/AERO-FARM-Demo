@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
 import { build, open, readable } from "../lib/app.mjs";
-import { parcel, who } from "../lib/names.mjs";
+import { parcel } from "../lib/names.mjs";
+import { newRequest } from "../lib/requests.mjs";
 import { login } from "../lib/server.mjs";
 
 let app;
@@ -71,13 +72,8 @@ test("“I did it” shows a short message with Undo", async () => {
 
 test("rejecting a report opens a sheet for the reason, and the inspector gets it", async () => {
   // A report of its own, so that other tests keep theirs.
-  const admin = await login("admin.one");
   const inspector = await login("inspector.one");
-  const squares = await admin.squares(parcel.palm);
-  const square = squares[Math.floor(Math.random() * squares.length)];
-  const earlier = (await inspector.requests()).map((r) => r.id);
-  await admin.askForReports(who["inspector.one"], [{ parcel: parcel.palm, x: square.x, y: square.y, photos: 1 }]);
-  const request = (await inspector.requests()).find((r) => !earlier.includes(r.id));
+  const request = await newRequest("palm", 1);
   await inspector.sendReport({ request: request.id, at: request.middle, crop: null, photos: [await inspector.uploadPhoto(new Uint8Array([255, 216, 255, 224]))] });
 
   const phone = await phoneOf("admin.one");
