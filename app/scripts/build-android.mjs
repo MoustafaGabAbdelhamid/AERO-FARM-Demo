@@ -11,6 +11,7 @@ import { phoneEnv } from "./release-env.mjs";
 const env = phoneEnv({ APP_BUILD: "installed" });
 const run = (command, options = { stdio: "inherit" }) => execSync(command, { env, ...options });
 if (run("git status --porcelain -- .", { encoding: "utf8" }).trim()) throw new Error("Commit first: Expo builds the last commit");
-// The builder needs the backend's address too.
-run(`npx eas-cli@latest env:create preview --name EXPO_PUBLIC_API_URL --value ${env.EXPO_PUBLIC_API_URL} --visibility sensitive --scope project --force --non-interactive`, { stdio: ["ignore", "ignore", "inherit"] });
+// The builder needs these two as well. They aren't in eas.json, because that file is public.
+for (const name of ["EXPO_PUBLIC_API_URL", "PHONE_CHANNEL"])
+  run(`npx eas-cli@latest env:create preview --name ${name} --value ${env[name]} --visibility sensitive --scope project --force --non-interactive`, { stdio: ["ignore", "ignore", "inherit"] });
 run(`npx eas-cli@latest build --platform android --profile team ${process.argv.slice(2).join(" ")}`);
