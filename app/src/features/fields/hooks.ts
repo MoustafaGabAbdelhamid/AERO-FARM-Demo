@@ -20,7 +20,9 @@ export function useField(id: string) {
   return useQuery({
     queryKey: ["fields", id],
     queryFn: () => fieldsRepo.get(id),
-    placeholderData: () => queryClient.getQueryData<Field[]>(["fields"])?.find((f) => f.id === id),
+    // From the list, with its age: it shows at once, is refreshed behind, and stays when there is no internet.
+    initialData: () => queryClient.getQueryData<Field[]>(["fields"])?.find((f) => f.id === id),
+    initialDataUpdatedAt: () => queryClient.getQueryState(["fields"])?.dataUpdatedAt,
   });
 }
 

@@ -11,10 +11,12 @@ import { ChoiceChips } from "@/components/Form";
 import { Lead } from "@/components/List";
 import { MapNote } from "@/components/MapParts";
 import { LoadingScreen } from "@/components/Motion";
+import { useOfflineLine } from "@/components/OfflineLine";
 import { PickField } from "@/components/PickField";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, space } from "@/constants/theme";
 import { useFields } from "@/features/fields/hooks";
+import { useSettings } from "@/lib/settings";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
 import { groupFarms } from "@/features/moderator/farms";
 import { useMyRequests } from "./hooks";
@@ -25,6 +27,8 @@ export function InspectorMapScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const focused = useIsFocused();
+  const line = useOfflineLine();
+  const { dark } = useSettings();
   const { height } = useWindowDimensions();
   const params = useLocalSearchParams<{ farm?: string }>();
   const fields = useFields();
@@ -65,7 +69,7 @@ export function InspectorMapScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.page }}>
-      {focused ? <StatusBar style="light" /> : null}
+      {focused ? <StatusBar style={line && !dark ? "dark" : "light"} /> : null}
       <View style={{ height: mapHeight }}>
         <FarmMap
           farmId={farm.id}

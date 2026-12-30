@@ -6,25 +6,12 @@ import { View } from "react-native";
 
 import { colors, fonts, mapStyle, radius, space } from "@/constants/theme";
 import type { LatLng } from "@/lib/geo";
+import { areaOf, between, CREDIT, TILE, tilesFor, world, type Look, type Place, type ToScreen } from "@/lib/tiles";
 import { AppText } from "./AppText";
 import { IconButton } from "./Button";
 
-const TILE = 256;
-const DEEPEST = 18; // the pictures of farmland end here; closer than this they are only drawn larger
 const CLOSEST = 22;
 const FARTHEST = 11;
-const TILES = process.env.EXPO_PUBLIC_MAP_TILES ?? "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-const CREDIT = "Esri, Maxar, Earthstar Geographics";
-
-type Place = { x: number; y: number }; // the world as a square from 0 to 1, as map tiles are cut
-type Look = { middle: Place; zoom: number };
-export type ToScreen = (p: LatLng) => Place;
-
-const world = (p: LatLng): Place => {
-  const s = Math.sin((p.latitude * Math.PI) / 180);
-  return { x: (p.longitude + 180) / 360, y: 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI) };
-};
-const between = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 
 function PictureUnder({ picture: p, toScreen }: { picture: NonNullable<Props["picture"]>; toScreen: ToScreen }) {
   const [a, b] = [toScreen({ latitude: p.north, longitude: p.west }), toScreen({ latitude: p.south, longitude: p.east })];
@@ -48,12 +35,7 @@ export function TileMap({ points, bottomInset = 0, endInset = 0, picture, childr
   const dragged = useRef(0); // how far this touch went: a drag isn't a tap
   const rtl = i18n.language === "ar";
 
-  const area = useMemo(() => {
-    const all = points.map(world);
-    const xs = all.map((p) => p.x);
-    const ys = all.map((p) => p.y);
-    return { west: Math.min(...xs), east: Math.max(...xs), north: Math.min(...ys), south: Math.max(...ys) };
-  }, [points]);
+  const area = useMemo(() => areaOf(points), [points]);
 
   // The start: everything in the part that no panel covers.
   const framed = useMemo<Look>(() => {
@@ -138,15 +120,7 @@ export function TileMap({ points, bottomInset = 0, endInset = 0, picture, childr
     return { x: size.w / 2 + (at.x - look.middle.x) * scale, y: size.h / 2 + (at.y - look.middle.y) * scale };
   };
 
-  // The tiles that this view needs, at the nearest whole zoom.
-  const z = between(Math.round(look.zoom), 1, DEEPEST);
-  const count = 2 ** z;
-  const px = scale / count; // how large one tile is drawn
-  const [left, top] = [look.middle.x * count - size.w / 2 / px, look.middle.y * count - size.h / 2 / px];
-  const tiles = [];
-  if (size.w > 0)
-    for (let y = Math.max(0, Math.floor(top)); y <= Math.min(count - 1, Math.floor(top + size.h / px)); y++)
-      for (let x = Math.floor(left); x <= Math.floor(left + size.w / px); x++) tiles.push({ x, y, key: `${z}/${y}/${x}` });
+  const tiles = picture ? [] : tilesFor(look, size);
 
   return (
     <div
@@ -171,14 +145,14 @@ export function TileMap({ points, bottomInset = 0, endInset = 0, picture, childr
       style={{ position: "absolute", inset: 0, overflow: "hidden", touchAction: "none", userSelect: "none", backgroundColor: mapStyle.ground, direction: "ltr" }}
     >
       {picture ? <PictureUnder picture={picture} toScreen={toScreen} /> : null}
-      {(picture ? [] : tiles).map((tile) => (
+      {tiles.map((tile) => (
         <img
           key={tile.key}
-          src={TILES.replace("{z}", String(z)).replace("{y}", String(tile.y)).replace("{x}", String(tile.x))}
+          src={tile.uri}
           alt=""
           draggable={false}
           onError={(e) => (e.currentTarget.style.visibility = "hidden")} // a missing picture: the ground stays, no broken sign
-          style={{ position: "absolute", left: Math.round((tile.x - left) * px), top: Math.round((tile.y - top) * px), width: Math.ceil(px) + 1, height: Math.ceil(px) + 1 }}
+          style={{ position: "absolute", left: tile.left, top: tile.top, width: tile.size, height: tile.size }}
         />
       ))}
       {size.w > 0 && points.length > 0 ? children(toScreen, size) : null}

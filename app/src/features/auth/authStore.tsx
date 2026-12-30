@@ -130,10 +130,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     show(null);
   }, [userId, profile, show]);
 
-  // Farm owners get push alerts on this phone.
+  // Farm owners and inspectors get messages on this phone, once they said yes (see PushAsk).
   const role = profile?.role;
   useEffect(() => {
-    if (role === "farm_owner") void registerForPush();
+    if (role === "farm_owner" || role === "inspector") void registerForPush();
   }, [role]);
 
   const signIn = async (username: string, password: string): Promise<LoginError | null> => {

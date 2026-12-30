@@ -11,6 +11,7 @@ import { colors, space } from "@/constants/theme";
 import { useSettings } from "@/lib/settings";
 import { useWide } from "@/lib/useWide";
 import { AppText } from "./AppText";
+import { useOfflineLine } from "./OfflineLine";
 import { FormScroll } from "./FormScroll";
 
 type Props = {
@@ -29,6 +30,8 @@ export function RolePage({ over, title, sub, end, action, wideActions, children,
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const wide = useWide();
+  const line = useOfflineLine();
+  const { dark } = useSettings();
   if (wide)
     return (
       <FormScroll style={{ backgroundColor: colors.page }} contentContainerStyle={{ width: "100%", maxWidth: 1240, padding: space.xxl, gap: space.xl }}>
@@ -47,7 +50,7 @@ export function RolePage({ over, title, sub, end, action, wideActions, children,
     );
   return (
     <View style={{ flex: 1, backgroundColor: colors.page }}>
-      {focused ? <StatusBar style="light" /> : null}
+      {focused ? <StatusBar style={line && !dark ? "dark" : "light"} /> : null}
       <View style={{ height: insets.top, backgroundColor: colors.hero }} />
       <FormScroll
         contentContainerStyle={{ flexGrow: 1 }}

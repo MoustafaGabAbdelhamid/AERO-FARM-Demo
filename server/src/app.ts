@@ -6,7 +6,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
 
-import { newestBackup } from "./backup.ts";
+import { newestBackup, nightlyBackup } from "./backup.ts";
 import { config } from "./config.ts";
 import { owner } from "./db.ts";
 import { keepError } from "./errors.ts";
@@ -60,6 +60,13 @@ app.get("/backup", async (c) => {
   c.header("content-length", String(file.bytes));
   c.header("content-disposition", `attachment; filename="${file.name}"`);
   return c.body(Readable.toWeb(createReadStream(file.path)) as ReadableStream);
+});
+/** Makes a backup now: before a release, and before anything is moved. */
+app.post("/backup/now", async (c) => {
+  if (!config.backupKey || c.req.header("x-backup-key") !== config.backupKey) no(404, "not_found");
+  await nightlyBackup();
+  const file = await newestBackup();
+  return file ? c.json({ name: file.name, bytes: file.bytes }) : no(409, "no_password");
 });
 /** The second place says that it has it. */
 app.post("/backup/kept", async (c) => {

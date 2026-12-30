@@ -285,7 +285,8 @@
     "cropYouSaw": "Crop you saw",
     "yourNote": "Your note",
     "arrived": "Arrived {{when}}",
-    "sentLocked": "A sent report can’t be changed."
+    "sentLocked": "A sent report can’t be changed.",
+    "openOnce": "Open a request once with internet. After that it also works without a signal."
   },
   "sensors": {
     "title": "What the sensor box says",
@@ -718,7 +719,28 @@
     "notFound": "This farm isn't available."
   },
   "push": {
-    "channel": "Parcel alerts"
+    "channel": "Parcel alerts",
+    "farm_owner": {
+      "title": "Can we tell you when a parcel needs you?",
+      "body": "You get one message when a parcel is not healthy. No advertising.",
+      "example": "Canal parcel is not healthy",
+      "exampleBody": "Low water. Tap to see where."
+    },
+    "inspector": {
+      "title": "Can we tell you about new requests?",
+      "body": "You get a message when a report is asked, or when one must be redone.",
+      "example": "New report: Canal parcel",
+      "exampleBody": "Green Farm, photos: 3"
+    },
+    "next": "This is an example. Next, the phone asks for your permission.",
+    "on": "Turn on messages",
+    "notNow": "Not now",
+    "setting": "Messages",
+    "state": {
+      "on": "On",
+      "ask": "Off. Tap to turn them on.",
+      "off": "Off. Turn them on in the phone’s settings."
+    }
   },
   "state": {
     "healthy": "Healthy",

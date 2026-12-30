@@ -65,13 +65,15 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
   const router = useRouter();
   const requests = useMyRequests();
   const request = requests.data?.find((r) => r.id === requestId);
-  const { data: field, isPending: fieldPending } = useField(request?.parcelId ?? "");
+  const { data: field, isPending: fieldPending, isError: fieldFailed, refetch: loadField } = useField(request?.parcelId ?? "");
   const [sent, setSent] = useState<"sent" | "queued" | null>(null);
   const wide = useWide();
 
   if (requests.isPending || (request && fieldPending)) return <LoadingScreen map />;
   if (requests.isError)
     return <StateMessage icon="offline" title={t("inspect.loadErrorTitle")} body={t("inspect.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void requests.refetch()} />;
+  // "Not found" is only said when the backend really answered that.
+  if (request && fieldFailed && !field) return <StateMessage icon="offline" title={t("offline.none")} body={t("inspect.openOnce")} actionLabel={t("common.retry")} onAction={() => void loadField()} />;
   if (!request || !field) return <StateMessage icon="notFound" title={t("inspect.notFoundTitle")} body={t("inspect.notFoundBody")} />;
   if (sent) return <Sent how={sent} next={[...requests.data].sort(byWhatIsFirst).find((r) => isToDo(r) && r.id !== request.id)} />;
 

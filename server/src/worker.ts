@@ -38,13 +38,17 @@ export async function getPictures(): Promise<void> {
 export async function sendPushes(): Promise<void> {
   for (const row of await owner("select id, messages, tries from private.push_queue order by id limit 20")) {
     try {
-      const res = await fetch("https://exp.host/--/api/v2/push/send", {
+      const res = await fetch(process.env.PUSH_TO ?? "https://exp.host/--/api/v2/push/send", {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify(row.messages),
         signal: AbortSignal.timeout(20_000),
       });
       if (!res.ok) throw new Error(`push ${res.status}`);
+      // One answer for each message, in the same order. A phone without the app any more leaves the list.
+      const { data } = (await res.json().catch(() => ({}))) as { data?: { status: string; details?: { error?: string } }[] };
+      const gone = (data ?? []).flatMap((d, i) => (d.details?.error === "DeviceNotRegistered" ? [(row.messages as { to: string }[])[i]!.to] : []));
+      if (gone.length > 0) await owner("delete from public.push_tokens where token = any($1)", [gone]);
       await owner("delete from private.push_queue where id = $1", [row.id]);
     } catch (e) {
       console.error("push:", (e as Error).message);

@@ -2,13 +2,18 @@
 // (hidden while the parcel is small on the screen). Tap a parcel to open it.
 // The map stays on the farm: dragging or zooming away slides it back.
 import { Fragment, useMemo, useRef, useState } from "react";
-import { StyleSheet } from "react-native";
-import MapView, { Marker, Overlay, Polygon, type Region } from "react-native-maps";
+import { StyleSheet, View } from "react-native";
+import { Path } from "react-native-svg";
+import MapView, { Marker, Polygon, type Region } from "react-native-maps";
 
+import { OwnMap } from "@/components/OwnMap";
 import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
-import { keepInside, startRegion } from "@/lib/mapBounds";
 import { useFarmPicture } from "@/features/fields/useFarmPicture";
+import { pointInPolygon, type LatLng } from "@/lib/geo";
+import { keepInside, startRegion } from "@/lib/mapBounds";
+import { useOwnMap } from "@/lib/ownMap";
+import type { ToScreen } from "@/lib/tiles";
 import { centerOf, paintOf, type FarmMapProps } from "./farmMapShared";
 import { labelLayout } from "./labelLayout";
 import { CountBadge, ParcelLabel } from "./ParcelLabel";
@@ -18,9 +23,67 @@ const withAlpha = (hex: string, alpha: number) => {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 };
 
-export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0, marks = [], showMe = false, farmId }: FarmMapProps) {
+export function FarmMap(props: FarmMapProps) {
+  return useOwnMap() ? <OwnFarmMap {...props} /> : <GoogleOrAppleMap {...props} />;
+}
+
+function OwnFarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0, marks = [], showMe = false, farmId }: FarmMapProps) {
+  const picture = useFarmPicture(farmId);
+  const borders = JSON.stringify(parcels.map((p) => p.boundary));
+  const points = useMemo(() => (JSON.parse(borders) as LatLng[][]).flat(), [borders]);
+  const line = (ring: LatLng[], at: ToScreen) =>
+    `M${ring
+      .map(at)
+      .map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+      .join("L")}Z`;
+  return (
+    <OwnMap
+      points={points}
+      bottomInset={bottomInset}
+      picture={picture}
+      showMe={showMe}
+      onTap={(p) => {
+        const hit = parcels.find((x) => x.tappable !== false && pointInPolygon(p, x.boundary));
+        if (hit) onPressParcel?.(hit.id);
+      }}
+      shapes={(at) => (
+        <>
+          {parcels.map((p) => {
+            const paint = paintOf(p, STATUS[p.status].solid, STATUS[p.status].border, mapStyle.fillOpacity, mapStyle.noDataFillOpacity);
+            return <Path key={p.id} d={line(p.boundary, at)} fill={paint.solid} fillOpacity={paint.opacity} stroke={mapStyle.line} strokeWidth={2.5} />;
+          })}
+          {marks.map((m) => (
+            <Path key={m.key} d={line(m.corners, at)} fill={m.color} stroke={mapStyle.line} strokeWidth={2} />
+          ))}
+        </>
+      )}
+      labels={(at) => {
+        const places = showLabels ? labelLayout(parcels, at) : {};
+        return parcels.map((p) => {
+          const label = places[p.id];
+          const middle = at(centerOf(p.boundary));
+          return (
+            <Fragment key={p.id}>
+              {label ? (
+                <View style={{ position: "absolute", left: label.x, top: label.y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }], pointerEvents: "none" }}>
+                  <ParcelLabel parcel={p} mode={label.mode} size={label.size} />
+                </View>
+              ) : null}
+              {p.badge ? (
+                <View style={{ position: "absolute", left: middle.x, top: middle.y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }], pointerEvents: "none" }}>
+                  <CountBadge count={p.badge} />
+                </View>
+              ) : null}
+            </Fragment>
+          );
+        });
+      }}
+    />
+  );
+}
+
+function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0, marks = [], showMe = false }: FarmMapProps) {
   const mapRef = useRef<MapView>(null);
-  const picture = useFarmPicture(farmId); // without internet
   const all = useMemo(() => parcels.flatMap((p) => p.boundary), [parcels]);
   const [view, setView] = useState<{ region: Region; w: number; h: number } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -49,7 +112,7 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset
     <MapView
       ref={mapRef}
       style={StyleSheet.absoluteFill}
-      mapType={picture ? "none" : "satellite"}
+      mapType="satellite"
       initialRegion={startRegion(all)}
       onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       onMapReady={() =>
@@ -64,7 +127,6 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset
       toolbarEnabled={false}
       showsUserLocation={showMe}
     >
-      {picture ? <Overlay image={{ uri: picture.uri }} bounds={[[picture.north, picture.west], [picture.south, picture.east]]} /> : null}
       {parcels.map((p) => {
         const paint = paintOf(p, STATUS[p.status].solid, STATUS[p.status].border, mapStyle.fillOpacity, mapStyle.noDataFillOpacity);
         const canTap = !!onPressParcel && p.tappable !== false;

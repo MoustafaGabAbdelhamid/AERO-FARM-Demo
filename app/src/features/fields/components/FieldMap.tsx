@@ -1,14 +1,18 @@
 // Satellite map of one field, with every 10 m square coloured by its status.
 // The map stays on the field: dragging or zooming away slides it back.
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { StyleSheet } from "react-native";
-import MapView, { Overlay, Polygon, type MapPressEvent } from "react-native-maps";
+import { Path } from "react-native-svg";
+import MapView, { Polygon, type MapPressEvent } from "react-native-maps";
 
-import { STATUS } from "@/constants/labels";
+import { OwnMap } from "@/components/OwnMap";
+import { STATUS, type Status } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import { nearestSquare, type LatLng } from "@/lib/geo";
 import { keepInside, startRegion } from "@/lib/mapBounds";
 import { newTapFilter } from "@/lib/mapTaps";
+import { useOwnMap } from "@/lib/ownMap";
+import type { ToScreen } from "@/lib/tiles";
 import { useFarmPicture } from "../useFarmPicture";
 import type { Field, FieldSquare, MapMark } from "../types";
 
@@ -29,9 +33,51 @@ const withAlpha = (hex: string, alpha: number) => {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 };
 
-export function FieldMap({ field, squares, selected, onSelect, bottomInset, frameOn, marks = [], showMe = false }: Props) {
+export function FieldMap(props: Props) {
+  return useOwnMap() ? <OwnFieldMap {...props} /> : <GoogleOrAppleMap {...props} />;
+}
+
+const line = (ring: LatLng[], at: ToScreen) =>
+  `M${ring
+    .map(at)
+    .map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+    .join("L")}Z`;
+
+function OwnFieldMap({ field, squares, selected, onSelect, bottomInset, frameOn, marks = [], showMe }: Props) {
+  const picture = useFarmPicture(field.farmId);
+  const points = useMemo(() => (frameOn && frameOn.length > 0 ? frameOn : field.boundary), [frameOn, field.boundary]);
+  // One path for each colour: far quicker to draw than hundreds of squares.
+  const byStatus = useMemo(() => {
+    const out = new Map<Status, FieldSquare[]>();
+    for (const s of squares) out.set(s.status, [...(out.get(s.status) ?? []), s]);
+    return [...out];
+  }, [squares]);
+  return (
+    <OwnMap
+      points={points}
+      bottomInset={bottomInset}
+      picture={picture}
+      showMe={showMe}
+      onTap={(p) => onSelect(nearestSquare(squares, p) ?? null)}
+      shapes={(at) => (
+        <>
+          {byStatus.map(([status, list]) => (
+            <Path key={status} d={list.map((s) => line(s.corners, at)).join("")} fill={STATUS[status].solid} fillOpacity={status === "noData" ? mapStyle.noDataFillOpacity : mapStyle.fillOpacity} stroke={mapStyle.gridLine} strokeWidth={0.6} />
+          ))}
+          <Path d={line(field.boundary, at)} fill="none" stroke={mapStyle.outerOutline} strokeWidth={5} />
+          <Path d={line(field.boundary, at)} fill="none" stroke={mapStyle.line} strokeWidth={2.5} />
+          {marks.map((m) => (
+            <Path key={m.key} d={line(m.corners, at)} fill={m.color} fillOpacity={0.8} stroke={mapStyle.line} strokeWidth={3} />
+          ))}
+          {selected ? <Path d={line(selected.corners, at)} fill="none" stroke={mapStyle.line} strokeWidth={4} /> : null}
+        </>
+      )}
+    />
+  );
+}
+
+function GoogleOrAppleMap({ field, squares, selected, onSelect, bottomInset, frameOn, marks = [], showMe = false }: Props) {
   const mapRef = useRef<MapView>(null);
-  const picture = useFarmPicture(field.farmId); // without internet
   const [isNewTap] = useState(newTapFilter);
   const [height, setHeight] = useState(0);
 
@@ -51,7 +97,7 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
     <MapView
       ref={mapRef}
       style={StyleSheet.absoluteFill}
-      mapType={picture ? "none" : "satellite"}
+      mapType="satellite"
       initialRegion={startRegion(field.boundary)}
       onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
       onMapReady={frameField}
@@ -62,7 +108,6 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
       toolbarEnabled={false}
       showsUserLocation={showMe}
     >
-      {picture ? <Overlay image={{ uri: picture.uri }} bounds={[[picture.north, picture.west], [picture.south, picture.east]]} /> : null}
       {squares.map((sq) => {
         const alpha = sq.status === "noData" ? mapStyle.noDataFillOpacity : mapStyle.fillOpacity;
         return (

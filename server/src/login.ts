@@ -140,6 +140,7 @@ export async function setPassword(person: string, password: string, mustChoose =
     const changed = await ask(`update login.account set password = $2, "updatedAt" = now() where "userId" = $1 and "providerId" = 'credential' returning id`, [person, hash]);
     if (changed.length === 0) throw new Error("not_found");
     await ask("update public.profiles set must_choose_password = $2 where id = $1", [person, mustChoose]);
+    await ask("delete from public.push_tokens where profile_id = $1", [person]); // logged out phones get no messages
     await ask('delete from login.session where "userId" = $1', [person]);
   });
 }

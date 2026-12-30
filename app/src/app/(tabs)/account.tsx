@@ -1,6 +1,6 @@
 // Who is logged in, their own phone number and password, the language and the look (light, dark, or like the phone), and logging out.
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AppText } from "@/components/AppText";
@@ -8,6 +8,7 @@ import { Button, ButtonRow, IconButton } from "@/components/Button";
 import { TextField } from "@/components/Form";
 import { Card, Lead, List, ListRow } from "@/components/List";
 import { askFirst, Sheet, showToast } from "@/components/Popup";
+import { PushSheet } from "@/components/PushAsk";
 import { RolePage } from "@/components/RolePage";
 import { LanguageChoice, LookChoice } from "@/components/SettingsChoices";
 import { colors } from "@/constants/theme";
@@ -17,6 +18,7 @@ import { useDrafts } from "@/features/inspector/drafts";
 import { ApiError, isOffline } from "@/lib/api";
 import { dayAndTime } from "@/lib/dates";
 import { shown } from "@/lib/names";
+import { pushState } from "@/lib/push";
 import { OFFLINE } from "@/lib/offline/mode";
 import { lastContact } from "@/lib/offline/online";
 import { useOutbox } from "@/lib/offline/outbox";
@@ -57,7 +59,9 @@ function PhoneSheet({ onClose }: { onClose: () => void }) {
 export default function AccountScreen() {
   const { t, i18n } = useTranslation();
   const { profile, signOut, changeMe } = useAuth();
-  const [sheet, setSheet] = useState<"phone" | "password" | null>(null);
+  const [sheet, setSheet] = useState<"phone" | "password" | "push" | null>(null);
+  const [messages, setMessages] = useState<"on" | "off" | "ask" | "never" | null>(null);
+  useEffect(() => void pushState().then(setMessages), [sheet]);
   const router = useRouter();
 
   // Ask first: a wrong tap shouldn't log out someone who may not remember the password.
@@ -103,6 +107,11 @@ export default function AccountScreen() {
         <LanguageChoice label={t("account.language")} onChosen={(language) => void changeMe({ language }).catch(() => {})} />
         <LookChoice />
       </Card>
+      {(profile?.role === "farm_owner" || profile?.role === "inspector") && messages !== "never" && messages !== null ? (
+        <List>
+          <ListRow title={t("push.setting")} sub={t(`push.state.${messages}`)} lead={<Lead icon="alerts" />} onPress={messages === "ask" ? () => setSheet("push") : undefined} />
+        </List>
+      ) : null}
       <ButtonRow>
         <Button label={t("account.signOut")} icon="logOut" kind="secondary" onPress={confirmSignOut} />
       </ButtonRow>
@@ -123,6 +132,7 @@ export default function AccountScreen() {
           </ButtonRow>
         </Sheet>
       ) : null}
+      {sheet === "push" && (profile?.role === "farm_owner" || profile?.role === "inspector") ? <PushSheet role={profile.role} visible onClose={() => setSheet(null)} /> : null}
       {sheet === "phone" ? <PhoneSheet onClose={() => setSheet(null)} /> : null}
     </RolePage>
   );

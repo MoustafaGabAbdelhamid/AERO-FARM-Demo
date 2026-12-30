@@ -4,10 +4,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 
-import { useAuth } from "@/features/auth/authStore";
+import { adminRepo } from "@/features/admin/adminRepo";
+import { useAuth, type Role } from "@/features/auth/authStore";
 import { fieldsRepo } from "@/features/fields/fieldsRepo";
 import { useFields } from "@/features/fields/hooks";
 import { farmPictureQuery } from "@/features/fields/useFarmPicture";
+import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
+import { suggestionsRepo } from "@/features/moderator/suggestionsRepo";
 import { api } from "@/lib/api";
 import { OFFLINE } from "./mode";
 import { lastContact, onConnected, useOnline } from "./online";
@@ -53,6 +56,21 @@ export function useOffline() {
   useLoadAhead();
 }
 
+/** What the pages of a role ask for, by the same names as on those pages. */
+const listsOf = (role: Role): [string[], () => Promise<unknown>][] => [
+  [["crops"], inspectionsRepo.crops],
+  ...(role === "farm_owner" ? [] : ([[["inspections", "all"], () => inspectionsRepo.list()]] as [string[], () => Promise<unknown>][])),
+  ...(role === "moderator" || role === "admin" ? ([[["suggestions"], suggestionsRepo.list]] as [string[], () => Promise<unknown>][]) : []),
+  ...(role === "admin"
+    ? ([
+        [["requests", "all"], () => inspectionsRepo.requests()],
+        [["admin", "farms"], adminRepo.farms],
+        [["admin", "parcels"], adminRepo.parcels],
+        [["admin", "people"], adminRepo.people],
+      ] as [string[], () => Promise<unknown>][])
+    : []),
+];
+
 /** The squares and the weeks of every parcel, so that all of them open without internet. */
 function useLoadAhead() {
   const queryClient = useQueryClient();
@@ -63,6 +81,7 @@ function useLoadAhead() {
     if (!OFFLINE || !fields || !online || !role) return;
     let on = true;
     void (async () => {
+      for (const [queryKey, queryFn] of listsOf(role)) if (on) await queryClient.prefetchQuery({ queryKey, queryFn, staleTime: 5 * 60_000 });
       for (const farm of new Set(fields.map((f) => f.farmId))) if (on) await queryClient.prefetchQuery(farmPictureQuery(farm));
       if (role === "inspector") return; // no results for an inspector
       for (const f of fields.slice(0, MOST_AHEAD)) {

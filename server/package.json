@@ -10,6 +10,8 @@
     "admin": "node src/admin.ts",
     "backup": "node src/backup.ts",
     "results": "node src/results.ts",
+    "release": "node release.mjs",
+    "fetch-backup": "node fetch-backup.mjs",
     "check": "tsc --noEmit"
   },
   "dependencies": {

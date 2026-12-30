@@ -15,14 +15,16 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppState, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 
 import { Button, ButtonRow } from "@/components/Button";
 import { FullPage } from "@/components/FullPage";
 import { LoadingScreen } from "@/components/Motion";
 import { Banner } from "@/components/Label";
-import { OfflineLine } from "@/components/OfflineLine";
+import { OfflineLine, useOfflineLine } from "@/components/OfflineLine";
 import { PopupHost, showToast } from "@/components/Popup";
+import { PushAsk } from "@/components/PushAsk";
 import { SideMenu } from "@/components/SideMenu";
 import { WebOffline } from "@/components/WebOffline";
 import { UpdateNeeded } from "@/components/UpdateNeeded";
@@ -118,6 +120,8 @@ function Screens() {
   useOpenAlertsFromPush();
   useOffline();
   const locked = useLocked();
+  const line = useOfflineLine();
+  const insets = useSafeAreaInsets();
   useEffect(() => whenItNeedsInternet(() => OFFLINE && showToast({ text: i18n.t("offline.needsInternet") })), []);
   // After a light/dark change the screens are drawn again from the start; go back to where it was changed.
   useEffect(() => {
@@ -157,7 +161,11 @@ function Screens() {
             <View style={{ flex: 1 }}>
               {loggedIn && !OFFLINE ? <WebOffline /> : null}
               {loggedIn ? <OfflineLine /> : null}
-              <AppStack loggedIn={loggedIn} isAdmin={isAdmin} rtl={rtl} dark={dark} />
+              {loggedIn ? <PushAsk /> : null}
+              {/* The line covers the place of the phone's clock, so the pages under it needn't. */}
+              <SafeAreaInsetsContext.Provider value={line ? { ...insets, top: 0 } : insets}>
+                <AppStack loggedIn={loggedIn} isAdmin={isAdmin} rtl={rtl} dark={dark} />
+              </SafeAreaInsetsContext.Provider>
             </View>
           </View>
         )}
@@ -203,10 +211,18 @@ function SwitchedOff() {
   );
 }
 
-// Tapping a push alert opens the Alerts tab.
+// Tapping a message opens what it is about.
 function useOpenAlertsFromPush() {
   const router = useRouter();
-  useEffect(() => onAlertTapped(() => router.push("/alerts")), [router]);
+  useEffect(
+    () =>
+      onAlertTapped(({ screen, id }) => {
+        if (screen === "alerts") router.push("/alerts");
+        else if (screen === "request" && id) router.push({ pathname: "/inspect/[id]", params: { id } });
+        else router.navigate("/");
+      }),
+    [router],
+  );
 }
 
 function AppStack({

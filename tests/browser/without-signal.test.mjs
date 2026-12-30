@@ -81,11 +81,9 @@ test("an owner opens the app without internet, sees the farm and the date, and â
 
 test("a report is made without a signal, survives closing the app, and arrives once with its own time", async () => {
   const { farm, inspector, requests, phone, page } = await visit({ photos: 2 });
-  await phone.go(`/inspect/${requests[0].id}`);
-  await readable(page, "You are in the right square.");
   await settle(page);
   await phone.signal(false);
-  await page.reload();
+  await phone.go(`/inspect/${requests[0].id}`); // never opened before
   await readable(page, "You are in the right square."); // the phone checks the place itself
   await fill(page, 2);
   await crop(page);

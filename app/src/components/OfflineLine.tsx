@@ -5,12 +5,21 @@ import { Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, fonts, space } from "@/constants/theme";
+import { useAuth } from "@/features/auth/authStore";
 import { dayAndTime } from "@/lib/dates";
 import { OFFLINE } from "@/lib/offline/mode";
 import { lastContact, useOnline } from "@/lib/offline/online";
 import { useOutbox } from "@/lib/offline/outbox";
 import { AppText } from "./AppText";
 import { Icon } from "./Icon";
+
+/** Is the line there? Then it is what lies behind the phone's clock. */
+export function useOfflineLine(): boolean {
+  const online = useOnline();
+  const open = useOutbox().some((c) => c.state !== "kept");
+  const loggedIn = !!useAuth().session;
+  return OFFLINE && loggedIn && (!online || open);
+}
 
 export function OfflineLine() {
   const { t, i18n } = useTranslation();
@@ -19,7 +28,8 @@ export function OfflineLine() {
   const insets = useSafeAreaInsets();
   const online = useOnline();
   const open = useOutbox().filter((c) => c.state !== "kept");
-  if (!OFFLINE || (online && open.length === 0)) return null;
+  const visible = useOfflineLine();
+  if (!visible) return null;
   const contact = lastContact();
   const asks = open.some((c) => c.state !== "waiting");
   const words = [online ? null : contact ? t("offline.saved", { when: dayAndTime(new Date(contact).toISOString(), i18n.language) }) : t("offline.none"), open.length > 0 ? t(asks ? "queue.needsYou" : "queue.count", { count: open.length }) : null].filter(Boolean).join(" · ");

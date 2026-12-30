@@ -65,6 +65,7 @@
     "check:maps": "node --test scripts/check-maps.mjs",
     "check:colours": "node --test scripts/check-colours.mjs",
     "publish:team": "expo export --clear --platform ios --platform android --output-dir dist && npx eas-cli@latest update --skip-bundler --input-dir dist --branch preview --environment preview",
+    "build:android": "node scripts/build-android.mjs",
     "publish:web": "node scripts/publish-web.mjs"
   },
   "private": true
