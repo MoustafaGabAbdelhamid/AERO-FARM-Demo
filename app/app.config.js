@@ -14,6 +14,7 @@ module.exports = ({ config }) => {
     ...config,
     runtimeVersion: { policy: "fingerprint" },
     updates: { ...config.updates, requestHeaders: { "expo-channel-name": process.env.PHONE_CHANNEL ?? "none" } },
+    ...(process.env.GOOGLE_MAPS_KEY ? { extra: { ...config.extra, hasGoogleMap: true } } : null),
     android: {
       ...config.android,
       ...(existsSync(firebase) ? { googleServicesFile: firebase } : null),
