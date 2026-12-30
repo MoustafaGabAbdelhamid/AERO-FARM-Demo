@@ -4,8 +4,8 @@ import { defineRailway, image, project, service, volume } from "railway/iac";
 
 export default defineRailway(() => {
   const alerts = { usage: { "80": {}, "95": {}, "100": {} } };
-  const dbVolume = volume("database", { alerts, allowOnlineResize: true, region: "ams", sizeMB: 500 });
-  const backendVolume = volume("backend-data", { alerts, allowOnlineResize: true, region: "ams", sizeMB: 500 });
+  const dbVolume = volume("farm-database", { alerts, allowOnlineResize: true, region: "ams", sizeMB: 500 });
+  const backendVolume = volume("farm-files", { alerts, allowOnlineResize: true, region: "ams", sizeMB: 500 });
 
   // No address on the internet: only the backend reaches it.
   const db = service("db", {

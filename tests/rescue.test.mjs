@@ -74,20 +74,27 @@ test("a changed file or a wrong password is refused before anything is touched",
 test("an empty machine has everything again: rows, rules, logins and photos", async () => {
   const old = counts("aerofarm-tests-db");
   docker("volume", "create", "rescue-files");
+  const url = "http://127.0.0.1:8791";
+  const start = async (extra = {}) => {
+    docker("run", "-d", "--name", "rescue-backend", "--network", NET, ...env("rescue-db", { WORKER: "off", ...extra }), "-v", "rescue-files:/data", "-v", `${WORK}:/backup`, "-p", "127.0.0.1:8791:8787", "aerofarm-server");
+    await until(async () => (await get(`${url}/v1/health`)).ok, "the rescued backend");
+  };
   try {
+    // A server may start by itself on the empty database before anybody puts the backup back. That is still empty.
+    await start();
+    quiet("rm", "-f", "rescue-backend");
     const said = docker("run", "--rm", "--network", NET, ...env("rescue-db"), "-v", "rescue-files:/data", "-v", `${WORK}:/backup`, "aerofarm-server", "node", "src/backup.ts", "restore", "/backup/farm.backup");
     assert.match(said, /Restored: the database and [1-9]\d* files/);
     assert.deepEqual(counts("rescue-db"), old);
-    docker("run", "-d", "--name", "rescue-backend", "--network", NET, ...env("rescue-db", { WORKER: "off" }), "-v", "rescue-files:/data", "-p", "127.0.0.1:8791:8787", "aerofarm-server");
-    const url = "http://127.0.0.1:8791";
-    await until(async () => (await get(`${url}/v1/health`)).ok, "the rescued backend");
+    await start({ RESTORE_FROM: "/backup/farm.backup" }); // people are in it now: the start leaves it alone
+    assert.deepEqual(counts("rescue-db"), old);
     const { login } = connect({ url }, Error);
     assert.equal((await (await login("owner.one")).states()).length, 2); // the same passwords
     const admin = await login("admin.one");
     const [report] = await admin.reports();
     assert.ok((await admin.photo(report.photos[0])) > 1000);
     // Restoring once more over existing data is refused.
-    assert.throws(() => docker("exec", "rescue-backend", "sh", "-c", "cp /dev/null /tmp/x; node src/backup.ts restore /tmp/x"));
+    assert.throws(() => docker("exec", "rescue-backend", "node", "src/backup.ts", "restore", "/backup/farm.backup"), /The database isn't empty/);
   } finally {
     quiet("rm", "-f", "rescue-backend");
     quiet("volume", "rm", "-f", "rescue-files");

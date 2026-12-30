@@ -3,15 +3,14 @@ import { serve } from "@hono/node-server";
 import { existsSync } from "node:fs";
 
 import { app } from "./app.ts";
-import { restoreBackup } from "./backup.ts";
+import { nobodyYet, restoreBackup } from "./backup.ts";
 import { config } from "./config.ts";
-import { owner, pool } from "./db.ts";
+import { pool } from "./db.ts";
 import { migrate } from "./migrate.ts";
 
 // A rescue or a move: an empty server starts from this backup. Later starts find a full database and go on.
 if (process.env.RESTORE_FROM && existsSync(process.env.RESTORE_FROM)) {
-  const [{ full } = { full: true }] = await owner("select exists (select 1 from pg_tables where schemaname = 'login') as full");
-  if (!full) console.log(`restored: ${(await restoreBackup(process.env.RESTORE_FROM)).files} files`);
+  if (await nobodyYet()) console.log(`restored: ${(await restoreBackup(process.env.RESTORE_FROM)).files} files`);
 }
 await migrate();
 const server = serve({ fetch: app.fetch, port: config.port, hostname: process.env.HOST ?? "0.0.0.0" }, (at) => console.log(`backend: port ${at.port}`));

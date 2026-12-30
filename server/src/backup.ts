@@ -84,6 +84,14 @@ export async function makeBackup(to: string): Promise<{ bytes: number }> {
   return { bytes: size };
 }
 
+/** Nobody can log in: a new database, maybe with the tables of a server that has just started. */
+export async function nobodyYet(): Promise<boolean> {
+  const [{ made } = { made: false }] = await owner(`select to_regclass('login."user"') is not null as made`);
+  if (!made) return true;
+  const [{ people } = { people: 1 }] = await owner(`select (select count(*) from login."user")::int + (select count(*) from public.farms)::int as people`);
+  return people === 0;
+}
+
 /** Puts a backup back. The database must be empty: it never overwrites anything. */
 export async function restoreBackup(from: string): Promise<{ files: number }> {
   const file = await open(from);
@@ -94,8 +102,7 @@ export async function restoreBackup(from: string): Promise<{ files: number }> {
   await file.read(proof, 0, 16, size - 16);
   await file.close();
   if (!head.subarray(0, 4).equals(MARK)) throw new Error("This isn't a backup of AERO-FARM");
-  const [{ tables } = { tables: 0 }] = await owner("select count(*)::int as tables from pg_tables where schemaname in ('public', 'login', 'private') and tablename <> 'spatial_ref_sys'");
-  if (tables > 0) throw new Error("The database isn't empty");
+  if (!(await nobodyYet())) throw new Error("The database isn't empty");
   const plain = `${from}.open`;
   const key = keyOf(passwordOf(), head.subarray(4, 20));
   const decipher = createDecipheriv("aes-256-gcm", key, head.subarray(20, 32));
@@ -128,8 +135,10 @@ export async function restoreBackup(from: string): Promise<{ files: number }> {
       if (name !== "database") files++;
     }
     await content.close();
-    // The role isn't part of a backup, and the image brings its own map functions.
+    // The role isn't part of a backup, and the image brings its own map functions. A server that started on
+    // the empty database has made its tables already: they go too, there is nothing in them.
     await owner(`do $$ begin
+      drop schema if exists login, private, upkeep cascade; drop schema public cascade; create schema public;
       if not exists (select 1 from pg_roles where rolname = 'person') then create role person nologin; end if;
       drop extension if exists postgis_tiger_geocoder, postgis_topology, fuzzystrmatch cascade; drop extension if exists postgis cascade;
       drop schema if exists tiger, tiger_data, topology cascade; end $$`);
