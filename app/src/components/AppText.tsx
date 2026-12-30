@@ -1,5 +1,5 @@
 // All text in the app goes through this, so the font, sizes and font-scaling cap are applied everywhere.
-import { Children, type ReactNode } from "react";
+import { Children, type ComponentRef, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, Text, type TextProps } from "react-native";
 
@@ -21,7 +21,7 @@ const VARIANTS: Record<Variant, { size: number; font: string; color: "text" | "t
 
 // raw: show the text exactly as given (no Arabic digits, no English names), e.g. the word "العربية"
 // on the language button, which must read the same in both languages.
-type Props = TextProps & { variant?: Variant; color?: string; raw?: boolean };
+type Props = TextProps & { variant?: Variant; color?: string; raw?: boolean; ref?: Ref<ComponentRef<typeof Text>> };
 
 // An invisible right-to-left mark: a line that starts with an English name (a farm called
 // "Al-Amal Farm · 12 قطعة") would otherwise be read left-to-right, putting the parts in the wrong order.

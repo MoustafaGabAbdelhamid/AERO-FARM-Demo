@@ -2,17 +2,17 @@
 // Done alerts move down to "Done", so the list never piles up.
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { useEffect, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
 import { Appear } from "@/components/Motion";
 import { Button } from "@/components/Button";
 import { Icon, type IconName } from "@/components/Icon";
+import { showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
 import { STATUS, stateOf } from "@/constants/labels";
-import { colors, radius, space, touch } from "@/constants/theme";
+import { colors, radius, space } from "@/constants/theme";
 import { CAUSE_ICON, todoKey } from "@/features/fields/advice";
 import { LookFirst } from "@/features/fields/components/LookFirst";
 import { isStale, shortDate } from "@/lib/dates";
@@ -21,16 +21,9 @@ import { useAlerts, type Alert } from "./alertsStore";
 export function AlertsScreen() {
   const { t } = useTranslation();
   const { fresh, done, markDone, undoDone } = useAlerts();
-  // The last alert marked done, offered for Undo for a few seconds (a wrong tap in the sun is easy).
-  const [justDone, setJustDone] = useState<string | null>(null);
-  useEffect(() => {
-    if (!justDone) return;
-    const timer = setTimeout(() => setJustDone(null), 6000);
-    return () => clearTimeout(timer);
-  }, [justDone]);
   const finish = (id: string) => {
     markDone(id);
-    setJustDone(id);
+    showToast({ text: t("alerts.movedToDone"), action: t("alerts.undo"), onAction: () => undoDone(id) });
   };
 
   return (
@@ -76,14 +69,6 @@ export function AlertsScreen() {
 
       </ScrollView>
 
-      {justDone ? (
-        <UndoBar
-          onUndo={() => {
-            undoDone(justDone);
-            setJustDone(null);
-          }}
-        />
-      ) : null}
     </SafeAreaView>
   );
 }
@@ -201,43 +186,6 @@ function Header({
           </AppText>
         ) : null}
       </View>
-    </View>
-  );
-}
-
-// Bottom bar after "I did it" / "Got it": confirms the move and offers Undo for 6 seconds.
-function UndoBar({ onUndo }: { onUndo: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={{
-        position: "absolute",
-        left: space.lg,
-        right: space.lg,
-        bottom: space.lg,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: space.md,
-        paddingStart: space.lg,
-        paddingEnd: space.xs,
-        borderRadius: radius.card,
-        backgroundColor: colors.text,
-      }}
-    >
-      <Icon name="done" size={22} color={colors.onBrand} />
-      <AppText variant="bodyStrong" color={colors.onBrand} style={{ flex: 1 }}>
-        {t("alerts.movedToDone")}
-      </AppText>
-      <Pressable
-        onPress={onUndo}
-        accessibilityRole="button"
-        style={{ minHeight: touch.min + 8, minWidth: 96, alignItems: "center", justifyContent: "center" }}
-      >
-        <AppText variant="bodyStrong" color={colors.onBrandLink}>
-          {t("alerts.undo")}
-        </AppText>
-      </Pressable>
     </View>
   );
 }

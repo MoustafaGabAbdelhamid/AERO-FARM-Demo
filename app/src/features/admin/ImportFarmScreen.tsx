@@ -15,7 +15,7 @@ import { Button } from "@/components/Button";
 import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, Notice, TextField } from "@/components/Form";
 import { colors, space } from "@/constants/theme";
-import { showMessage } from "@/lib/confirm";
+import { tell } from "@/components/Popup";
 import { HA_PER_FEDDAN } from "@/lib/geo";
 import { adminRepo, type ImportProgress } from "./adminRepo";
 import { parseKml, type KmlParcel } from "./kml";
@@ -127,7 +127,7 @@ export function ImportFarmScreen() {
         onProgress: setProgress,
       });
       await queryClient.invalidateQueries();
-      showMessage(t("admin.import.savedTitle"), t("admin.import.savedBody", { count: parcels.length }));
+      tell({ icon: "healthy", tone: "success", title: t("admin.import.savedTitle"), body: t("admin.import.savedBody", { count: parcels.length }) });
       if (router.canGoBack()) router.back();
       else router.replace("/admin/farms");
     } catch (e) {

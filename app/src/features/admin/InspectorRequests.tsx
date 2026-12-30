@@ -21,7 +21,7 @@ import type { FieldSquare } from "@/features/fields/types";
 import { inspectionsRepo, type ReportRequest } from "@/features/inspector/inspectionsRepo";
 import { REQUEST_STYLE, squareNumbers } from "@/features/inspector/requestStyle";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
-import { confirmAction } from "@/lib/confirm";
+import { askFirst } from "@/components/Popup";
 import type { Assignment } from "./adminRepo";
 
 type Named = { id: string; name: string };
@@ -102,12 +102,7 @@ export function InspectorRequests({
   const cancel = (r: ReportRequest) => {
     const waiting = r.status === "waiting";
     const title = waiting ? t("admin.requests.cancel") : t("admin.requests.delete");
-    confirmAction(
-      title,
-      waiting ? t("admin.requests.cancelConfirm", { parcel: r.parcelName }) : t("admin.requests.deleteConfirm", { parcel: r.parcelName }),
-      title,
-      t("account.cancel"),
-      () =>
+    askFirst({ tone: "danger", icon: "remove", no: t("admin.requests.keep"), title: title, body: waiting ? t("admin.requests.cancelConfirm", { parcel: r.parcelName }) : t("admin.requests.deleteConfirm", { parcel: r.parcelName }), yes: title, onYes: () =>
         void (async () => {
           setMessage(null);
           try {
@@ -118,8 +113,7 @@ export function InspectorRequests({
           } catch {
             setMessage({ tone: "warning", text: t("admin.person.failed") });
           }
-        })(),
-    );
+        })() });
   };
 
   return (

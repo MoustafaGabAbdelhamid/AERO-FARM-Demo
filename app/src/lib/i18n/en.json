@@ -8,11 +8,6 @@
     "myFarm": "My farm",
     "myFarms": "My farms"
   },
-  "period": {
-    "today": "Today",
-    "nextWeek": "Next week",
-    "inTwoWeeks": "In 2 weeks"
-  },
   "crop": {
     "wheat": "Wheat",
     "clover": "Clover",
@@ -34,35 +29,26 @@
     "updatedDaysAgo_other": "Updated {{count}} days ago",
     "outOfDate_one": "Out of date: last satellite image {{count}} day ago",
     "outOfDate_other": "Out of date: last satellite image {{count}} days ago",
-    "outOfDateShort_one": "Out of date · {{count}} day old",
-    "outOfDateShort_other": "Out of date · {{count}} days old",
     "close": "Close",
     "lookFirst_one": "This picture is {{count}} day old. Look at the field first.",
     "lookFirst_other": "This picture is {{count}} days old. Look at the field first.",
     "ifYouSee": "If you see the problem: {{todo}}",
     "selectAll": "Select all",
     "clear": "Clear",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "goBack": "Go back",
+    "ok": "OK"
   },
   "home": {
-    "title": "Your fields",
     "emptyTitle": "No fields yet",
     "emptyBody": "Ask the Admin to add your fields.",
     "errorTitle": "Couldn't load your fields",
-    "errorBody": "Check your internet connection and try again.",
-    "openField": "Open {{name}}",
-    "doToday": "Do today",
-    "showWhere": "Show me where",
-    "showWhereHint": "Opens the map zoomed on the part that needs work",
-    "nothingToDo": "Nothing to do today",
-    "nothingToDoBody": "All your fields look fine. We check again with every new picture.",
-    "pictureOn": "Picture: {{date}}"
+    "errorBody": "Check your internet connection and try again."
   },
   "field": {
     "notFound": "This field doesn't exist or was removed.",
     "whatToDo": "What to do",
     "imageDate": "Satellite image {{date}}",
-    "basedOnOldData": "Based on old data. Check the field.",
     "showMore": "Show more",
     "showMap": "Show map",
     "squareHere": "This small part of the field",
@@ -80,29 +66,8 @@
     "allDoneTitle": "All done",
     "allDoneBody": "You've handled every alert. New ones will appear here.",
     "newPicture": "New satellite picture · {{date}}",
-    "allFields": "All your fields",
     "showMe": "Show me",
     "didIt": "I did it",
-    "gotIt": "Got it",
-    "demo": "Demo alerts until the real model and weather are connected.",
-    "weather": {
-      "heat": {
-        "title": "Very hot tomorrow ({{value}}°C)",
-        "todo": "Water early in the morning, not at noon."
-      },
-      "wind": {
-        "title": "Strong wind tomorrow",
-        "todo": "Don't spray tomorrow; the wind will blow it away."
-      },
-      "frost": {
-        "title": "Frost risk tonight",
-        "todo": "Water the field this evening to protect it from frost."
-      },
-      "dry": {
-        "title": "No rain for 7 days",
-        "todo": "Keep watering on your usual schedule."
-      }
-    },
     "movedToDone": "Moved to Done",
     "undo": "Undo",
     "doneOn": "Done {{date}}",
@@ -113,8 +78,7 @@
   "account": {
     "title": "Account",
     "signOut": "Log out",
-    "cancel": "Cancel",
-    "signOutConfirm": "Log out? You'll need your username and password to log in again.",
+    "signOutConfirm": "You'll need your username and password to log in again.",
     "role": {
       "admin": "Admin",
       "moderator": "Moderator",
@@ -123,12 +87,11 @@
     },
     "username": "Username: {{username}}",
     "language": "Language",
-    "languageRestart": "The app will restart to change the language.",
-    "restart": "Restart",
     "look": "Look",
     "lookLight": "Light",
     "lookDark": "Dark",
-    "lookSystem": "Same as phone"
+    "lookSystem": "Same as phone",
+    "signOutTitle": "Log out?"
   },
   "login": {
     "title": "Log in",
@@ -148,7 +111,6 @@
     "forgot": "Forgot your password? Ask the Admin for a new one."
   },
   "moderator": {
-    "demoData": "Demo data, not real satellite results",
     "emptyTitle": "No parcels yet",
     "emptyBody": "The admin has not given you any farms or parcels yet.",
     "farmLine_one": "{{count}} parcel",
@@ -287,8 +249,6 @@
     "codeDone": "I've written it down",
     "farms": {
       "title": "Farms and parcels",
-      "count_one": "{{count}} farm",
-      "count_other": "{{count}} farms",
       "add": "Add a farm from KML",
       "addHint": "Draw the parcels in Google Earth or walk them with SW Maps, then export a .kml file.",
       "emptyTitle": "No farms yet",
@@ -333,8 +293,6 @@
     },
     "people": {
       "title": "People and logins",
-      "count_one": "{{count}} person",
-      "count_other": "{{count}} people",
       "add": "Add a person",
       "name": "Full name",
       "role": "Role",
@@ -353,7 +311,6 @@
       "loginFor": "Login for {{name}}"
     },
     "person": {
-      "title": "Person",
       "off": "Turned off",
       "notFound": "Person not found",
       "parcels": "Parcels",
@@ -406,18 +363,18 @@
       "rejected": "Rejected",
       "approve": "Approve",
       "reject": "Reject",
-      "reason": "Why? (optional, the inspector sees it)",
+      "reason": "Message to the Inspector (optional)",
       "reasonPlaceholder": "For example: photos too dark",
       "sendReject": "Reject the report",
       "rejectedBecause": "Rejected: “{{reason}}”",
       "delete": "Delete this report",
       "deleteConfirm": "Delete the report on {{parcel}} and its photos? The request is removed too. This can't be undone.",
       "insideSquare": "Taken inside the asked square (GPS ±{{acc}} m)",
-      "nearSquare": "Taken {{m}} m from the asked square (GPS ±{{acc}} m)"
+      "nearSquare": "Taken {{m}} m from the asked square (GPS ±{{acc}} m)",
+      "rejectTitle": "Why must it be redone?"
     },
     "sensors": {
       "title": "Sensors",
-      "line": "Sensor boxes in the fields",
       "add": "Add a sensor box",
       "addButton": "Make key",
       "name": "Box name",
@@ -449,8 +406,6 @@
       "people": "People using the app",
       "roles": "Farm Owners {{f}} · Moderators {{m}} · Inspectors {{i}}",
       "photosWaiting": "Reports waiting for review",
-      "boxesWorking": "Sensor boxes working",
-      "boxesQuiet": "Sensor boxes not sending",
       "quick": "Quick actions",
       "addPerson": "Add a person",
       "addFarm": "Add a farm",
@@ -482,7 +437,8 @@
       "reports": "Reports to ask for ({{count}})",
       "photosHint": "Sets all reports. Change one below with − and +.",
       "fewer": "Fewer photos",
-      "more": "More photos"
+      "more": "More photos",
+      "keep": "Keep it"
     },
     "save": "Save",
     "saved": "Saved.",

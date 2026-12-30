@@ -18,6 +18,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 
 import { LoadingScreen } from "@/components/Motion";
+import { PopupHost } from "@/components/Popup";
 import { colors, fonts } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/features/auth/authStore";
 import "@/lib/i18n";
@@ -93,6 +94,7 @@ function Screens() {
             dark={dark}
           />
         )}
+        <PopupHost />
       </View>
     </LocaleProvider>
   );

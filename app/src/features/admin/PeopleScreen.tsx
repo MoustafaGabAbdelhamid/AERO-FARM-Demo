@@ -107,7 +107,7 @@ export function PeopleScreen() {
           <TextField label={t("admin.people.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={20} />
           {error ? <Notice tone="warning" text={error} /> : null}
           <View style={{ flexDirection: "row", gap: space.sm }}>
-            <Button label={t("account.cancel")} icon="close" kind="secondary" onPress={() => setAdding(false)} />
+            <Button label={t("common.goBack")} icon="close" kind="secondary" onPress={() => setAdding(false)} />
             <Button label={saving ? t("admin.saving") : t("admin.people.makeLogin")} icon="key" onPress={add} disabled={!ready || saving} />
           </View>
         </Card>

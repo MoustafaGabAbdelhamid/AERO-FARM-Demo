@@ -16,7 +16,7 @@ import { Icon } from "@/components/Icon";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, radius, space, touch } from "@/constants/theme";
 import { toCrop } from "@/features/fields/fieldsRepo";
-import { confirmAction } from "@/lib/confirm";
+import { askFirst } from "@/components/Popup";
 import { shortDate } from "@/lib/dates";
 import { localName } from "@/lib/i18n";
 import { nameFixesRepo } from "@/lib/nameFixesRepo";
@@ -90,12 +90,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
   };
 
   const remove = () =>
-    confirmAction(
-      t("admin.farm.delete"),
-      t("admin.farm.deleteConfirm", { name: farm.name, count: farm.parcelCount }),
-      t("admin.farm.delete"),
-      t("account.cancel"),
-      () =>
+    askFirst({ tone: "danger", icon: "remove", title: t("admin.farm.delete"), body: t("admin.farm.deleteConfirm", { name: farm.name, count: farm.parcelCount }), yes: t("admin.farm.delete"), onYes: () =>
         void (async () => {
           setMessage(null);
           setDeleting(0);
@@ -108,8 +103,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
             setDeleting(null);
             setMessage({ tone: "warning", text: t("admin.farm.deleteFailed") });
           }
-        })(),
-    );
+        })() });
 
   const list = (parcels.data ?? [])
     .filter((p) => p.farmId === id)
@@ -266,7 +260,7 @@ function ParcelRowEditor({ parcel, onSaved }: { parcel: ParcelRow; onSaved: () =
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
         <Button label={t("admin.save")} icon="done" onPress={() => void save()} disabled={busy || name.trim().length < 1} />
         <Button
-          label={t("account.cancel")}
+          label={t("common.goBack")}
           icon="close"
           kind="secondary"
           onPress={() => {

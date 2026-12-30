@@ -26,7 +26,7 @@ import { openInMaps } from "@/features/fields/advice";
 import { FieldMap } from "@/features/fields/components/FieldMap";
 import { useField } from "@/features/fields/hooks";
 import { middleOf } from "@/features/moderator/components/farmMapShared";
-import { showMessage } from "@/lib/confirm";
+import { tell } from "@/components/Popup";
 import { localName } from "@/lib/i18n";
 import { shown } from "@/lib/names";
 import { useCrops, useMyRequests } from "./hooks";
@@ -222,7 +222,7 @@ function ReportForm({ request }: { request: ReportRequest }) {
       });
       await queryClient.invalidateQueries({ queryKey: ["requests"] });
       await queryClient.invalidateQueries({ queryKey: ["inspections"] });
-      showMessage(t("inspect.savedTitle"), t("inspect.savedBody"));
+      tell({ icon: "healthy", tone: "success", title: t("inspect.savedTitle"), body: t("inspect.savedBody") });
       if (router.canGoBack()) router.back();
       else router.replace("/");
     } catch (e) {

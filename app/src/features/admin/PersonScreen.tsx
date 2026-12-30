@@ -16,7 +16,7 @@ import { Icon } from "@/components/Icon";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, radius, space, touch } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
-import { confirmAction } from "@/lib/confirm";
+import { askFirst } from "@/components/Popup";
 import { nameFixesRepo } from "@/lib/nameFixesRepo";
 import { nameToEnglish, shown } from "@/lib/names";
 import { adminRepo, type NewLogin } from "./adminRepo";
@@ -90,17 +90,11 @@ export function PersonScreen({ id }: { id: string }) {
   };
 
   const makePassword = () =>
-    confirmAction(
-      t("admin.person.newPassword"),
-      t("admin.person.newPasswordConfirm"),
-      t("admin.person.newPassword"),
-      t("account.cancel"),
-      () =>
+    askFirst({ tone: "warning", icon: "key", title: t("admin.person.newPassword"), body: t("admin.person.newPasswordConfirm"), yes: t("admin.person.newPassword"), onYes: () =>
         void run(
           async () => setCode(await adminRepo.newPassword(id)),
           t("admin.person.failed"),
-        ),
-    );
+        ) });
 
   const addAssignment = () =>
     void run(async () => {
@@ -127,12 +121,7 @@ export function PersonScreen({ id }: { id: string }) {
     }, t("admin.person.failed"));
 
   const deletePerson = () =>
-    confirmAction(
-      t("admin.person.delete"),
-      t("admin.person.deleteConfirm", { name: person.fullName }),
-      t("admin.person.delete"),
-      t("account.cancel"),
-      () =>
+    askFirst({ tone: "danger", icon: "remove", title: t("admin.person.delete"), body: t("admin.person.deleteConfirm", { name: person.fullName }), yes: t("admin.person.delete"), onYes: () =>
         void (async () => {
           setBusy(true);
           setError(null);
@@ -146,23 +135,16 @@ export function PersonScreen({ id }: { id: string }) {
           } finally {
             setBusy(false);
           }
-        })(),
-    );
+        })() });
 
   const remove = (assignmentId: string, label: string) =>
-    confirmAction(
-      t("admin.person.remove"),
-      t("admin.person.removeConfirm", { what: label }),
-      t("admin.person.remove"),
-      t("account.cancel"),
-      () =>
+    askFirst({ tone: "warning", icon: "close", title: t("admin.person.remove"), body: t("admin.person.removeConfirm", { what: label }), yes: t("admin.person.remove"), onYes: () =>
         void run(async () => {
           await adminRepo.unassign(assignmentId);
           await queryClient.invalidateQueries({
             queryKey: ["admin", "assignments", id],
           });
-        }, t("admin.person.failed")),
-    );
+        }, t("admin.person.failed")) });
 
   const setActive = (on: boolean) =>
     void run(async () => {

@@ -46,6 +46,7 @@ import { GearSixIcon } from "phosphor-react-native/src/icons/GearSix";
 import { CameraIcon } from "phosphor-react-native/src/icons/Camera";
 import { UsersIcon } from "phosphor-react-native/src/icons/Users";
 import { UserPlusIcon } from "phosphor-react-native/src/icons/UserPlus";
+import { SignOutIcon } from "phosphor-react-native/src/icons/SignOut";
 import { InfoIcon } from "phosphor-react-native/src/icons/Info";
 import { ImageIcon } from "phosphor-react-native/src/icons/Image";
 import { BroadcastIcon } from "phosphor-react-native/src/icons/Broadcast";
@@ -129,10 +130,14 @@ const ICONS = {
   eyeOff: EyeSlashIcon,
   dashboard: SquaresFourIcon,
   info: InfoIcon,
+  logOut: SignOutIcon,
 } satisfies Record<string, PhosphorIcon>;
 
 // Arrows that point "forward" flip in Arabic (right-to-left).
-const MIRRORED = new Set<IconName>(["forward", "back", "openMaps"]);
+const MIRRORED = new Set<IconName>(["forward", "back", "openMaps", "logOut"]);
+
+// Filled, these are a white sign in a box. A thick line is clearer.
+const LINES = new Set<IconName>(["gotIt", "add", "minus", "close", "forward", "back", "more", "less", "openList"]);
 
 export type IconName = keyof typeof ICONS | "salinity";
 
@@ -143,7 +148,7 @@ type Props = {
   weight?: "fill" | "regular" | "bold";
 };
 
-export function Icon({ name, size = 24, color, weight = "fill" }: Props) {
+export function Icon({ name, size = 24, color, weight = LINES.has(name) ? "bold" : "fill" }: Props) {
   const { i18n } = useTranslation();
   if (name === "salinity") {
     // No salt picture in Phosphor: a filled salt shaker from Material Community Icons.

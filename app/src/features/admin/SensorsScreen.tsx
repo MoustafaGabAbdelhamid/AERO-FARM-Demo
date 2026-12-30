@@ -16,7 +16,7 @@ import { StateMessage } from "@/components/StateMessage";
 import { STATUS } from "@/constants/labels";
 import { colors, space } from "@/constants/theme";
 import { listSensors, minutesSince, SENSOR_QUIET_MINUTES, type Sensor } from "@/features/sensors/sensorsRepo";
-import { confirmAction } from "@/lib/confirm";
+import { askFirst } from "@/components/Popup";
 import { nameFixesRepo } from "@/lib/nameFixesRepo";
 import { nameToEnglish } from "@/lib/names";
 import { adminRepo } from "./adminRepo";
@@ -70,9 +70,8 @@ export function SensorsScreen() {
   const [renaming, setRenaming] = useState<{ id: string; name: string; english: string | null } | null>(null);
 
   const remove = (s: Sensor) =>
-    confirmAction(t("admin.sensors.delete"), t("admin.sensors.deleteConfirm", { name: s.name }), t("admin.sensors.delete"), t("account.cancel"), () =>
-      void run(() => adminRepo.deleteSensor(s.id)),
-    );
+    askFirst({ tone: "danger", icon: "remove", title: t("admin.sensors.delete"), body: t("admin.sensors.deleteConfirm", { name: s.name }), yes: t("admin.sensors.delete"), onYes: () =>
+      void run(() => adminRepo.deleteSensor(s.id)) });
 
   const saveName = () =>
     void run(async () => {
@@ -83,9 +82,8 @@ export function SensorsScreen() {
     });
 
   const newKey = (s: Sensor) =>
-    confirmAction(t("admin.sensors.newKey"), t("admin.sensors.newKeyConfirm"), t("admin.sensors.newKey"), t("account.cancel"), () =>
-      void run(async () => setKey({ name: s.name, key: await adminRepo.newSensorKey(s.id) })),
-    );
+    askFirst({ tone: "warning", icon: "key", title: t("admin.sensors.newKey"), body: t("admin.sensors.newKeyConfirm"), yes: t("admin.sensors.newKey"), onYes: () =>
+      void run(async () => setKey({ name: s.name, key: await adminRepo.newSensorKey(s.id) })) });
 
   return (
     <FormScroll
@@ -122,7 +120,7 @@ export function SensorsScreen() {
             />
           ) : null}
           <View style={{ flexDirection: "row", gap: space.sm }}>
-            <Button label={t("account.cancel")} icon="close" kind="secondary" onPress={() => setAdding(false)} />
+            <Button label={t("common.goBack")} icon="close" kind="secondary" onPress={() => setAdding(false)} />
             <Button label={busy ? t("admin.saving") : t("admin.sensors.addButton")} icon="key" onPress={add} disabled={!parcelId || !name.trim() || busy} />
           </View>
         </Card>
@@ -150,7 +148,7 @@ export function SensorsScreen() {
                   />
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
                     <Button label={t("admin.save")} icon="done" onPress={saveName} disabled={busy || !renaming.name.trim()} />
-                    <Button label={t("account.cancel")} icon="close" kind="secondary" onPress={() => setRenaming(null)} />
+                    <Button label={t("common.goBack")} icon="close" kind="secondary" onPress={() => setRenaming(null)} />
                   </View>
                 </View>
               ) : (

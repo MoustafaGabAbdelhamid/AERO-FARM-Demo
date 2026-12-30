@@ -9,14 +9,14 @@ import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-nati
 
 import { AppText } from "@/components/AppText";
 import { Appear, Skeleton } from "@/components/Motion";
-import { Button } from "@/components/Button";
+import { Button, ButtonRow } from "@/components/Button";
 import { FormScroll } from "@/components/FormScroll";
 import { Card, ChoiceChips, Notice, TextField } from "@/components/Form";
 import { StateMessage } from "@/components/StateMessage";
 import { colors, radius, space } from "@/constants/theme";
 import { inspectionsRepo, type CropChoice, type Inspection } from "@/features/inspector/inspectionsRepo";
 import { REQUEST_STYLE } from "@/features/inspector/requestStyle";
-import { confirmAction } from "@/lib/confirm";
+import { askFirst, Sheet } from "@/components/Popup";
 import { localName } from "@/lib/i18n";
 
 type Filter = "waiting" | "approved" | "rejected" | "all";
@@ -85,7 +85,7 @@ function ReportCard({ item, crops }: { item: Inspection; crops: CropChoice[] }) 
   const state = item.review ?? (item.requestId ? "pending" : null);
 
   const remove = () =>
-    confirmAction(t("admin.photos.delete"), t("admin.photos.deleteConfirm", { parcel: item.parcelName }), t("admin.photos.delete"), t("account.cancel"), () =>
+    askFirst({ tone: "danger", icon: "remove", title: t("admin.photos.delete"), body: t("admin.photos.deleteConfirm", { parcel: item.parcelName }), yes: t("admin.photos.delete"), onYes: () =>
       void (async () => {
         setBusy(true);
         setError(false);
@@ -99,8 +99,7 @@ function ReportCard({ item, crops }: { item: Inspection; crops: CropChoice[] }) 
         } finally {
           setBusy(false);
         }
-      })(),
-    );
+      })() });
 
   const review = async (approve: boolean) => {
     setBusy(true);
@@ -158,28 +157,34 @@ function ReportCard({ item, crops }: { item: Inspection; crops: CropChoice[] }) 
       </Pressable>
       {error ? <Notice tone="warning" text={t("admin.person.failed")} /> : null}
       {!item.review && item.requestId ? (
-        rejecting ? (
-          <View style={{ gap: space.sm }}>
-            <TextField
-              label={t("admin.photos.reason")}
-              placeholder={t("admin.photos.reasonPlaceholder")}
-              value={reason}
-              onChangeText={setReason}
-              maxLength={300}
-              multiline
-            />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-              <Button label={t("admin.photos.sendReject")} icon="close" onPress={() => void review(false)} disabled={busy} />
-              <Button label={t("account.cancel")} icon="close" kind="secondary" onPress={() => setRejecting(false)} disabled={busy} />
-            </View>
-          </View>
-        ) : (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-            <Button label={t("admin.photos.approve")} icon="verified" onPress={() => void review(true)} disabled={busy} />
-            <Button label={t("admin.photos.reject")} icon="close" kind="secondary" onPress={() => setRejecting(true)} disabled={busy} />
-          </View>
-        )
+        <ButtonRow>
+          <Button label={t("admin.photos.reject")} kind="dangerQuiet" onPress={() => setRejecting(true)} disabled={busy} />
+          <Button label={t("admin.photos.approve")} icon="gotIt" onPress={() => void review(true)} disabled={busy} />
+        </ButtonRow>
       ) : null}
+      <Sheet visible={rejecting} title={t("admin.photos.rejectTitle")} onClose={() => setRejecting(false)}>
+        <TextField
+          label={t("admin.photos.reason")}
+          placeholder={t("admin.photos.reasonPlaceholder")}
+          value={reason}
+          onChangeText={setReason}
+          maxLength={300}
+          multiline
+        />
+        <ButtonRow>
+          <Button
+            label={t("admin.photos.sendReject")}
+            kind="danger"
+            onPress={() => {
+              setRejecting(false);
+              void review(false);
+            }}
+          />
+        </ButtonRow>
+        <ButtonRow>
+          <Button label={t("common.goBack")} kind="quiet" onPress={() => setRejecting(false)} />
+        </ButtonRow>
+      </Sheet>
       <Pressable onPress={remove} disabled={busy} accessibilityRole="button" style={{ alignSelf: "flex-start", paddingVertical: space.xs }}>
         <AppText variant="caption" color={colors.warningText}>
           {t("admin.photos.delete")}
