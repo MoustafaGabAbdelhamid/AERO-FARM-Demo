@@ -86,13 +86,10 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, fram
       ))}
 
       {selected ? (
-        <Polygon
-          coordinates={selected.corners}
-          fillColor="transparent"
-          strokeColor={mapStyle.line}
-          strokeWidth={4}
-          zIndex={10}
-        />
+        <>
+          <Polygon coordinates={selected.corners} fillColor="transparent" strokeColor={mapStyle.outerOutline} strokeWidth={8} zIndex={10} />
+          <Polygon coordinates={selected.corners} fillColor="transparent" strokeColor={mapStyle.line} strokeWidth={4} zIndex={11} />
+        </>
       ) : null}
     </MapView>
   );

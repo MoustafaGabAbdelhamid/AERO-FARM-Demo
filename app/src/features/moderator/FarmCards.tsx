@@ -57,8 +57,6 @@ function FarmCard({ farm, bar, onPress }: { farm: Farm; bar?: (farm: Farm) => Ba
           parcels={farm.parcels.map((f) => ({
             id: f.id,
             name: f.name,
-            crop: f.crop,
-            cropLabel: "",
             boundary: f.boundary,
             status: f.status.today,
           }))}

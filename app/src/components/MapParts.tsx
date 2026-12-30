@@ -1,0 +1,65 @@
+// What lies on and under every map: round-cornered buttons, a short note, and the panel below.
+import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
+import type { ReactNode, Ref } from "react";
+import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { colors, fonts, mapStyle, radius, space } from "@/constants/theme";
+import { AppText } from "./AppText";
+import { IconButton } from "./Button";
+import { Icon, type IconName } from "./Icon";
+
+/** A button in a corner of the map. */
+export function MapButton({ icon, label, onPress, side = "start" }: { icon: IconName; label: string; onPress: () => void; side?: "start" | "end" }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={{
+        position: "absolute",
+        top: insets.top + space.md,
+        ...(side === "start" ? { start: space.md } : { end: space.md }),
+        borderRadius: radius.card,
+        backgroundColor: colors.card,
+        boxShadow: `0 2px 8px ${colors.shadow}`,
+      }}
+    >
+      <IconButton icon={icon} label={label} onPress={onPress} />
+    </View>
+  );
+}
+
+/** A few words on the map: "Tap a square to see it". `bottom` keeps it above the panel. */
+export function MapNote({ icon, text, bottom }: { icon: IconName; text: string; bottom: number }) {
+  return (
+    <View style={{ position: "absolute", left: space.lg, right: space.lg, bottom: bottom + space.md, alignItems: "center", pointerEvents: "none" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 10, backgroundColor: mapStyle.tag }}>
+        <Icon name={icon} size={20} color={mapStyle.tagText} />
+        <AppText variant="caption" color={mapStyle.tagText} style={{ fontFamily: fonts.semibold }}>
+          {text}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
+/** How much of the page the panel covers: only its top, half of the page, or nearly all of it. */
+export const PANEL_HALF = 0.52;
+const HEIGHTS = ["24%", `${PANEL_HALF * 100}%`, "92%"];
+
+/** The panel under a map: it can be pulled up and down. */
+export function MapPanel({ children, ref, onChange }: { children: ReactNode; ref?: Ref<BottomSheet>; onChange?: (index: number) => void }) {
+  return (
+    <BottomSheet
+      ref={ref}
+      index={1}
+      snapPoints={HEIGHTS}
+      enableDynamicSizing={false}
+      onChange={onChange}
+      handleIndicatorStyle={{ backgroundColor: colors.fieldBorder, width: 44, height: 5 }}
+      handleStyle={{ paddingVertical: 10 }}
+      backgroundStyle={{ backgroundColor: colors.page, borderRadius: 20 }}
+    >
+      <BottomSheetScrollView contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.lg, paddingBottom: space.xxl }}>{children}</BottomSheetScrollView>
+    </BottomSheet>
+  );
+}

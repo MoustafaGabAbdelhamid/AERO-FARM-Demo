@@ -26,11 +26,6 @@
   "common": {
     "area": "{{feddan}} feddan ({{ha}} ha)",
     "retry": "Try again",
-    "updatedDaysAgo_zero": "Updated today",
-    "updatedDaysAgo_one": "Updated yesterday",
-    "updatedDaysAgo_other": "Updated {{count}} days ago",
-    "outOfDate_one": "Out of date: last satellite image {{count}} day ago",
-    "outOfDate_other": "Out of date: last satellite image {{count}} days ago",
     "close": "Close",
     "lookFirst_one": "This picture is {{count}} day old. Look at the parcel first.",
     "lookFirst_other": "This picture is {{count}} days old. Look at the parcel first.",
@@ -42,18 +37,13 @@
     "ok": "OK"
   },
   "home": {
-    "emptyTitle": "No fields yet",
-    "emptyBody": "Ask the Admin to add your fields.",
-    "errorTitle": "Couldn't load your fields",
+    "emptyTitle": "No parcels yet",
+    "emptyBody": "The Admin must add your parcels first. They appear here by themselves.",
+    "errorTitle": "Couldn't load your parcels",
     "errorBody": "Check your internet connection and try again."
   },
   "field": {
-    "notFound": "This field doesn't exist or was removed.",
-    "whatToDo": "What to do",
-    "imageDate": "Satellite image {{date}}",
-    "showMore": "Show more",
-    "showMap": "Show map",
-    "squareHere": "This small part of the field",
+    "notFound": "This parcel doesn't exist, or it isn't yours.",
     "openInMaps": "Walk me there (Maps)",
     "openInMapsHint": "Opens your maps app at this square so you can walk to it",
     "tapHint": "Tap a square to see it",
@@ -61,21 +51,18 @@
   },
   "alerts": {
     "title": "Alerts",
-    "new": "New",
     "done": "Done",
     "emptyTitle": "No alerts",
-    "emptyBody": "When something changes in your fields, you'll see it here.",
+    "emptyBody": "When a parcel is not healthy, you see it here.",
     "allDoneTitle": "All done",
     "allDoneBody": "You've handled every alert. New ones will appear here.",
-    "newPicture": "New satellite picture · {{date}}",
     "showMe": "Show me",
     "didIt": "I did it",
     "movedToDone": "Moved to Done",
     "undo": "Undo",
-    "doneOn": "Done {{date}}",
-    "coloursNote": "Field colours change with the next satellite picture.",
+    "coloursNote": "The colours change with the next satellite picture.",
     "forecastWhen": "May not be healthy next week",
-    "forecastTodo": "Check the field this week, so the problem doesn't grow."
+    "forecastTodo": "Check the parcel this week, so the problem doesn't grow."
   },
   "account": {
     "title": "Account",
@@ -484,7 +471,7 @@
     "noOwner": "No farm owner yet"
   },
   "push": {
-    "channel": "Field alerts"
+    "channel": "Parcel alerts"
   },
   "state": {
     "healthy": "Healthy",
@@ -493,7 +480,11 @@
     "noData": "No clear picture yet"
   },
   "legend": {
-    "shades": "The second shade means a lower score."
+    "shades": "The second shade means a lower score.",
+    "healthy": "Healthy",
+    "watch": "Healthy, lower",
+    "stressed": "Not healthy",
+    "critical": "Worst part"
   },
   "measure": {
     "score": "Health score",
@@ -542,7 +533,9 @@
       "fineOne": "Your parcel is healthy",
       "fine": "All your parcels are healthy",
       "nothing": "Nothing needs you now",
-      "newest": "Newest picture: {{date}}"
+      "alerts_zero": "No alerts",
+      "alerts_one": "{{count}} parcel needs you",
+      "alerts_other": "{{count}} parcels need you"
     },
     "moderator": {
       "over": "Farms you follow",
@@ -567,5 +560,19 @@
     },
     "welcome": "Welcome",
     "loading": "One moment…"
+  },
+  "owner": {
+    "pictureOf_zero": "Picture of {{date}}, today",
+    "pictureOf_one": "Picture of {{date}}, yesterday",
+    "pictureOf_other": "Picture of {{date}}, {{count}} days ago",
+    "onMap": "Your parcels on the map",
+    "showWhere": "Show me where",
+    "nothingTitle": "Nothing to do today",
+    "firstPicture": "The first picture is on its way",
+    "firstPictureBody": "The satellite passes every few days. The state appears here after the first clear picture.",
+    "squareSize": "10 × 10 m",
+    "didIt": "You did it",
+    "myPlace": "Where am I",
+    "alertTitle": "{{name}} is not healthy"
   }
 }

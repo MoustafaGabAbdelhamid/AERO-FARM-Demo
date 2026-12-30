@@ -84,6 +84,7 @@ for (const dark of [false, true])
     for (const [t, b] of TEXT) check(`${t} on ${b}`, colors[t], colors[b]);
     for (const [name, s] of Object.entries({ ...STATUS, NEEDS_REPORT, IN_REVIEW })) check(`state ${name}`, s.text, s.tint);
     check("tag on the map", mapStyle.tagText, mapStyle.tagSolid);
+    for (const [name, color] of Object.entries(mapStyle.sign)) check(`sign ${name} on a tag`, color, mapStyle.tagSolid);
     check("edge of a text field", colors.fieldBorder, colors.card, 3);
     assert.deepEqual(weak, []);
   });

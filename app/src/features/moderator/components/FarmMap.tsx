@@ -1,8 +1,8 @@
 // Satellite map of a farm (or one parcel). "status": every parcel filled with its status colour,
-// with a small crop tag at the top edge of each (hidden while the parcel is small on the screen); tap a parcel to open it.
+// with its name at the top edge of each (hidden while the parcel is small on the screen); tap a parcel to open it.
 // "outline": the farm as one plain shape with its name in the middle (farm cards).
 // The map stays on the farm: dragging or zooming away slides it back.
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet } from "react-native";
 import MapView, { Marker, Polygon, type Region } from "react-native-maps";
 
@@ -69,16 +69,19 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "
         const paint = paintOf(p, STATUS[p.status].solid, STATUS[p.status].border, mapStyle.fillOpacity, mapStyle.noDataFillOpacity);
         const canTap = !outline && !!onPressParcel && p.tappable !== false;
         return (
-          <Polygon
-            key={p.id}
-            coordinates={p.boundary}
-            fillColor={outline ? OUTLINE_FILL : withAlpha(paint.solid, paint.opacity)}
-            strokeColor={outline ? "transparent" : mapStyle.line}
-            strokeWidth={outline ? 0 : 2}
-            tappable={canTap}
-            onPress={() => (canTap ? onPressParcel?.(p.id) : undefined)}
-            zIndex={1}
-          />
+          <Fragment key={p.id}>
+            {/* A dark line under the white one, so the border shows on light and on dark land. */}
+            {outline ? null : <Polygon coordinates={p.boundary} fillColor="transparent" strokeColor={mapStyle.outerOutline} strokeWidth={5} zIndex={1} />}
+            <Polygon
+                coordinates={p.boundary}
+              fillColor={outline ? OUTLINE_FILL : withAlpha(paint.solid, paint.opacity)}
+              strokeColor={outline ? "transparent" : mapStyle.line}
+              strokeWidth={outline ? 0 : 2.5}
+              tappable={canTap}
+              onPress={() => (canTap ? onPressParcel?.(p.id) : undefined)}
+              zIndex={2}
+            />
+          </Fragment>
         );
       })}
       {showLabels && !outline && view

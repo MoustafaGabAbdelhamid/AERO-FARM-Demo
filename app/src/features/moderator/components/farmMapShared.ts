@@ -1,14 +1,11 @@
 // Shared by the phone and web versions of the farm map.
 import type { Status } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
-import type { Crop } from "@/features/fields/types";
 import type { LatLng } from "@/lib/geo";
 
 export type MapParcel = {
   id: string;
   name: string;
-  crop: Crop;
-  cropLabel: string; // translated crop name
   boundary: LatLng[];
   status: Status;
   // Inspector map: colour by report state instead of crop condition.
@@ -21,7 +18,7 @@ export type MapParcel = {
 export type FarmMapProps = {
   parcels: MapParcel[];
   onPressParcel?: (id: string) => void;
-  showLabels?: boolean; // crop tag on each parcel (moderator and inspector); off for farm owners and a single parcel
+  showLabels?: boolean; // the name on each parcel
   // "outline": the farm as one shape, parcels not told apart (farm cards). "status": each parcel in its colour.
   variant?: "status" | "outline";
   farmTag?: string; // the farm's name in its middle (farm cards)

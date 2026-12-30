@@ -1,20 +1,21 @@
-// Decides how each parcel's crop tag is drawn on the farm map, so it never hides the parcel's colour:
+// Decides how each parcel's name tag is drawn on the farm map, so it never hides the parcel's colour:
 //   * the tag sits just under the parcel's top edge, never in the middle;
 //   * it stays small next to the parcel: icon + name on a big parcel, only the icon on a smaller
 //     one, nothing when the parcel is too small on the screen. Zooming in brings the tags back.
 // Worked out again whenever the map is zoomed.
 import { centerOf, type MapParcel } from "./farmMapShared";
 import type { LatLng } from "@/lib/geo";
+import { shown } from "@/lib/names";
 
 export type LabelMode = "full" | "icon";
 export type Label = { mode: LabelMode; size: number; x: number; y: number }; // x, y: middle of the tag, on the screen
 type Point = { x: number; y: number };
 
-export const TAG_H = 20;
+export const TAG_H = 24;
 const EDGE = 4; // space between the tag and the parcel's edge
 
-// Rough width of the full tag: icon + padding + about 7 px per letter, capped like the tag itself.
-const tagWidth = (label: string) => Math.min(96, 30 + label.length * 7);
+// Rough width of the full tag: sign + padding + about 7.5 px per letter, capped like the tag itself.
+const tagWidth = (label: string) => Math.min(130, 32 + label.length * 7.5);
 
 /** Where a straight line through the ring is inside it: its longest piece. axis: the line runs along it. */
 function longestInside(ring: Point[], axis: "x" | "y", at: number): [number, number] | null {
@@ -47,7 +48,7 @@ export function labelLayout(parcels: MapParcel[], project: (p: LatLng) => Point)
       if (!across || across[1] - across[0] < w + 2 * EDGE) return null;
       return { x: Math.min(Math.max(x, across[0] + EDGE + w / 2), across[1] - EDGE - w / 2), y };
     };
-    const tag = place(tagWidth(p.cropLabel) * 1.4, TAG_H * 1.4);
+    const tag = place(tagWidth(shown(p.name)), TAG_H);
     if (tag) {
       out[p.id] = { mode: "full", size: TAG_H, ...tag };
       continue;

@@ -275,8 +275,6 @@ function FarmPicker({ farmId, canAsk, counts, onPick }: { farmId: string; canAsk
             .map((f) => ({
               id: f.id,
               name: f.name,
-              crop: f.crop,
-              cropLabel: f.name, // the tags name the parcels here, not the crops
               boundary: f.boundary,
               status: f.status.today,
               outlineOnly: !canAsk.has(f.id),

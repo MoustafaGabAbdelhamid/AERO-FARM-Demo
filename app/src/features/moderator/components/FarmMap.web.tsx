@@ -42,6 +42,7 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "
       {size.w > 0 && pts.length > 0 ? (
         <>
           <svg width={size.w} height={size.h} style={{ position: "absolute", top: 0, left: 0 }}>
+            {outline ? null : parcels.map((p) => <polygon key={`edge-${p.id}`} points={toPoints(p.boundary)} fill="none" stroke={mapStyle.outerOutline} strokeWidth={5} />)}
             {parcels.map((p) => {
               const paint = paintOf(p, STATUS[p.status].solid, STATUS[p.status].border, mapStyle.fillOpacity, mapStyle.noDataFillOpacity);
               const canTap = !outline && !!onPressParcel && p.tappable !== false;
@@ -52,7 +53,7 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, variant = "
                   fill={outline ? OUTLINE_FILL : paint.solid}
                   fillOpacity={outline ? 1 : paint.opacity}
                   stroke={outline ? "none" : mapStyle.line}
-                  strokeWidth={outline ? 0 : 2}
+                  strokeWidth={outline ? 0 : 2.5}
                   onClick={canTap ? () => onPressParcel?.(p.id) : undefined}
                   style={{ cursor: canTap ? "pointer" : undefined }}
                 />

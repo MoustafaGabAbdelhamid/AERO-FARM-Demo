@@ -127,19 +127,19 @@ export const mapStyle = {
   noDataFillOpacity: 0.5,
   innerOutline: "rgba(255, 255, 255, 0.9)",
   innerOutlineWidth: 1.5,
-  outerOutline: "rgba(0, 0, 0, 0.4)",
+  outerOutline: "rgba(11, 26, 32, 0.6)",
   outerOutlineWidth: 1,
   line: "#FFFFFF", // borders of parcels and of the chosen square
   gridLine: "rgba(255, 255, 255, 0.6)", // between the squares, in the browser's drawing
   ground: "#6E6450", // the browser's drawing, instead of a satellite picture
   farmFill: "rgba(255, 255, 255, 0.45)", // a farm as one shape, on farm cards
   asked: "#8A8F94", // a square that already has an open request
-  tag: "rgba(255, 255, 255, 0.94)", // name and crop tags: dark text on white
-  tagSolid: "#FFFFFF",
-  tagText: "#0F2027",
-  tagBorder: "#0A4F6E",
-  tagCrop: "#3F6B2A",
-  tagCropNone: "#475A61",
+  tag: "rgba(12, 23, 27, 0.84)", // names and notes: light text on dark, readable on any land
+  tagSolid: "#0C171B",
+  tagText: "#FFFFFF",
+  badge: "#0A4F6E", // a number on a parcel
+  // The sign of a state on a dark tag.
+  sign: { healthy: "#8FE0B5", watch: "#F7CB22", stressed: "#FFA766", critical: "#FF9C9C", noData: "#C4CCD0", transition: "#D8C7A4" },
 } as const;
 
 // Data older than this many days is shown as out of date.

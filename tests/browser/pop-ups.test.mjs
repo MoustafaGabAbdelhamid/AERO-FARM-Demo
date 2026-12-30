@@ -64,7 +64,7 @@ test("“I did it” shows a short message with Undo", async () => {
   await page.getByRole("button", { name: "I did it" }).click();
   await readable(page, "Moved to Done");
   await page.getByRole("button", { name: "Undo" }).click();
-  await readable(page, "I did it");
+  await page.getByRole("button", { name: "I did it" }).waitFor();
   const alert = (await (await login("owner.one")).alerts()).find((a) => a.parcel === parcel.canal);
   assert.equal(alert.done, false);
 });

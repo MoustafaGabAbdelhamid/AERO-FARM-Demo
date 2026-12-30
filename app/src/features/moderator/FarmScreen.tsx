@@ -71,8 +71,6 @@ export function FarmDetail({ farm }: { farm: Farm }) {
           parcels={farm.parcels.map((f) => ({
             id: f.id,
             name: f.name,
-            crop: f.crop,
-            cropLabel: t(`crop.${f.crop}`),
             boundary: f.boundary,
             status: f.status[period],
           }))}

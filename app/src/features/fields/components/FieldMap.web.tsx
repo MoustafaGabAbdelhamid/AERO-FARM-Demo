@@ -70,7 +70,10 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, mark
             <polygon key={`mark-${m.key}`} points={toPoints(m.corners)} fill={m.color} fillOpacity={0.8} stroke={mapStyle.line} strokeWidth={3} pointerEvents="none" />
           ))}
           {selected ? (
-            <polygon points={toPoints(selected.corners)} fill="none" stroke={mapStyle.line} strokeWidth={3} />
+            <>
+              <polygon points={toPoints(selected.corners)} fill="none" stroke={mapStyle.tagSolid} strokeWidth={7} />
+              <polygon points={toPoints(selected.corners)} fill="none" stroke={mapStyle.line} strokeWidth={3.5} />
+            </>
           ) : null}
         </svg>
       ) : null}

@@ -91,9 +91,12 @@ export async function open() {
 export async function readable(page, text, timeout = 10_000) {
   const found = page.getByText(text).filter({ visible: true }).first();
   await found.waitFor({ timeout });
-  const box = await found.boundingBox();
   const size = page.viewportSize();
-  if (!box || box.y < 0 || box.x < -1 || box.y + box.height > size.height || box.x + box.width > size.width + 1)
-    throw new Error(`"${text}" is outside the window: ${JSON.stringify(box)}`);
-  return found;
+  let box;
+  // A panel may still be moving.
+  for (const until = Date.now() + 3000; Date.now() < until; await page.waitForTimeout(100)) {
+    box = await found.boundingBox();
+    if (box && box.y >= 0 && box.x >= -1 && box.y + box.height <= size.height && box.x + box.width <= size.width + 1) return found;
+  }
+  throw new Error(`"${text}" is outside the window: ${JSON.stringify(box)}`);
 }

@@ -73,8 +73,6 @@ export function InspectorFarm({ farm }: { farm: Farm }) {
             return {
               id: f.id,
               name: f.name,
-              crop: f.crop,
-              cropLabel: t(`crop.${f.crop}`),
               boundary: f.boundary,
               status: f.status.today,
               paint: r ? { solid: REQUEST_STYLE[r.status].solid, border: REQUEST_STYLE[r.status].border } : undefined,

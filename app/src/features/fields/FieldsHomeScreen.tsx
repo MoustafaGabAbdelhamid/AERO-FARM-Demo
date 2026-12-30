@@ -1,41 +1,117 @@
-// Farm owner home: how many parcels need them, then one farm's map and parcels, or a card per farm.
-import { useMemo } from "react";
+// Farm owner home. First how many parcels need them, then each parcel with the worst first and what
+// to do, and then the parcels on the map.
+import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { Pressable, View } from "react-native";
 
-import { Skeleton } from "@/components/Motion";
+import { AppText } from "@/components/AppText";
+import { Button, ButtonRow } from "@/components/Button";
+import { Icon } from "@/components/Icon";
+import { Card } from "@/components/List";
+import { Appear, Skeleton } from "@/components/Motion";
+import { MOST_WITH_SQUARES, ParcelPicture } from "@/components/ParcelPicture";
 import { RolePage } from "@/components/RolePage";
 import { StateMessage } from "@/components/StateMessage";
-import { FarmCards } from "@/features/moderator/FarmCards";
-import { FarmDetail } from "@/features/moderator/FarmScreen";
-import { groupFarms } from "@/features/moderator/farms";
-import { shortDate } from "@/lib/dates";
+import { StatusChip } from "@/components/StatusChip";
+import { needsAttention, STATUS } from "@/constants/labels";
+import { colors, radius, space } from "@/constants/theme";
+import { FarmMap } from "@/features/moderator/components/FarmMap";
+import { groupFarms, type Farm } from "@/features/moderator/farms";
+import { isStale } from "@/lib/dates";
+import { CAUSE_ICON, problemOf, todoSentence } from "./advice";
+import { LookFirst } from "./components/LookFirst";
+import { PictureDate } from "./components/PictureDate";
 import { useFields } from "./hooks";
 import { ownerSentence } from "./topSentence";
+import type { Field } from "./types";
 
 export function FieldsHomeScreen() {
-  const { t, i18n } = useTranslation();
-  const { data: fields, isPending, isError, refetch, isRefetching } = useFields();
-  const farms = useMemo(() => groupFarms(fields ?? []), [fields]);
-  const newest = (fields ?? []).map((f) => f.updatedAt).sort().at(-1);
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { data: parcels = [], isPending, isError, refetch, isRefetching } = useFields(); // the worst first
+  const farms = groupFarms(parcels);
+  const open = (id: string, focus?: "problem") => router.push({ pathname: "/field/[id]", params: focus ? { id, focus } : { id } });
 
   return (
     <RolePage
-      title={isPending ? t("top.loading") : isError ? t(farms.length > 1 ? "tabs.myFarms" : "tabs.myFarm") : ownerSentence(t, fields)}
-      sub={newest ? t("top.owner.newest", { date: shortDate(newest, 0, i18n.language) }) : undefined}
+      title={isPending ? t("top.loading") : isError ? t("tabs.myFarm") : ownerSentence(t, parcels)}
       refreshing={isRefetching}
       onRefresh={() => void refetch()}
     >
       {isPending ? (
-        <Skeleton height={260} />
+        <>
+          <Skeleton height={190} />
+          <Skeleton height={110} />
+        </>
       ) : isError ? (
         <StateMessage icon="offline" title={t("home.errorTitle")} body={t("home.errorBody")} actionLabel={t("common.retry")} onAction={() => void refetch()} />
-      ) : farms.length === 0 ? (
+      ) : parcels.length === 0 ? (
         <StateMessage icon="fields" title={t("home.emptyTitle")} body={t("home.emptyBody")} />
-      ) : farms.length === 1 ? (
-        <FarmDetail farm={farms[0]} />
       ) : (
-        <FarmCards farms={farms} />
+        <>
+          <View style={{ gap: space.md }}>
+            {parcels.map((p, i) => (
+              <Appear key={p.id} index={i}>
+                <ParcelCard parcel={p} farmName={farms.length > 1 ? p.farmName : undefined} withSquares={parcels.length <= MOST_WITH_SQUARES} onOpen={(focus) => open(p.id, focus)} />
+              </Appear>
+            ))}
+          </View>
+          <AppText variant="section" accessibilityRole="header">
+            {t("owner.onMap")}
+          </AppText>
+          {farms.map((farm) => (
+            <FarmOnMap key={farm.id} farm={farm} named={farms.length > 1} onOpen={open} />
+          ))}
+        </>
       )}
     </RolePage>
+  );
+}
+
+/** A parcel: its picture, name, state and date. One that needs the owner also says what to do. */
+function ParcelCard({ parcel, farmName, withSquares, onOpen }: { parcel: Field; farmName?: string; withSquares: boolean; onOpen: (focus?: "problem") => void }) {
+  const { t } = useTranslation();
+  const status = parcel.status.today;
+  const cause = problemOf(parcel);
+  const needsMe = needsAttention(status);
+  return (
+    <Card>
+      <Pressable onPress={() => onOpen()} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, opacity: pressed ? 0.7 : 1 })}>
+        <ParcelPicture field={parcel} size={84} withSquares={withSquares} />
+        <View style={{ flex: 1, gap: 5 }}>
+          <AppText variant="section">{parcel.name}</AppText>
+          {farmName ? <AppText variant="caption">{farmName}</AppText> : null}
+          <StatusChip status={status} size="sm" />
+          <PictureDate day={parcel.updatedAt} />
+        </View>
+        {needsMe ? null : <Icon name="forward" size={20} color={colors.textSecondary} />}
+      </Pressable>
+      {needsMe ? (
+        <>
+          <View style={{ height: 1, backgroundColor: colors.border }} />
+          {isStale(parcel.updatedAt) ? <LookFirst updatedAt={parcel.updatedAt} /> : null}
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Icon name={cause ? CAUSE_ICON[cause] : STATUS[status].icon} size={24} color={STATUS[status].text} />
+            <AppText variant="body" style={{ flex: 1 }}>
+              {todoSentence(t, parcel)}
+            </AppText>
+          </View>
+          <ButtonRow>
+            <Button label={t("owner.showWhere")} icon="showWhere" onPress={() => onOpen("problem")} />
+          </ButtonRow>
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
+function FarmOnMap({ farm, named, onOpen }: { farm: Farm; named: boolean; onOpen: (id: string) => void }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      {named ? <AppText variant="bodyStrong">{farm.name}</AppText> : null}
+      <View style={{ height: 280, borderRadius: radius.card, overflow: "hidden" }}>
+        <FarmMap parcels={farm.parcels.map((p) => ({ id: p.id, name: p.name, boundary: p.boundary, status: p.status.today }))} onPressParcel={onOpen} />
+      </View>
+    </View>
   );
 }
