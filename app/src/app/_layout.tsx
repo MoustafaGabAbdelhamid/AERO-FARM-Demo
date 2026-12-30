@@ -17,6 +17,7 @@ import { Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 
+import { LoadingScreen } from "@/components/Motion";
 import { colors, fonts } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/features/auth/authStore";
 import "@/lib/i18n";
@@ -59,7 +60,7 @@ export default function RootLayout() {
 
 // Logged out: only the login screen exists. Logged in: the app (and no login screen).
 function Screens() {
-  const { ready, session, profile } = useAuth();
+  const { ready, session, profile, profileFailed } = useAuth();
   const { dark, rtl, version, consumeReturn } = useSettings();
   const router = useRouter();
   useOpenAlertsFromPush();
@@ -71,6 +72,8 @@ function Screens() {
   }, [version, consumeReturn, router]);
   if (!ready) return null; // still reading the saved login from the phone
   const loggedIn = !!session;
+  // Which pages exist depends on the role, so wait for it: otherwise a page opened by its address is lost.
+  const waiting = loggedIn && !profile && !profileFailed;
   const isAdmin = loggedIn && profile?.role === "admin";
   // Arabic: the whole app is laid out right to left from this top view down.
   return (
@@ -79,13 +82,17 @@ function Screens() {
         <StatusBar style={dark ? "light" : "dark"} />
         {/* Drawn again from the start after a light/dark change (key), so every screen and its
             header take the new colours: the colours are read once per drawing. */}
-        <AppStack
-          key={version}
-          loggedIn={loggedIn}
-          isAdmin={isAdmin}
-          rtl={rtl}
-          dark={dark}
-        />
+        {waiting ? (
+          <LoadingScreen />
+        ) : (
+          <AppStack
+            key={version}
+            loggedIn={loggedIn}
+            isAdmin={isAdmin}
+            rtl={rtl}
+            dark={dark}
+          />
+        )}
       </View>
     </LocaleProvider>
   );
