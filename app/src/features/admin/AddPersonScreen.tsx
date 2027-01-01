@@ -12,10 +12,11 @@ import { Segments, TextField } from "@/components/Form";
 import { FormScroll } from "@/components/FormScroll";
 import { Banner } from "@/components/Label";
 import { Lead } from "@/components/List";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import type { Role } from "@/features/auth/authStore";
 import { adminRepo, type NewLogin } from "./adminRepo";
 import { SecretLines } from "./SecretSheet";
+import { useColors } from "@/lib/settings";
 
 const NEW_ROLES: Role[] = ["farm_owner", "moderator", "inspector"]; // roles the admin can give
 const USERNAME = /^[a-z0-9][a-z0-9._-]{2,29}$/;
@@ -29,6 +30,7 @@ const suggestUsername = (name: string) =>
     .slice(0, 30);
 
 export function AddPersonScreen() {
+  const colors = useColors();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [role, setRole] = useState<Role>("farm_owner");
@@ -91,6 +93,7 @@ export function AddPersonScreen() {
 
 /** The new login, once, and the way to what comes next: giving parcels. */
 function LoginReady({ login }: { login: NewLogin & { name: string } }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   return (

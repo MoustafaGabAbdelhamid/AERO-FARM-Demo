@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { colors, fonts, space } from "@/constants/theme";
+import { fonts, space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { dayAndTime } from "@/lib/dates";
 import { OFFLINE } from "@/lib/offline/mode";
@@ -12,6 +12,7 @@ import { lastContact, useOnline } from "@/lib/offline/online";
 import { useOutbox } from "@/lib/offline/outbox";
 import { AppText } from "./AppText";
 import { Icon } from "./Icon";
+import { useColors } from "@/lib/settings";
 
 /** Is the line there? Then it is what lies behind the phone's clock. */
 export function useOfflineLine(): boolean {
@@ -22,6 +23,7 @@ export function useOfflineLine(): boolean {
 }
 
 export function OfflineLine() {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const here = usePathname();

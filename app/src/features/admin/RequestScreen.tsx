@@ -16,7 +16,7 @@ import { LoadingScreen } from "@/components/Motion";
 import { Thumbnail } from "@/components/Photo";
 import { askFirst } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { inspectionsRepo, type ReportRequest } from "@/features/inspector/inspectionsRepo";
 import { isToDo, squareNumbers } from "@/features/inspector/requestStyle";
 import { StatusLabel } from "@/features/inspector/StatusLabel";
@@ -24,6 +24,7 @@ import { dayAndTime, shortDate } from "@/lib/dates";
 import { shown } from "@/lib/names";
 import { useReports } from "./reports";
 import { useAllRequests } from "./ReportsScreen";
+import { useColors } from "@/lib/settings";
 
 export function RequestScreen({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -36,6 +37,7 @@ export function RequestScreen({ id }: { id: string }) {
 }
 
 function Request({ request, n }: { request: ReportRequest; n?: number }) {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();

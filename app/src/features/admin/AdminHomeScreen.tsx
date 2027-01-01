@@ -10,7 +10,7 @@ import { Button, ButtonRow } from "@/components/Button";
 import { Icon, type IconName } from "@/components/Icon";
 import { Banner } from "@/components/Label";
 import { Lead, List, ListRow } from "@/components/List";
-import { colors, fonts, radius, space } from "@/constants/theme";
+import { fonts, radius, space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
 import { useSuggestions } from "@/features/moderator/suggestionsRepo";
@@ -18,6 +18,7 @@ import { dayAndTime, shortDate } from "@/lib/dates";
 import { useActivity, useChangeText } from "./activity";
 import { AdminPage } from "./AdminPage";
 import { adminRepo } from "./adminRepo";
+import { useColors } from "@/lib/settings";
 
 export function AdminHomeScreen() {
   const { t, i18n } = useTranslation();
@@ -122,6 +123,7 @@ function FirstThree({ farm, person }: { farm: boolean; person: boolean }) {
 }
 
 function Tile({ icon, value, label, href, attention = false }: { icon: IconName; value: number | undefined; label: string; href: Href; attention?: boolean }) {
+  const colors = useColors();
   const router = useRouter();
   const words = attention ? colors.warningText : colors.text;
   const number = value === undefined ? "…" : String(value);

@@ -7,8 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { applyStatusPalette, IN_REVIEW, NEEDS_REPORT, STATUS } from "../src/constants/labels.ts";
-import { applyPalette, colors, mapStyle } from "../src/constants/theme.ts";
+import { LOOKS } from "../src/constants/labels.ts";
+import { mapStyle, PALETTES } from "../src/constants/theme.ts";
 
 const SRC = new URL("../src/", import.meta.url).pathname.replace(/^\/(\w:)/, "$1");
 
@@ -73,8 +73,8 @@ const TEXT = [
 
 for (const dark of [false, true])
   test(`text can be read in ${dark ? "dark" : "light"}`, () => {
-    applyPalette(dark);
-    applyStatusPalette(dark);
+    const colors = PALETTES[dark ? "dark" : "light"];
+    const { STATUS, NEEDS_REPORT, IN_REVIEW } = LOOKS[dark ? "dark" : "light"];
     const weak = [];
     const check = (name, text, background, least = 4.5) => {
       assert.ok(text && background, `${name} has no colour`);
@@ -91,8 +91,7 @@ for (const dark of [false, true])
 
 test("the state colours on the map stay as they were checked", () => {
   for (const dark of [false, true]) {
-    applyStatusPalette(dark);
-    assert.deepEqual(Object.fromEntries(Object.entries(STATUS).map(([k, s]) => [k, s.solid])), {
+    assert.deepEqual(Object.fromEntries(Object.entries(LOOKS[dark ? "dark" : "light"].STATUS).map(([k, s]) => [k, s.solid])), {
       healthy: "#17824F",
       watch: "#F7CB22",
       stressed: "#E4731A",

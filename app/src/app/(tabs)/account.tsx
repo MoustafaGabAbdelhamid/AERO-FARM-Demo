@@ -11,7 +11,7 @@ import { askFirst, Sheet, showToast } from "@/components/Popup";
 import { PushSheet } from "@/components/PushAsk";
 import { RolePage } from "@/components/RolePage";
 import { LanguageChoice, LookChoice } from "@/components/SettingsChoices";
-import { colors } from "@/constants/theme";
+
 import { useAuth } from "@/features/auth/authStore";
 import { PasswordForm } from "@/features/auth/PasswordForm";
 import { useDrafts } from "@/features/inspector/drafts";
@@ -22,6 +22,7 @@ import { pushState } from "@/lib/push";
 import { OFFLINE } from "@/lib/offline/mode";
 import { lastContact } from "@/lib/offline/online";
 import { useOutbox } from "@/lib/offline/outbox";
+import { useColors } from "@/lib/settings";
 
 function PhoneSheet({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
@@ -57,6 +58,7 @@ function PhoneSheet({ onClose }: { onClose: () => void }) {
 }
 
 export default function AccountScreen() {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const { profile, signOut, changeMe } = useAuth();
   const [sheet, setSheet] = useState<"phone" | "password" | "push" | null>(null);

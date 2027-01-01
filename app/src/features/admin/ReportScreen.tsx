@@ -19,8 +19,8 @@ import { LoadingScreen } from "@/components/Motion";
 import { Photo } from "@/components/Photo";
 import { Sheet, showToast, tell } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
-import { NEEDS_REPORT } from "@/constants/labels";
-import { colors, fonts, mapStyle, radius, space } from "@/constants/theme";
+
+import { fonts, mapStyle, radius, space } from "@/constants/theme";
 import { FieldMap } from "@/features/fields/components/FieldMap";
 import { useField } from "@/features/fields/hooks";
 import type { Crop } from "@/features/fields/types";
@@ -35,6 +35,7 @@ import { outbox } from "@/lib/offline/outbox";
 import { CropAfter, CropQuestion } from "./CropQuestion";
 import { ReportMarks } from "./ReportMarks";
 import { otherCrop, useReports } from "./reports";
+import { useColors, useLooks } from "@/lib/settings";
 
 const READY = ["dark", "unclear", "place"] as const; // the usual reasons to reject
 type Ready = (typeof READY)[number];
@@ -51,6 +52,8 @@ export function ReportScreen({ id }: { id: string }) {
 }
 
 function Report({ report }: { report: Inspection }) {
+  const { NEEDS_REPORT } = useLooks();
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -197,6 +200,7 @@ function Report({ report }: { report: Inspection }) {
 }
 
 function CropBox({ title, crops, attention = false }: { title: string; crops: { crop: Crop; name: string }[]; attention?: boolean }) {
+  const colors = useColors();
   const words = attention ? colors.warningText : colors.text;
   return (
     <View style={{ flex: 1, gap: space.xs, padding: space.md, borderRadius: radius.card, backgroundColor: attention ? colors.warningTint : colors.sunk }}>
@@ -217,6 +221,7 @@ function CropBox({ title, crops, attention = false }: { title: string; crops: { 
 
 /** written: somebody's own words, shown exactly so (names are given in English letters, sentences are not). */
 function Fact({ icon, text, more, written }: { icon: IconName; text: string; more?: string; written?: boolean }) {
+  const colors = useColors();
   return (
     <View style={{ flexDirection: "row", gap: 10 }}>
       <Icon name={icon} size={22} color={colors.textSecondary} />

@@ -14,7 +14,7 @@ import { MOST_WITH_SQUARES, ParcelPicture } from "@/components/ParcelPicture";
 import { StatusChip } from "@/components/StatusChip";
 import { Table } from "@/components/Table";
 import { SEVERITY } from "@/constants/labels";
-import { colors, fonts, radius, space } from "@/constants/theme";
+import { fonts, radius, space } from "@/constants/theme";
 import { PictureDate } from "@/features/fields/components/PictureDate";
 import { PERIOD_OFFSET_DAYS, PERIODS, type Field, type Period } from "@/features/fields/types";
 import { shortDate } from "@/lib/dates";
@@ -24,11 +24,13 @@ import { FarmMap } from "./components/FarmMap";
 import { TrialNote } from "./components/TrialNote";
 import { feddan, type Farm } from "./farms";
 import { ExportButton } from "./ExportButton";
+import { useColors } from "@/lib/settings";
 
 export type Filter = "all" | "bad" | "worse";
 type Props = { farm: Farm; listed: Field[]; period: Period; onPeriod: (p: Period) => void; filter: Filter; onFilter: (f: Filter) => void; bad: number; worse: number; picture?: string; onOpen: (id: string) => void };
 
 export function WideFarm({ farm, listed, period, onPeriod, filter, onFilter, bad, worse, picture, onOpen }: Props) {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const [chosen, setChosen] = useState<string>();
   const now = period === "today";

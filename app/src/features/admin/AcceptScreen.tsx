@@ -17,7 +17,7 @@ import { ChoiceMark, Lead, List, ListRow } from "@/components/List";
 import { LoadingScreen } from "@/components/Motion";
 import { showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { shortDate } from "@/lib/dates";
 import { useWide } from "@/lib/useWide";
 import { errorCode } from "@/features/inspector/inspectionsRepo";
@@ -28,6 +28,7 @@ import { adminRepo } from "./adminRepo";
 import { DeclineSheet } from "./DeclineSheet";
 import { useAllRequests } from "./ReportsScreen";
 import { SuggestionMap, SuggestionState } from "./SuggestionHealth";
+import { useColors } from "@/lib/settings";
 
 const USUAL_PHOTOS = 3;
 
@@ -42,6 +43,7 @@ export function AcceptScreen({ id }: { id: string }) {
 }
 
 function Accept({ suggestion: s }: { suggestion: Suggestion }) {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const wide = useWide();

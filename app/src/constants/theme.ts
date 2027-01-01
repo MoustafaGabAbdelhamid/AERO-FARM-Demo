@@ -86,13 +86,9 @@ const DARK: Palette = {
   shadow: "rgba(0, 0, 0, 0.5)",
 };
 
-// Screens read colours from here while they draw. applyPalette swaps them all at once, and the
-// app then redraws (see src/lib/settings.tsx).
-export const colors: Palette = { ...LIGHT };
-
-export function applyPalette(dark: boolean) {
-  Object.assign(colors, dark ? DARK : LIGHT);
-}
+// Components read them with useColors() (src/lib/settings.tsx), so that they take the new ones at once when
+// the person changes the look, without losing what is on the page.
+export const PALETTES = { light: LIGHT, dark: DARK };
 
 // Readex Pro covers English and Arabic in one family. Only two weights are bundled.
 export const fonts = {

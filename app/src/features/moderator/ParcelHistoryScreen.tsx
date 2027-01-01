@@ -11,15 +11,17 @@ import { LoadingScreen } from "@/components/Motion";
 import { StateMessage } from "@/components/StateMessage";
 import { StatusChip } from "@/components/StatusChip";
 import { stateOf } from "@/constants/labels";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { useField, useFieldHistory } from "@/features/fields/hooks";
 import type { WeekStatus } from "@/features/fields/types";
 import { shortDate } from "@/lib/dates";
 import { ScoreLine } from "./components/ScoreLine";
 import { TrialNote } from "./components/TrialNote";
 import { dayOf, trendOf } from "./scoreTrend";
+import { useColors } from "@/lib/settings";
 
 export function ParcelHistoryScreen({ id }: { id: string }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   const { data: field } = useField(id);
@@ -59,6 +61,7 @@ export function ParcelHistoryScreen({ id }: { id: string }) {
 }
 
 function WeekRow({ week, onPress }: { week: WeekStatus; onPress?: () => void }) {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const date = shortDate(dayOf(week), 0, i18n.language);
   const score = week.score === undefined ? "" : String(Math.round(week.score));

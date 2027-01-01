@@ -5,14 +5,16 @@ import { useTranslation } from "react-i18next";
 import { Button, ButtonRow, IconButton } from "@/components/Button";
 import { TextField } from "@/components/Form";
 import { Banner } from "@/components/Label";
-import { colors } from "@/constants/theme";
+
 import { ApiError, isOffline } from "@/lib/api";
 import { useAuth } from "./authStore";
+import { useColors } from "@/lib/settings";
 
 const LTR = { direction: "ltr", textAlign: "left", writingDirection: "ltr" } as const;
 export const SHORTEST = 8;
 
 export function PasswordForm({ askCurrent, submit, onDone }: { askCurrent: boolean; submit: string; onDone: () => void }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const { choosePassword } = useAuth();
   const [current, setCurrent] = useState("");

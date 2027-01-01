@@ -5,15 +5,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
 import { Icon, type IconName } from "@/components/Icon";
-import { colors, fonts } from "@/constants/theme";
+import { fonts } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { usePlaces } from "@/features/places";
-import { useSettings } from "@/lib/settings";
+import { useSettings, useColors } from "@/lib/settings";
 import { useWide } from "@/lib/useWide";
 import { shown } from "@/lib/names";
 
 // Each role sees only its own places. The admin has four, so Account is a button at the top of them.
 export default function TabsLayout() {
+  const colors = useColors();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { rtl } = useSettings();

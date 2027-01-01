@@ -7,8 +7,9 @@ import { AppText } from "@/components/AppText";
 import { Icon, type IconName } from "@/components/Icon";
 import { Card } from "@/components/List";
 import { STATUS, type Status } from "@/constants/labels";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import type { Health } from "@/features/fields/types";
+import { useColors } from "@/lib/settings";
 
 const ROWS: [keyof Health, IconName][] = [
   ["score", "score"],
@@ -20,6 +21,7 @@ const ROWS: [keyof Health, IconName][] = [
 
 /** status: the score's bar has the colour of the state it leads to. */
 export function MeasureBars({ health, status }: { health: Health; status: Status }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const still = useReducedMotion();
   return (

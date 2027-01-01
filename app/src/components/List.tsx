@@ -2,11 +2,13 @@
 import { Children, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
-import { colors, radius, space } from "@/constants/theme";
+import { radius, space, type Palette } from "@/constants/theme";
 import { AppText } from "./AppText";
 import { Icon, type IconName } from "./Icon";
+import { useColors } from "@/lib/settings";
 
 export function Card({ children, borderColor }: { children: ReactNode; borderColor?: string }) {
+  const colors = useColors();
   return (
     <View
       style={{
@@ -25,6 +27,7 @@ export function Card({ children, borderColor }: { children: ReactNode; borderCol
 
 /** Rows in one card, with a line between them. */
 export function List({ children }: { children: ReactNode }) {
+  const colors = useColors();
   const rows = Children.toArray(children);
   return (
     <View style={{ borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: "hidden" }}>
@@ -50,6 +53,7 @@ type RowProps = {
 };
 
 export function ListRow({ title, sub, lead, labels, end, onPress, selected, role = "button", hint }: RowProps) {
+  const colors = useColors();
   const content = (pressed: boolean) => (
     <View
       style={{
@@ -86,7 +90,7 @@ export function ListRow({ title, sub, lead, labels, end, onPress, selected, role
 }
 
 export type Tone = "info" | "warning" | "success" | "danger" | "plain";
-export const toneColors = (tone: Tone) =>
+export const toneColors = (colors: Palette, tone: Tone) =>
   ({
     info: { tint: colors.selectedTint, text: colors.brand },
     warning: { tint: colors.warningTint, text: colors.warningText },
@@ -97,7 +101,8 @@ export const toneColors = (tone: Tone) =>
 
 /** The square with an icon at the start of a row. */
 export function Lead({ icon, tone = "info", size = 44 }: { icon: IconName; tone?: Tone; size?: number }) {
-  const c = toneColors(tone);
+  const colors = useColors();
+  const c = toneColors(colors, tone);
   return (
     <View style={{ width: size, height: size, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: c.tint }}>
       <Icon name={icon} size={Math.round(size * 0.55)} color={c.text} />
@@ -107,6 +112,7 @@ export function Lead({ icon, tone = "info", size = 44 }: { icon: IconName; tone?
 
 /** The mark of a choice in a list: a tick, or a dot when only one can be chosen. */
 export function ChoiceMark({ on, one = false }: { on: boolean; one?: boolean }) {
+  const colors = useColors();
   return (
     <View
       style={{

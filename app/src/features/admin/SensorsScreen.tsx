@@ -16,16 +16,18 @@ import { Skeleton } from "@/components/Motion";
 import { PickField } from "@/components/PickField";
 import { askFirst, Sheet, tell } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { listSensors, minutesSince, SENSOR_QUIET_MINUTES, type Sensor } from "@/features/sensors/sensorsRepo";
 import { dayAndTime } from "@/lib/dates";
 import { guessEnglish } from "@/lib/names";
 import { adminRepo, type FarmRow, type ParcelRow } from "./adminRepo";
 import { SecretSheet } from "./SecretSheet";
+import { useColors } from "@/lib/settings";
 
 type Secret = { name: string; key: string };
 
 export function SensorsScreen() {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const sensors = useQuery({ queryKey: ["sensors", "all"], queryFn: () => listSensors(), refetchInterval: 60_000 });

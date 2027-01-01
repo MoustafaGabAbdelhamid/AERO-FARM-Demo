@@ -14,12 +14,14 @@ import { FormScroll } from "@/components/FormScroll";
 import { Icon } from "@/components/Icon";
 import { Banner } from "@/components/Label";
 import { LanguageChoice } from "@/components/SettingsChoices";
-import { colors, radius, space } from "@/constants/theme";
+import { radius, space } from "@/constants/theme";
 import { useAuth, type LoginError } from "./authStore";
+import { useColors } from "@/lib/settings";
 
 const LTR = { direction: "ltr", textAlign: "left", writingDirection: "ltr" } as const;
 
 export function LoginScreen() {
+  const colors = useColors();
   const { t } = useTranslation();
   const { signIn, lostProfile } = useAuth();
   const insets = useSafeAreaInsets();

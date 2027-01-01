@@ -10,13 +10,15 @@ import { Lead, List, ListRow } from "@/components/List";
 import { LoadingScreen } from "@/components/Motion";
 import { Photo } from "@/components/Photo";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { useCrops } from "@/features/inspector/hooks";
 import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
 import { dayAndTime } from "@/lib/dates";
 import { shown } from "@/lib/names";
+import { useColors } from "@/lib/settings";
 
 export function ApprovedReportScreen({ id }: { id: string }) {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const nameOf = useCropName();
   const crops = useCrops().data ?? [];

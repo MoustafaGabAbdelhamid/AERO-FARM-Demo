@@ -6,9 +6,10 @@ import { useTranslation } from "react-i18next";
 import { Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { colors, mapStyle, space } from "@/constants/theme";
+import { mapStyle, space } from "@/constants/theme";
 import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
 import { IconButton } from "./Button";
+import { useColors } from "@/lib/settings";
 
 function usePhoto(path: string | undefined) {
   return useQuery({ queryKey: ["photo", path], enabled: !!path, queryFn: () => inspectionsRepo.photo(path!), staleTime: Infinity }).data;
@@ -16,6 +17,7 @@ function usePhoto(path: string | undefined) {
 
 /** The first photo in a list. The row's words say what it is, so a screen reader skips it. */
 export function Thumbnail({ path }: { path: string | undefined }) {
+  const colors = useColors();
   const photo = usePhoto(path);
   return (
     <View aria-hidden style={{ width: 60, height: 72, borderRadius: 10, overflow: "hidden", backgroundColor: colors.placeholder }}>
@@ -25,6 +27,7 @@ export function Thumbnail({ path }: { path: string | undefined }) {
 }
 
 export function Photo({ path, label }: { path: string; label: string }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const photo = usePhoto(path);

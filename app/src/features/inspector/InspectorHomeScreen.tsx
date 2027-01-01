@@ -28,7 +28,7 @@ import { WaitsTag } from "@/components/WaitsTag";
 import { useDrafts } from "./drafts";
 import { useMyRequests } from "./hooks";
 import type { ReportRequest } from "./inspectionsRepo";
-import { byWhatIsFirst, isToDo, REQUEST_STYLE, requestForParcel, squareNumbers } from "./requestStyle";
+import { byWhatIsFirst, isToDo, requestForParcel, squareNumbers, useRequestStyle } from "./requestStyle";
 
 export function InspectorHomeScreen() {
   const { t } = useTranslation();
@@ -74,6 +74,7 @@ export function InspectorHomeScreen() {
 
 /** On a computer: all requests in a table, and where they are. The reports themselves are made on the phone. */
 function WideRequests({ requests, numbers }: { requests: ReportRequest[]; numbers: Map<string, number> }) {
+  const requestStyle = useRequestStyle();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const fields = useFields().data ?? [];
@@ -105,7 +106,7 @@ function WideRequests({ requests, numbers }: { requests: ReportRequest[]; number
               <FarmMap
                 farmId={farm.id}
                 parcels={farm.parcels.map((p) => ({ id: p.id, name: p.name, boundary: p.boundary, status: "noData", outlineOnly: true, tappable: here.some((r) => r.parcelId === p.id) }))}
-                marks={here.flatMap((r) => (r.square ? [{ key: r.id, corners: r.square, color: REQUEST_STYLE[r.status].solid }] : []))}
+                marks={here.flatMap((r) => (r.square ? [{ key: r.id, corners: r.square, color: requestStyle[r.status].solid }] : []))}
                 selected={at?.parcelId}
                 onPressParcel={(id) => setChosen(requestForParcel(here, id)?.id)}
               />

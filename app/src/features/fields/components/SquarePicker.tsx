@@ -2,13 +2,15 @@ import { useTranslation } from "react-i18next";
 
 import { LoadingScreen } from "@/components/Motion";
 import { StateMessage } from "@/components/StateMessage";
-import { NEEDS_REPORT } from "@/constants/labels";
+
 import { useFieldSquares } from "../hooks";
 import type { Field, FieldSquare } from "../types";
 import { FieldMap } from "./FieldMap";
+import { useLooks } from "@/lib/settings";
 
 /** One parcel's 10 m squares in their colours. The chosen ones are blue. */
 export function SquarePicker({ parcel, picked, onToggle }: { parcel: Field; picked: FieldSquare[]; onToggle: (sq: FieldSquare) => void }) {
+  const { NEEDS_REPORT } = useLooks();
   const { t } = useTranslation();
   const squares = useFieldSquares(parcel.id);
   if (squares.isPending) return <LoadingScreen map />;

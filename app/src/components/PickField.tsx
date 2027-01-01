@@ -2,15 +2,17 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
-import { colors, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { AppText } from "./AppText";
 import { Icon } from "./Icon";
 import { ChoiceMark, List, ListRow } from "./List";
 import { Sheet } from "./Popup";
+import { useColors } from "@/lib/settings";
 
 type Props<T> = { label: string; title?: string; placeholder: string; choices: { value: T; label: string }[]; value: T | null; onChange: (v: T) => void };
 
 export function PickField<T extends string | number>({ label, title, placeholder, choices, value, onChange }: Props<T>) {
+  const colors = useColors();
   const [open, setOpen] = useState(false);
   const chosen = choices.find((c) => c.value === value)?.label;
   return (

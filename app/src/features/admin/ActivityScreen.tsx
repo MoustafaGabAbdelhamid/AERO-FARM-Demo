@@ -9,17 +9,19 @@ import { Lead, List, ListRow } from "@/components/List";
 import { Skeleton } from "@/components/Motion";
 import { PickField } from "@/components/PickField";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { Table } from "@/components/Table";
 import { clock, dayAndTime, dayName } from "@/lib/dates";
 import { shown } from "@/lib/names";
 import { useWide } from "@/lib/useWide";
 import { useActivity, useChangeText, type Change } from "./activity";
 import { adminRepo } from "./adminRepo";
+import { useColors } from "@/lib/settings";
 
 const ALL = "";
 
 export function ActivityScreen() {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const [person, setPerson] = useState(ALL);
   const [farm, setFarm] = useState(ALL);

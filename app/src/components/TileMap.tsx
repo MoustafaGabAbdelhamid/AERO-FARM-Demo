@@ -4,11 +4,12 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
-import { colors, fonts, mapStyle, radius, space } from "@/constants/theme";
+import { fonts, mapStyle, radius, space } from "@/constants/theme";
 import type { LatLng } from "@/lib/geo";
 import { areaOf, between, CREDIT, TILE, tilesFor, world, type Look, type Place, type ToScreen } from "@/lib/tiles";
 import { AppText } from "./AppText";
 import { IconButton } from "./Button";
+import { useColors } from "@/lib/settings";
 
 const CLOSEST = 22;
 const FARTHEST = 11;
@@ -27,6 +28,7 @@ type Props = {
 };
 
 export function TileMap({ points, bottomInset = 0, endInset = 0, picture, children }: Props) {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });

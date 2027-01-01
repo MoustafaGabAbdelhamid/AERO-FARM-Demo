@@ -16,7 +16,7 @@ import { LoadingScreen } from "@/components/Motion";
 import { ParcelPicture } from "@/components/ParcelPicture";
 import { askFirst, Sheet, showToast, tell } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { toCrop } from "@/features/fields/fieldsRepo";
 import { useFields } from "@/features/fields/hooks";
 import { errorCode } from "@/features/inspector/inspectionsRepo";
@@ -27,8 +27,10 @@ import { localName } from "@/lib/i18n";
 import { guessEnglish, shown } from "@/lib/names";
 import { adminRepo, jobActive, type FarmRow } from "./adminRepo";
 import { FarmAccess, FarmFile } from "./FarmAccess";
+import { useColors } from "@/lib/settings";
 
 export function AdminFarmScreen({ id }: { id: string }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -137,6 +139,7 @@ export function AdminFarmScreen({ id }: { id: string }) {
 
 /** An archived farm: kept as it was, seen only by the admin. It can come back, with a new name if its own is used now. */
 function Archived({ farm, onBack }: { farm: FarmRow; onBack: () => Promise<void> }) {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const info = useQuery({ queryKey: ["admin", "archiveInfo", farm.id], queryFn: () => adminRepo.archiveInfo(farm.id) });
   const [name, setName] = useState("");
@@ -177,7 +180,9 @@ function Archived({ farm, onBack }: { farm: FarmRow; onBack: () => Promise<void>
   );
 }
 
-const Working = ({ text }: { text: string }) => (
+const Working = ({ text }: { text: string }) => {
+  const colors = useColors();
+  return (
   <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
     <ActivityIndicator color={colors.brand} />
     <AppText variant="secondary" style={{ flex: 1 }}>
@@ -185,6 +190,7 @@ const Working = ({ text }: { text: string }) => (
     </AppText>
   </View>
 );
+};
 
 /** The satellite pictures: the backend gets them by itself; the admin can ask for a check now. */
 function Pictures({ farmId, silent }: { farmId: string; silent: boolean }) {

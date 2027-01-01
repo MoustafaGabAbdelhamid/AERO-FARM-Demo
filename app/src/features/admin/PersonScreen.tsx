@@ -18,7 +18,7 @@ import { ParcelPicture } from "@/components/ParcelPicture";
 import { PickField } from "@/components/PickField";
 import { askFirst, Sheet, showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { useFields } from "@/features/fields/hooks";
 import { useParcelOwners } from "@/features/moderator/useParcelOwners";
@@ -26,6 +26,7 @@ import { guessEnglish, shown } from "@/lib/names";
 import { adminRepo, type Assignment, type FarmRow, type NewLogin, type ParcelRow, type Person } from "./adminRepo";
 import { InspectorRequests } from "./InspectorRequests";
 import { SecretSheet } from "./SecretSheet";
+import { useColors } from "@/lib/settings";
 
 export function PersonScreen({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -39,6 +40,7 @@ export function PersonScreen({ id }: { id: string }) {
 }
 
 function PersonPage({ person }: { person: Person }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const { id } = person;
   const queryClient = useQueryClient();

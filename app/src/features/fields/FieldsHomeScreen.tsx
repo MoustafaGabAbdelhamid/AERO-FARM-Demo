@@ -17,7 +17,7 @@ import { RolePage } from "@/components/RolePage";
 import { StateMessage } from "@/components/StateMessage";
 import { StatusChip } from "@/components/StatusChip";
 import { needsAttention, stateOf, STATUS } from "@/constants/labels";
-import { colors, radius, space } from "@/constants/theme";
+import { radius, space } from "@/constants/theme";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
 import { useAuth } from "@/features/auth/authStore";
 import { groupFarms, newestPicture, type Farm } from "@/features/moderator/farms";
@@ -31,6 +31,7 @@ import { useFields } from "./hooks";
 import { useNews } from "./useNews";
 import { ownerSentence } from "./topSentence";
 import type { Field } from "./types";
+import { useColors, useLooks } from "@/lib/settings";
 
 export function FieldsHomeScreen() {
   const { t, i18n } = useTranslation();
@@ -96,6 +97,8 @@ export function FieldsHomeScreen() {
 
 /** A parcel: its picture, name, state and date. One that needs the owner also says what to do. */
 function ParcelCard({ parcel, farmName, withSquares, onOpen }: { parcel: Field; farmName?: string; withSquares: boolean; onOpen: (focus?: "problem") => void }) {
+  const { STATUS: chips } = useLooks();
+  const colors = useColors();
   const { t } = useTranslation();
   const status = parcel.status.today;
   const cause = problemOf(parcel);
@@ -120,7 +123,7 @@ function ParcelCard({ parcel, farmName, withSquares, onOpen }: { parcel: Field; 
           <View style={{ height: 1, backgroundColor: colors.border }} />
           {isStale(parcel.updatedAt) ? <LookFirst updatedAt={parcel.updatedAt} /> : null}
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <Icon name={cause ? CAUSE_ICON[cause] : STATUS[status].icon} size={24} color={STATUS[status].text} />
+            <Icon name={cause ? CAUSE_ICON[cause] : STATUS[status].icon} size={24} color={chips[status].text} />
             <AppText variant="body" style={{ flex: 1 }}>
               {todoSentence(t, parcel)}
             </AppText>

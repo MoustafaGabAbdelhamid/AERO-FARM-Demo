@@ -4,10 +4,11 @@ import { useState, type ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, Switch, TextInput, View, type TextInputProps } from "react-native";
 
-import { colors, fonts, fontSize, maxFontScale, radius, space, touch } from "@/constants/theme";
+import { fonts, fontSize, maxFontScale, radius, space, touch } from "@/constants/theme";
 import { AppText } from "./AppText";
 import { IconButton } from "./Button";
 import { Icon, type IconName } from "./Icon";
+import { useColors } from "@/lib/settings";
 
 /** A text box with its name above it, and a hint or what is wrong under it. */
 export function TextField({
@@ -19,6 +20,7 @@ export function TextField({
   ref,
   ...input
 }: { label: string; hint?: string; error?: string | null; icon?: IconName; end?: React.ReactNode; ref?: React.Ref<ComponentRef<typeof TextInput>> } & TextInputProps) {
+  const colors = useColors();
   const { i18n } = useTranslation();
   const [focused, setFocused] = useState(false);
   const strong = !!error || focused;
@@ -122,6 +124,7 @@ export function ChoiceChips<T extends string | number>({
   value: T | null;
   onChange: (v: T) => void;
 }) {
+  const colors = useColors();
   return (
     <View style={{ gap: space.xs }}>
       {label ? <AppText variant="bodyStrong">{label}</AppText> : null}
@@ -157,6 +160,7 @@ export function ChoiceChips<T extends string | number>({
 
 /** One of two to four things: a row with the chosen one marked. */
 export function Segments<T extends string | number>({ label, choices, value, onChange }: { label?: string; choices: Choice<T>[]; value: T; onChange: (v: T) => void }) {
+  const colors = useColors();
   return (
     <View style={{ gap: 6 }}>
       {label ? <AppText variant="bodyStrong">{label}</AppText> : null}
@@ -193,6 +197,7 @@ export function Segments<T extends string | number>({ label, choices, value, onC
 
 /** A small number with − and +. */
 export function Stepper({ value, min, max, onChange, fewer, more }: { value: number; min: number; max: number; onChange: (v: number) => void; fewer: string; more: string }) {
+  const colors = useColors();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
       <IconButton icon="minus" label={fewer} fill={colors.sunk} size={20} color={value > min ? colors.text : colors.border} onPress={() => value > min && onChange(value - 1)} />
@@ -220,6 +225,7 @@ export function CheckChips<T extends string | number>({
   allLabel: string;
   noneLabel: string;
 }) {
+  const colors = useColors();
   const picked = new Set(values);
   const allOn = choices.length > 0 && choices.every((c) => picked.has(c.value));
   return (
@@ -276,6 +282,7 @@ export function CheckChips<T extends string | number>({
 }
 
 export function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  const colors = useColors();
   return (
     <Pressable
       onPress={() => onChange(!value)}

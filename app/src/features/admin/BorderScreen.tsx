@@ -17,7 +17,7 @@ import { Banner } from "@/components/Label";
 import { LoadingScreen } from "@/components/Motion";
 import { showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, radius, space } from "@/constants/theme";
+import { radius, space } from "@/constants/theme";
 import { useFields } from "@/features/fields/hooks";
 import { useCrops } from "@/features/inspector/hooks";
 import { errorCode } from "@/features/inspector/inspectionsRepo";
@@ -26,8 +26,10 @@ import { shown } from "@/lib/names";
 import { adminRepo } from "./adminRepo";
 import type { KmlParcel } from "./kml";
 import { pickKml, ringsOf, type Picked } from "./pickKml";
+import { useColors } from "@/lib/settings";
 
 export function BorderScreen({ farmId, parcelId }: { farmId: string; parcelId?: string }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -150,7 +152,9 @@ export function BorderScreen({ farmId, parcelId }: { farmId: string; parcelId?: 
   );
 }
 
-const Line = ({ icon, text }: { icon: IconName; text: string }) => (
+const Line = ({ icon, text }: { icon: IconName; text: string }) => {
+  const colors = useColors();
+  return (
   <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
     <Icon name={icon} size={22} color={colors.brand} />
     <AppText variant="body" style={{ flex: 1 }}>
@@ -158,3 +162,4 @@ const Line = ({ icon, text }: { icon: IconName; text: string }) => (
     </AppText>
   </View>
 );
+};

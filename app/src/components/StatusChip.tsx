@@ -2,16 +2,17 @@
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
-import { STATUS, stateOf, type Status } from "@/constants/labels";
+import { stateOf, type Status } from "@/constants/labels";
 import { fonts, radius, space } from "@/constants/theme";
 import { AppText } from "./AppText";
 import { Icon } from "./Icon";
+import { useLooks } from "@/lib/settings";
 
 type Props = { status: Status; size?: "md" | "sm"; text?: string }; // text: other words for the state
 
 export function StatusChip({ status, size = "md", text }: Props) {
   const { t } = useTranslation();
-  const s = STATUS[status];
+  const s = useLooks().STATUS[status];
   const small = size === "sm";
 
   return (

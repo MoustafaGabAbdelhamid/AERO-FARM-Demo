@@ -4,14 +4,16 @@ import { useState, type ReactNode, type Ref } from "react";
 import { ScrollView, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { colors, fonts, mapStyle, radius, space } from "@/constants/theme";
+import { fonts, mapStyle, radius, space } from "@/constants/theme";
 import { useWide } from "@/lib/useWide";
 import { AppText } from "./AppText";
 import { IconButton } from "./Button";
 import { Icon, type IconName } from "./Icon";
+import { useColors } from "@/lib/settings";
 
 /** A button in a corner of the map. */
 export function MapButton({ icon, label, onPress, side = "start" }: { icon: IconName; label: string; onPress: () => void; side?: "start" | "end" }) {
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   return (
     <View
@@ -57,6 +59,7 @@ const HEIGHTS = ["24%", `${PANEL_HALF * 100}%`, "92%"];
 
 /** The panel under a map: it can be pulled up and down. On a computer it stands beside the map. */
 export function MapPanel({ children, ref, onChange }: { children: ReactNode; ref?: Ref<BottomSheet>; onChange?: (index: number) => void }) {
+  const colors = useColors();
   const wide = useWide();
   if (wide)
     return (

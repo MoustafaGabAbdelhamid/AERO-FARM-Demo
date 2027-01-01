@@ -16,7 +16,7 @@ import { useTranslation } from "react-i18next";
 import { AppState, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
-import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
+import Animated, { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 
 import { Button, ButtonRow } from "@/components/Button";
 import { FullPage } from "@/components/FullPage";
@@ -28,7 +28,7 @@ import { PushAsk } from "@/components/PushAsk";
 import { SideMenu } from "@/components/SideMenu";
 import { WebOffline } from "@/components/WebOffline";
 import { UpdateNeeded } from "@/components/UpdateNeeded";
-import { colors, fonts } from "@/constants/theme";
+import { fonts } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/features/auth/authStore";
 import { ChooseFirstPassword, Welcome } from "@/features/auth/FirstSteps";
 import { ApiError, isOffline, whenItNeedsInternet, whenTooOld } from "@/lib/api";
@@ -40,7 +40,7 @@ import { OFFLINE } from "@/lib/offline/mode";
 import { flush, outbox, useOutbox } from "@/lib/offline/outbox";
 import { safe } from "@/lib/offline/safe";
 import { useLocked, useOffline } from "@/lib/offline/useOffline";
-import { SettingsProvider, useSettings } from "@/lib/settings";
+import { FADE_MS, SettingsProvider, useColors, useSettings } from "@/lib/settings";
 import { useWide } from "@/lib/useWide";
 
 // The drag-up panel library (@gorhom/bottom-sheet 5.2.14, the newest) makes Reanimated print the same
@@ -111,8 +111,7 @@ export default function RootLayout() {
 // Logged out: only the login screen exists. Logged in: the app (and no login screen).
 function Screens() {
   const { ready, session, profile, profileFailed } = useAuth();
-  const { dark, rtl, version, consumeReturn } = useSettings();
-  const router = useRouter();
+  const { dark, rtl, faded } = useSettings();
   const wide = useWide();
   const [tooOld, setTooOld] = useState(false);
   const [skipWelcome, setSkipWelcome] = useState(false);
@@ -123,12 +122,6 @@ function Screens() {
   const line = useOfflineLine();
   const insets = useSafeAreaInsets();
   useEffect(() => whenItNeedsInternet(() => OFFLINE && showToast({ text: i18n.t("offline.needsInternet") })), []);
-  // After a light/dark change the screens are drawn again from the start; go back to where it was changed.
-  useEffect(() => {
-    if (version === 0) return;
-    const back = consumeReturn();
-    if (back) setTimeout(() => router.navigate(back as "/account"), 0);
-  }, [version, consumeReturn, router]);
   if (!ready) return null; // still reading the saved login from the phone
   const loggedIn = !!session;
   // Which pages exist depends on the role, so wait for it: otherwise a page opened by its address is lost.
@@ -141,8 +134,8 @@ function Screens() {
       {/* dir: in the browser, "start" and "end" are turned into left and right with it. */}
       <View {...(Platform.OS === "web" ? ({ dir: rtl ? "rtl" : "ltr" } as object) : null)} style={{ flex: 1, direction: rtl ? "rtl" : "ltr" }}>
         <StatusBar style={dark ? "light" : "dark"} />
-        {/* Drawn again from the start after a light/dark change (key), so every screen and its
-            header take the new colours: the colours are read once per drawing. */}
+        {/* Out of sight while the language or the look changes, then back: a soft fade. */}
+        <Animated.View style={{ flex: 1, opacity: faded ? 0 : 1, transitionProperty: "opacity", transitionDuration: FADE_MS }}>
         {waiting ? (
           <LoadingScreen />
         ) : switchedOff ? (
@@ -152,11 +145,11 @@ function Screens() {
         ) : tooOld ? (
           <UpdateNeeded onClose={() => setTooOld(false)} />
         ) : loggedIn && profile?.must_choose_password ? (
-          <ChooseFirstPassword key={version} />
+          <ChooseFirstPassword />
         ) : loggedIn && profile && !profile.seen_welcome && !skipWelcome ? (
-          <Welcome key={version} role={profile.role} onSkip={() => setSkipWelcome(true)} />
+          <Welcome role={profile.role} onSkip={() => setSkipWelcome(true)} />
         ) : (
-          <View key={version} style={{ flex: 1, flexDirection: "row" }}>
+          <View style={{ flex: 1, flexDirection: "row" }}>
             {wide && loggedIn ? <SideMenu /> : null}
             <View style={{ flex: 1 }}>
               {loggedIn && !OFFLINE ? <WebOffline /> : null}
@@ -169,6 +162,7 @@ function Screens() {
             </View>
           </View>
         )}
+        </Animated.View>
         <PopupHost />
       </View>
     </LocaleProvider>
@@ -236,6 +230,7 @@ function AppStack({
   rtl: boolean;
   dark: boolean;
 }) {
+  const colors = useColors();
   const { t } = useTranslation();
   // The navigation's own colours (behind and between screens) follow the app's palette too;
   // otherwise its light grey shows under short screens in dark mode.

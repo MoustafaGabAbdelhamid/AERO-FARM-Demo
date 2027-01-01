@@ -3,16 +3,18 @@ import { ActivityIndicator, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { FieldsHomeScreen } from "@/features/fields/FieldsHomeScreen";
 import { InspectorHomeScreen } from "@/features/inspector/InspectorHomeScreen";
 import { ModeratorHomeScreen } from "@/features/moderator/ModeratorHomeScreen";
 import { AdminHomeScreen } from "@/features/admin/AdminHomeScreen";
+import { useColors } from "@/lib/settings";
 
 // Each role has its own home: the admin a dashboard to manage the app, moderators the farm
 // view (3 weeks per parcel), inspectors their parcels and reports, farm owners the simple view.
 export default function HomeRoute() {
+  const colors = useColors();
   const { t } = useTranslation();
   const { profile, profileFailed, retryProfile } = useAuth();
   if (profileFailed)

@@ -3,15 +3,17 @@ import { usePathname, useRouter, useLocalSearchParams, type Href } from "expo-ro
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, View } from "react-native";
 
-import { colors, fonts, radius, space } from "@/constants/theme";
+import { fonts, radius, space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { usePlaces, type Place } from "@/features/places";
 import { shown } from "@/lib/names";
 import { onEnter } from "@/lib/onEnter";
 import { AppText } from "./AppText";
 import { Icon } from "./Icon";
+import { useColors } from "@/lib/settings";
 
 export function SideMenu() {
+  const colors = useColors();
   const { t } = useTranslation();
   const { profile } = useAuth();
   const places = usePlaces(true);
@@ -42,6 +44,7 @@ export function SideMenu() {
 }
 
 function Item({ place, on }: { place: Place; on: boolean }) {
+  const colors = useColors();
   const router = useRouter();
   const words = on ? colors.onHeroButton : colors.heroText;
   return (

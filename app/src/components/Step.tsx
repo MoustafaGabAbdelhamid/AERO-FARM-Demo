@@ -3,11 +3,13 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
-import { colors, fonts, space } from "@/constants/theme";
+import { fonts, space } from "@/constants/theme";
 import { AppText } from "./AppText";
 import { Icon } from "./Icon";
+import { useColors } from "@/lib/settings";
 
 export function Step({ n, title, state, why, children }: { n: number; title: string; state: "now" | "done" | "locked"; why?: string; children?: ReactNode }) {
+  const colors = useColors();
   const locked = state === "locked";
   const done = state === "done";
   return (

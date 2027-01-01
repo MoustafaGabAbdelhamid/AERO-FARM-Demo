@@ -8,11 +8,11 @@ import Svg, { Circle, Line, Path, Text as SvgText } from "react-native-svg";
 import { AppText } from "@/components/AppText";
 import { Card } from "@/components/List";
 import { STATUS } from "@/constants/labels";
-import { colors, fonts } from "@/constants/theme";
+import { fonts } from "@/constants/theme";
 import type { WeekStatus } from "@/features/fields/types";
 import { shortDate } from "@/lib/dates";
 import { shown } from "@/lib/names";
-import { useSettings } from "@/lib/settings";
+import { useSettings, useColors } from "@/lib/settings";
 import { dayOf } from "../scoreTrend";
 
 const HEIGHT = 130;
@@ -20,6 +20,7 @@ const SIDE = 18;
 const TOP = 26;
 
 export function ScoreLine({ weeks }: { weeks: WeekStatus[] }) {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const { rtl } = useSettings();
   const [width, setWidth] = useState(0);

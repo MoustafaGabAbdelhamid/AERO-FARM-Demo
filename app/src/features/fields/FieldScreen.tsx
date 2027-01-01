@@ -20,7 +20,7 @@ import { StateLegend } from "@/components/StateLegend";
 import { StateMessage } from "@/components/StateMessage";
 import { StatusChip } from "@/components/StatusChip";
 import { needsAttention, STATUS, stateOf, type Status } from "@/constants/labels";
-import { colors, radius, space } from "@/constants/theme";
+import { radius, space } from "@/constants/theme";
 import { useAlerts } from "@/features/alerts/alertsStore";
 import { isStale, shortDate } from "@/lib/dates";
 import { areaLabelValues } from "@/lib/geo";
@@ -31,6 +31,7 @@ import { PictureDate } from "./components/PictureDate";
 import { OwnerSensorTips } from "@/features/sensors/SensorCard";
 import { useField, useFieldSquares } from "./hooks";
 import type { Field, FieldSquare } from "./types";
+import { useColors, useLooks } from "@/lib/settings";
 
 export function FieldScreen({ id, focusProblem = false }: { id: string; focusProblem?: boolean }) {
   const { t } = useTranslation();
@@ -43,6 +44,7 @@ export function FieldScreen({ id, focusProblem = false }: { id: string; focusPro
 }
 
 function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: boolean }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   const panel = useRef<ComponentRef<typeof BottomSheet>>(null);
@@ -150,6 +152,7 @@ function ParcelPart({ field, onRetrySquares }: { field: Field; onRetrySquares?: 
 
 /** One square of the parcel: its state, what to do there, and the way to it. */
 function SquarePart({ square, name, onClose }: { square: FieldSquare; name: string; onClose: () => void }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const { status } = square;
   const cause = square.causes.today;
@@ -182,7 +185,7 @@ function SquarePart({ square, name, onClose }: { square: FieldSquare; name: stri
 
 /** What is wrong and what to do, in the colour of the state. */
 function Advice({ status, icon, title, body }: { status: Status; icon: IconName; title: string; body: string }) {
-  const s = STATUS[status];
+  const s = useLooks().STATUS[status];
   return (
     <View style={{ gap: space.sm, padding: space.lg, borderRadius: radius.card, backgroundColor: s.tint }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>

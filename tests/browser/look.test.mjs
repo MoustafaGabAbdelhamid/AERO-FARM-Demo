@@ -41,3 +41,26 @@ test("changing to dark works at once, stays on Account, and is remembered", asyn
   await readable(page, "Log out");
   assert.equal(await behind(page, "Log out"), "rgb(12, 23, 27)");
 });
+
+test("what is typed stays when the look or the language changes", async () => {
+  const phone = await app.phone();
+  const { page } = phone;
+  await phone.go("/login");
+  await page.getByRole("textbox", { name: "Username" }).fill("somebody");
+  await page.emulateMedia({ colorScheme: "dark" }); // the phone turns dark in the evening
+  await page.waitForTimeout(800);
+  assert.equal(await behind(page, "No login, or forgot your password?"), "rgb(12, 23, 27)");
+  assert.equal(await page.getByRole("textbox", { name: "Username" }).inputValue(), "somebody");
+  await page.getByRole("radio", { name: "العربية" }).click();
+  await readable(page, "دخول");
+  assert.equal(await page.locator("input").first().inputValue(), "somebody");
+  await page.getByRole("radio", { name: "English" }).click();
+
+  await phone.logIn("admin.one");
+  await page.getByRole("tab").first().waitFor();
+  await phone.go("/admin/person/new");
+  await page.getByRole("textbox").first().fill("A Name Half Written");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.waitForTimeout(800);
+  assert.equal(await page.getByRole("textbox").first().inputValue(), "A Name Half Written");
+});

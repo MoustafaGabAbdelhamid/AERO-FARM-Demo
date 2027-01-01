@@ -18,8 +18,8 @@ import { LoadingScreen } from "@/components/Motion";
 import { StateLegend } from "@/components/StateLegend";
 import { StateMessage } from "@/components/StateMessage";
 import { StatusChip } from "@/components/StatusChip";
-import { needsAttention, STATUS, stateOf, type Status } from "@/constants/labels";
-import { colors, fonts, radius, space } from "@/constants/theme";
+import { needsAttention, stateOf, type Status } from "@/constants/labels";
+import { fonts, radius, space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { CAUSE_ICON } from "@/features/fields/advice";
 import { FieldMap } from "@/features/fields/components/FieldMap";
@@ -33,6 +33,7 @@ import { OwnersAndReports } from "./components/OwnersAndReports";
 import { TrialNote } from "./components/TrialNote";
 import { feddan } from "./farms";
 import { dayOf } from "./scoreTrend";
+import { useColors, useLooks } from "@/lib/settings";
 
 const NO_SQUARES: FieldSquare[] = [];
 
@@ -47,6 +48,7 @@ export function ModeratorParcelScreen({ id, week }: { id: string; week?: string 
 }
 
 function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const panel = useRef<ComponentRef<typeof BottomSheet>>(null);
@@ -165,7 +167,7 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
 /** Now, next week or in 2 weeks: its state. A tap shows it on the map. */
 function NextCard({ period, status, date, passed, on, onPress }: { period: Period; status: Status; date: string; passed: boolean; on: boolean; onPress: () => void }) {
   const { t } = useTranslation();
-  const s = STATUS[status];
+  const s = useLooks().STATUS[status];
   return (
     <Pressable
       onPress={onPress}
@@ -209,6 +211,7 @@ function averageHealth(squares: FieldSquare[], score: number | undefined): Healt
 
 /** The tapped square: its state and reason, its measures, and what the model expects next. */
 function SquarePart({ square, past, onClose }: { square: FieldSquare; past: boolean; onClose: () => void }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const now = square.byPeriod.today;
   const cause = square.causes.today;

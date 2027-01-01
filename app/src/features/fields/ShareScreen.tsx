@@ -17,12 +17,13 @@ import { ParcelPicture } from "@/components/ParcelPicture";
 import { StateMessage } from "@/components/StateMessage";
 import { StatusChip } from "@/components/StatusChip";
 import { needsAttention, printColours, stateOf } from "@/constants/labels";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { areaLabelValues } from "@/lib/geo";
 import { shown } from "@/lib/names";
 import { problemOf, todoSentence } from "./advice";
 import { useField, useFieldSquares } from "./hooks";
 import { onePage } from "./onePage";
+import { useColors } from "@/lib/settings";
 
 /** Prints a page of its own, not the app around it. */
 function printInBrowser(html: string) {
@@ -38,6 +39,7 @@ function printInBrowser(html: string) {
 }
 
 export function ShareScreen({ id }: { id: string }) {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const field = useField(id);
   const squares = useFieldSquares(id).data ?? [];

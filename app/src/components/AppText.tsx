@@ -3,8 +3,9 @@ import { Children, type ComponentRef, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, StyleSheet, Text, type TextProps } from "react-native";
 
-import { colors, fonts, fontSize, lineHeight, maxFontScale } from "@/constants/theme";
+import { fonts, fontSize, lineHeight, maxFontScale } from "@/constants/theme";
 import { shown } from "@/lib/names";
+import { useColors } from "@/lib/settings";
 
 type Variant = "title" | "section" | "body" | "bodyStrong" | "secondary" | "caption" | "small";
 
@@ -32,6 +33,7 @@ const localise = (children: ReactNode) =>
   Children.map(children, (c) => (typeof c === "string" || typeof c === "number" ? shown(String(c)) : c));
 
 export function AppText({ variant = "body", color, style, children, raw, ...rest }: Props) {
+  const colors = useColors();
   const v = VARIANTS[variant];
   const { i18n } = useTranslation();
   const rtl = i18n.language === "ar";

@@ -7,8 +7,9 @@ import type { ComponentProps } from "react";
 import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import type { Crop } from "@/features/fields/types";
+import { useColors } from "@/lib/settings";
 
 type GlyphName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -29,6 +30,7 @@ const CROP_GLYPH: Record<Crop, GlyphName> = {
 // Earthy green for crops, grey for "nothing planted" (from the theme, so dark mode works).
 
 export function CropIcon({ crop, size = 22, color }: { crop: Crop; size?: number; color?: string }) {
+  const colors = useColors();
   return (
     <MaterialCommunityIcons
       name={CROP_GLYPH[crop] ?? "sprout"}

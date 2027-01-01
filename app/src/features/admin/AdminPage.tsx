@@ -5,9 +5,11 @@ import { useTranslation } from "react-i18next";
 
 import { IconButton } from "@/components/Button";
 import { RolePage } from "@/components/RolePage";
-import { colors } from "@/constants/theme";
+
+import { useColors } from "@/lib/settings";
 
 export function AdminPage(props: Omit<ComponentProps<typeof RolePage>, "end">) {
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   return (
