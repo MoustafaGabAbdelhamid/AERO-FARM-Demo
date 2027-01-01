@@ -49,6 +49,20 @@ test("now, next week and in 2 weeks are one row, and the map changes with it", a
   await onTop(page, page.getByText(TRIAL)).waitFor();
 });
 
+test("every parcel has its name on the map, also when it is very small", async () => {
+  const { page } = await moderator(`/farm?id=${farm.green}`);
+  const map = page.getByRole("application");
+  const names = ["Canal parcel", "Palm parcel", "Long parcel", "House parcel", "South parcel"];
+  for (const name of names) await map.getByText(name, { exact: true }).waitFor();
+  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Zoom out" }).click();
+  for (const name of names) await map.getByText(name, { exact: true }).waitFor();
+  // No name lies on another or behind the credits, and none is behind the panel.
+  await page.waitForTimeout(300);
+  for (const name of names) await map.getByText(name, { exact: true }).click({ trial: true });
+  const boxes = await Promise.all([...names.map((n) => map.getByText(n, { exact: true })), map.getByText(/Esri/)].map((t) => t.boundingBox()));
+  boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => assert.ok(a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height, JSON.stringify([a, b]))));
+});
+
 test("the list can show only the parcels that are not healthy", async () => {
   const { page } = await moderator(`/farm?id=${farm.green}`);
   await page.getByRole("button", { name: /Palm parcel/ }).waitFor();

@@ -2,6 +2,7 @@
 // (hidden while the parcel is small on the screen). Tap a parcel to open it.
 // The map stays on the farm: dragging or zooming away slides it back.
 import { Fragment, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Path } from "react-native-svg";
 import MapView, { Marker, Polygon, type Region } from "react-native-maps";
@@ -15,7 +16,7 @@ import { keepInside, startRegion } from "@/lib/mapBounds";
 import { useOwnMap } from "@/lib/ownMap";
 import type { ToScreen } from "@/lib/tiles";
 import { paintOf, type FarmMapProps } from "./farmMapShared";
-import { labelLayout } from "./labelLayout";
+import { labelLayout, seenOf } from "./labelLayout";
 import { ParcelLabel } from "./ParcelLabel";
 
 const withAlpha = (hex: string, alpha: number) => {
@@ -57,13 +58,13 @@ function OwnFarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0
           ))}
         </>
       )}
-      labels={(at) => {
-        const places = showLabels ? labelLayout(parcels, at) : {};
+      labels={(at, seen) => {
+        const places = showLabels ? labelLayout(parcels, at, seen) : {};
         return parcels.map((p) => {
           const label = places[p.id];
           return label ? (
             <View key={p.id} style={{ position: "absolute", left: label.x, top: label.y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }], pointerEvents: "none" }}>
-              <ParcelLabel parcel={p} mode={label.mode} size={label.size} />
+              <ParcelLabel parcel={p} />
             </View>
           ) : null;
         });
@@ -74,6 +75,7 @@ function OwnFarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0
 
 function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0, marks = [], showMe = false }: FarmMapProps) {
   const mapRef = useRef<MapView>(null);
+  const { i18n } = useTranslation(); // a marker is drawn once: a new key draws its name in the new language
   const all = useMemo(() => parcels.flatMap((p) => p.boundary), [parcels]);
   const [view, setView] = useState<{ region: Region; w: number; h: number } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -85,10 +87,11 @@ function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomIns
     if (!w || !h) return {};
     const west = region.longitude - region.longitudeDelta / 2;
     const north = region.latitude + region.latitudeDelta / 2;
-    const layout = labelLayout(parcels, (p) => ({
+    const toScreen = (p: LatLng) => ({
       x: ((p.longitude - west) / region.longitudeDelta) * w,
       y: ((north - p.latitude) / region.latitudeDelta) * h,
-    }));
+    });
+    const layout = labelLayout(parcels, toScreen, seenOf(w, h, bottomInset));
     return Object.fromEntries(
       Object.entries(layout).flatMap(([id, l]) =>
         l
@@ -96,7 +99,7 @@ function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomIns
           : [],
       ),
     );
-  }, [view, parcels, showLabels]);
+  }, [view, parcels, showLabels, bottomInset]);
 
   return (
     <MapView
@@ -145,13 +148,13 @@ function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomIns
             if (!label) return null;
             return (
               <Marker
-                key={`label-${p.id}-${label.mode}-${label.size}`}
+                key={`label-${p.id}-${p.status}-${i18n.language}`}
                 coordinate={label.at}
                 tracksViewChanges={false}
                 anchor={{ x: 0.5, y: 0.5 }}
                 onPress={() => (p.tappable !== false ? onPressParcel?.(p.id) : undefined)}
               >
-                <ParcelLabel parcel={p} mode={label.mode} size={label.size} />
+                <ParcelLabel parcel={p} />
               </Marker>
             );
           })

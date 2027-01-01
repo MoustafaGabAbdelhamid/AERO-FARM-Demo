@@ -5,13 +5,14 @@
 import { Image } from "expo-image";
 import * as Location from "expo-location";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Animated, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Svg, { Circle } from "react-native-svg";
 
 import { fonts, mapStyle } from "@/constants/theme";
 import type { LatLng } from "@/lib/geo";
-import { areaOf, between, CREDIT, earth, TILE, tilesFor, world, type Look, type ToScreen } from "@/lib/tiles";
+import { areaOf, between, CREDIT, earth, TILE, tilesFor, world, type Look, type Seen, type ToScreen } from "@/lib/tiles";
 import { AppText } from "./AppText";
 
 const CLOSEST = 21;
@@ -26,7 +27,7 @@ type Props = {
   onTap?: (at: LatLng) => void;
   showMe?: boolean;
   shapes: (at: ToScreen) => ReactNode; // inside one drawing
-  labels?: (at: ToScreen) => ReactNode; // views on top of it
+  labels?: (at: ToScreen, seen: Seen) => ReactNode; // views on top of it
 };
 
 export function OwnMap({ points, bottomInset = 0, picture, onTap, showMe = false, shapes, labels }: Props) {
@@ -38,6 +39,7 @@ export function OwnMap({ points, bottomInset = 0, picture, onTap, showMe = false
   const now = useRef({ x: 0, y: 0, s: 1 });
   const start = useRef({ x: 0, y: 0, s: 1 });
   const me = useMyPlace(showMe);
+  const { i18n } = useTranslation(); // the credits are on the side where the page starts to be read
 
   const area = useMemo(() => areaOf(points), [points]);
   const framed = useMemo<Look>(() => {
@@ -125,10 +127,10 @@ export function OwnMap({ points, bottomInset = 0, picture, onTap, showMe = false
               {shapes(at)}
               {me ? <Circle cx={at(me).x} cy={at(me).y} r={8} fill={mapStyle.me} stroke={mapStyle.line} strokeWidth={3} /> : null}
             </Svg>
-            {labels?.(at)}
+            {labels?.(at, { left: size.w * AROUND, top: size.h * AROUND, right: size.w * (1 + AROUND), bottom: size.h * (1 + AROUND) - bottomInset - 18 })}
           </Animated.View>
         ) : null}
-        <View style={{ position: "absolute", left: 0, bottom: bottomInset, paddingHorizontal: 6, backgroundColor: mapStyle.tag, pointerEvents: "none" }}>
+        <View style={{ position: "absolute", ...(i18n.language === "ar" ? { right: 0 } : { left: 0 }), bottom: bottomInset, paddingHorizontal: 6, backgroundColor: mapStyle.tag, pointerEvents: "none" }}>
           <AppText raw maxFontSizeMultiplier={1} style={{ fontFamily: fonts.regular, fontSize: 11, lineHeight: 16, color: mapStyle.tagText }}>
             {picture ? "Copernicus Sentinel" : CREDIT}
           </AppText>

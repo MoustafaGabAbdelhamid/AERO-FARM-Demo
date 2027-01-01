@@ -34,6 +34,7 @@ import { TrialNote } from "./components/TrialNote";
 import { feddan } from "./farms";
 import { dayOf } from "./scoreTrend";
 import { useColors, useLooks } from "@/lib/settings";
+import { useTapHint } from "@/lib/tapHint";
 
 const NO_SQUARES: FieldSquare[] = [];
 
@@ -55,7 +56,7 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
   const { onLayout, inset, endInset } = usePanelInset();
   const [period, setPeriod] = useState<Period>("today");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [tapped, setTapped] = useState(false); // the note is only for the first time
+  const { hint, tapped } = useTapHint("square");
   const { data: squares = NO_SQUARES, isError: squaresFailed, refetch: loadSquares } = useFieldSquares(field.id, runId);
   const { data: history } = useFieldHistory(field.id);
   const isModerator = useAuth().profile?.role === "moderator";
@@ -80,14 +81,14 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
         onSelect={(sq) => {
           setSelectedKey(sq?.key ?? null);
           if (!sq) return;
-          setTapped(true);
+          tapped();
           panel.current?.snapToIndex(1);
         }}
         bottomInset={inset}
         endInset={endInset}
       />
       <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
-      {!tapped && squares.length > 0 ? <MapNote icon="tapHint" text={t("moderator.tapHint")} bottom={inset} end={endInset} /> : null}
+      {hint && squares.length > 0 ? <MapNote icon="tapHint" text={t("moderator.tapHint")} bottom={inset} end={endInset} /> : null}
 
       <MapPanel ref={panel}>
         {selected ? (

@@ -31,10 +31,12 @@ export function MapButton({ icon, label, onPress, side = "start" }: { icon: Icon
   );
 }
 
-/** A few words on the map: "Tap a square to see it". `bottom` and `end` keep it off the panel. */
+const CREDIT_LINE = 18; // the height that the credits take at the bottom of a map
+
+/** A few words on the map: "Tap a square to see it". `bottom` and `end` keep it off the panel; it sits above the map's credits. */
 export function MapNote({ icon, text, bottom, end = 0 }: { icon: IconName; text: string; bottom: number; end?: number }) {
   return (
-    <View style={{ position: "absolute", start: space.lg, end: space.lg + end, bottom: bottom + space.md, alignItems: "center", pointerEvents: "none" }}>
+    <View style={{ position: "absolute", start: space.lg, end: space.lg + end, bottom: bottom + CREDIT_LINE + space.sm, alignItems: "center", pointerEvents: "none" }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 10, backgroundColor: mapStyle.tag }}>
         <Icon name={icon} size={20} color={mapStyle.tagText} />
         <AppText variant="caption" color={mapStyle.tagText} style={{ fontFamily: fonts.semibold }}>
