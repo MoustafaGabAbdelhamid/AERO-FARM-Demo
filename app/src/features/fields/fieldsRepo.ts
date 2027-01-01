@@ -124,6 +124,9 @@ export function toSquare(r: SquareAnswer): FieldSquare {
 type WeekAnswer = { run: string | null; week: string; picture: string | null; state: string; cause: string | null; score: number | null };
 
 export const fieldsRepo = {
+  /** A moderator's parcels week by week, and each parcel's clear picture before the current one. */
+  trend: async () =>
+    api.get<{ weeks: { week: string; healthy: number; notHealthy: number; other: number }[]; before: { parcel: string; score: number | null; picture: string }[] }>("/trend"),
   list: async (): Promise<Field[]> => (await api.get<{ parcels: ParcelAnswer[] }>("/parcels")).parcels.map(toField),
 
   async get(id: string): Promise<Field | null> {

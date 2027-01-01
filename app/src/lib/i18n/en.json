@@ -178,7 +178,42 @@
     "worse": "Got worse",
     "showWorse": "Got worse {{n}}",
     "tableHint": "Choose a row to see the parcel on the map, or its name to open it.",
-    "openParcel": "Open {{name}}"
+    "openParcel": "Open {{name}}",
+    "dash": {
+      "hidden": "Clouds or changing season",
+      "week": "Week of {{date}}: {{bad}} not healthy, {{good}} healthy, {{other}} clouds or changing season",
+      "farms_one": "{{count}} farm",
+      "farms_other": "{{count}} farms",
+      "newest": "Newest picture: {{date}}",
+      "ofParcels_one": "of {{count}} parcel",
+      "ofParcels_other": "of {{count}} parcels",
+      "noneWorse": "None got worse",
+      "since": "since {{date}}",
+      "sinceBefore": "since the picture before",
+      "expected": "Expected next week",
+      "more_one": "not healthy: {{count}} more than now",
+      "more_other": "not healthy: {{count}} more than now",
+      "fewer_one": "not healthy: {{count}} fewer than now",
+      "fewer_other": "not healthy: {{count}} fewer than now",
+      "same": "not healthy: as many as now",
+      "unclear": "No clear picture",
+      "allClear": "Every picture is clear",
+      "lastOne": "{{farm}}, last one on {{date}}",
+      "where": "Not healthy parcels on each farm",
+      "press": "Press a farm",
+      "farmBad_one": "{{name}}: {{count}} not healthy",
+      "farmBad_other": "{{name}}: {{count}} not healthy",
+      "weeks": "The last weeks",
+      "rose": "Not healthy parcels rose from {{from}} to {{to}} since {{month}}",
+      "fell": "Not healthy parcels fell from {{from}} to {{to}} since {{month}}",
+      "stayed": "Not healthy parcels: {{to}}, as in {{month}}",
+      "all": "All parcels, worst first",
+      "allFarms": "All farms",
+      "picture": "Picture",
+      "showEvery_one": "Show {{count}}",
+      "showEvery_other": "Show all {{count}}",
+      "noneYet": "{{farm}}, none yet"
+    }
   },
   "inspect": {
     "loadErrorTitle": "Couldn't load your requests",
@@ -1124,7 +1159,8 @@
     "excel": "Export to Excel",
     "feddan": "Area in feddan",
     "reason": "Main reason",
-    "picture": "Date of the picture"
+    "picture": "Date of the picture",
+    "farm": "Farm"
   },
   "table": {
     "sortUp": "Sort by {{column}}",

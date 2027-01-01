@@ -1,5 +1,6 @@
 // Every farm on one map: a marker for each, and its parcels after a press.
 import type { MapParcel } from "@/features/moderator/components/farmMapShared";
+import type { IconName } from "./Icon";
 
 export type FarmOnMap = {
   id: string;
@@ -7,6 +8,7 @@ export type FarmOnMap = {
   parcels: MapParcel[];
   count: number | null; // in the marker: a number that asks for care, 0 = all well, null = nothing is known
   says: string; // the marker's name for screen readers
+  icon?: IconName; // instead of the check, when there is nothing to count
 };
 
 export type FarmsMapProps = { farms: FarmOnMap[]; onOpenParcel: (parcel: string) => void };

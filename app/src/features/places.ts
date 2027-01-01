@@ -48,7 +48,13 @@ export function usePlaces(wide: boolean): Place[] {
       ];
     case "moderator":
       return [
-        { title: t("tabs.farms"), icon: "fields", href: "/", also: ["/farm", "/field/", "/history"] },
+        // A computer has a dashboard, and the farms as their own place; a phone has the farms as its first page.
+        ...(wide
+          ? [
+              { title: t("tabs.dashboard"), icon: "dashboard" as const, href: "/" },
+              { title: t("tabs.farms"), icon: "fields" as const, href: "/farms", also: ["/farm", "/field/", "/history"] },
+            ]
+          : [{ title: t("tabs.farms"), icon: "fields" as const, href: "/", also: ["/farm", "/field/", "/history"] }]),
         { title: t("tabs.suggestions"), icon: "report", href: "/suggestions", also: ["/suggest"] },
       ];
     case "admin":

@@ -131,6 +131,38 @@ everyone.get("/parcels/:id/weeks", async (c) =>
   }),
 );
 
+/** For the moderator's dashboard: their parcels in each of the last ten weeks, and the clear picture before the current one. */
+everyone.get("/trend", async (c) =>
+  c.json(
+    await as(c.var.person, async (ask) => {
+      if ((await roleOf(ask)) !== "moderator") no(403, "not_allowed");
+      const weeks = await ask(
+        `with mine as (select p.id, p.farm_id from public.parcels p join public.farms f on f.id = p.farm_id where f.archived_at is null),
+              runs as (select distinct on (farm_id, week_start) id, farm_id, week_start from public.weekly_runs where is_published order by farm_id, week_start, created_at desc),
+              weeks as (select week_start from runs where farm_id in (select farm_id from mine)
+                        union select week_start from public.cloudy_weeks where farm_id in (select farm_id from mine)
+                        order by week_start desc limit 10)
+         select w.week_start as week, count(*) filter (where s.status = 'healthy')::int as healthy, count(*) filter (where s.status = 'not_healthy')::int as "notHealthy",
+                count(*) filter (where s.status is distinct from 'healthy' and s.status is distinct from 'not_healthy')::int as other
+         from weeks w cross join mine m
+         left join runs r on r.farm_id = m.farm_id and r.week_start = w.week_start
+         left join public.parcel_status s on s.run_id = r.id and s.parcel_id = m.id and s.horizon = 'now'
+         group by w.week_start order by w.week_start`,
+      );
+      const before = await ask(
+        `select c.parcel_id as parcel, b.score, coalesce(b.picture_date, b.week_start) as picture
+         from public.current_states() c
+         cross join lateral (
+           select s.score, r.picture_date, r.week_start from public.parcel_status s join public.weekly_runs r on r.id = s.run_id and r.is_published
+           where s.parcel_id = c.parcel_id and s.horizon = 'now' and s.status <> 'no_data' and r.week_start < c.week_start
+           order by r.week_start desc, r.created_at desc limit 1) b
+         where c.horizon = 'now'`,
+      );
+      return { weeks, before };
+    }),
+  ),
+);
+
 everyone.get("/farms", async (c) =>
   c.json({
     farms: await as(c.var.person, (ask) =>

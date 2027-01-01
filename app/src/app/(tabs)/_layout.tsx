@@ -68,7 +68,11 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={at("/")} />
       <Tabs.Protected guard={isAdmin}>
         <Tabs.Screen name="reports" options={at("/reports")} />
+      </Tabs.Protected>
+      <Tabs.Protected guard={isAdmin || (wide && role === "moderator")}>
         <Tabs.Screen name="farms" options={at("/farms")} />
+      </Tabs.Protected>
+      <Tabs.Protected guard={isAdmin}>
         <Tabs.Screen name="people" options={at("/people")} />
       </Tabs.Protected>
       <Tabs.Protected guard={role === "moderator"}>

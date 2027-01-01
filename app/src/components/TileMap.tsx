@@ -22,13 +22,14 @@ function PictureUnder({ picture: p, toScreen }: { picture: NonNullable<Props["pi
 type Props = {
   points: LatLng[]; // what must be visible at the start, and what the map stays near
   farthest?: number; // how far out it can go; one farm needs less than a country
+  margin?: number; // room kept around the points, for what is drawn on them
   bottomInset?: number; // covered by a panel
   endInset?: number; // covered by a panel at the side
   picture?: { uri: string; south: number; west: number; north: number; east: number } | null; // instead of the tiles, without internet
   children: (toScreen: ToScreen, size: { w: number; h: number }) => ReactNode;
 };
 
-export function TileMap({ points, farthest = FARTHEST, bottomInset = 0, endInset = 0, picture, children }: Props) {
+export function TileMap({ points, farthest = FARTHEST, margin = 28, bottomInset = 0, endInset = 0, picture, children }: Props) {
   const colors = useColors();
   const { t, i18n } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
@@ -42,12 +43,12 @@ export function TileMap({ points, farthest = FARTHEST, bottomInset = 0, endInset
 
   // The start: everything in the part that no panel covers.
   const framed = useMemo<Look>(() => {
-    const w = Math.max(size.w - endInset - 56, 40);
-    const h = Math.max(size.h - bottomInset - 56, 40);
+    const w = Math.max(size.w - endInset - margin * 2, 40);
+    const h = Math.max(size.h - bottomInset - margin * 2, 40);
     const zoom = between(Math.log2(Math.min(w / Math.max(area.east - area.west, 1e-9), h / Math.max(area.south - area.north, 1e-9)) / TILE), farthest, CLOSEST);
     const scale = TILE * 2 ** zoom;
     return { zoom, middle: { x: (area.west + area.east) / 2 + ((rtl ? -1 : 1) * endInset) / 2 / scale, y: (area.north + area.south) / 2 + bottomInset / 2 / scale } };
-  }, [area, size, bottomInset, endInset, rtl, farthest]);
+  }, [area, size, bottomInset, endInset, rtl, farthest, margin]);
   const look = moved ?? framed;
   const scale = TILE * 2 ** look.zoom;
 

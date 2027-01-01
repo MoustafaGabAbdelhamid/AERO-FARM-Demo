@@ -51,7 +51,7 @@ export function WideFarm({ farm, listed, period, onPeriod, filter, onFilter, bad
               <AppText variant="caption">{t("moderator.forecastFor", { date: shortDate(picture, PERIOD_OFFSET_DAYS[period], i18n.language), picture: shortDate(picture, 0, i18n.language) })}</AppText>
             )}
           </View>
-          <ExportButton farm={farm} />
+          <ExportButton file={farm.name} parcels={farm.parcels} />
         </View>
         {now && bad + worse > 0 ? (
           <ChoiceChips

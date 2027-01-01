@@ -24,7 +24,7 @@ const menu = (page) => page.getByRole("navigation", { name: "Menu" });
 test("every role has its places in the side menu, with the numbers; a narrow window has the phone's menu", async () => {
   const places = {
     "owner.one": ["My farm", /^Alerts/],
-    "moderator.one": ["Farms", "Suggestions"],
+    "moderator.one": ["Dashboard", "Farms", "Suggestions"],
     "inspector.one": [/^Reports, \d+$/, "Map"],
     "admin.one": ["Dashboard", /^Reports to check/, /^Suggestions/, "All requests", "Farms", "People", "Sensor boxes", "Activity"],
   };
@@ -140,6 +140,40 @@ test("the map can be dragged, zoomed and moved with keys; a drag is not a tap", 
   assert.ok((await at()) < before - 60);
   await page.mouse.click(box.x + 420, box.y + 420);
   await onTop(page, page.getByRole("button", { name: "Close", exact: true })).waitFor(); // a tap still opens the square
+});
+
+test("the moderator's dashboard: numbers, a map of the farms, ten weeks, and every parcel, worst first", async () => {
+  const { page } = await computer("moderator.one");
+  const table = page.getByRole("region", { name: "All parcels, worst first" });
+  await table.getByRole("row", { name: "Canal parcel" }).waitFor();
+  const parcels = await page.getByRole("radio", { name: /^All \d+$/ }).getAttribute("aria-label").catch(() => null);
+  const all = Number((parcels ?? (await page.getByRole("radio", { name: /^All \d+$/ }).innerText())).match(/\d+/)[0]);
+  assert.equal((await table.getByRole("row").count()) - 1, all);
+  // The card, the title and the filter say the same number.
+  const bad = Number((await page.getByLabel(/^Not Healthy: \d+\./).getAttribute("aria-label")).match(/\d+/)[0]);
+  await page.getByRole("heading", { name: new RegExp(`^${bad} parcels? (is|are) not healthy$`) }).waitFor();
+  await table.getByRole("radio", { name: `Not healthy ${bad}` }).click();
+  assert.equal((await table.getByRole("row").count()) - 1, bad);
+  await table.getByRole("radio", { name: /^All \d+$/ }).click();
+  await table.getByRole("button", { name: /^Farm:/ }).click();
+  await page.getByRole("radio", { name: "Hill Farm" }).click();
+  await table.getByRole("row", { name: "Canal parcel" }).waitFor({ state: "detached" });
+  // The chart's bars say their numbers, and the map goes from farms to parcels.
+  assert.ok((await page.getByRole("button", { name: /^Week of .+: \d+ not healthy, \d+ healthy/ }).count()) >= 2);
+  const where = page.getByRole("region", { name: "Not healthy parcels on each farm" });
+  await where.getByRole("button", { name: /^Green Farm:/ }).press("Enter");
+  await where.getByTestId(`shape-${parcel.canal}`).waitFor();
+  // Only the parcels the table shows go to the file, each with its farm.
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export to Excel" }).click();
+  const parts = [];
+  for await (const p of await (await waiting).createReadStream()) parts.push(p);
+  const lines = Buffer.concat(parts).toString("utf8").trim().split("\r\n");
+  assert.equal(lines.length - 1, (await table.getByRole("row").count()) - 1);
+  assert.ok(lines.slice(1).every((l) => l.includes('"Hill Farm"')));
+  await menu(page).getByRole("link", { name: "Farms" }).click();
+  await page.waitForURL(/\/farms$/);
+  await onTop(page, page.getByRole("button", { name: /Green Farm/ })).waitFor();
 });
 
 test("the farm's table goes to a file that Excel can read, in Arabic too, without phone numbers", async () => {

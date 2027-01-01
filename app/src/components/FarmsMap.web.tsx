@@ -33,7 +33,7 @@ export function FarmsMap({ farms, onOpenParcel }: FarmsMapProps) {
       </View>
     );
   return (
-    <TileMap points={points} farthest={4}>
+    <TileMap points={points} farthest={4} margin={64}>
       {(at) =>
         // Where something waits is drawn last, on top of the others.
         [...farms].sort((a, b) => (a.count ?? 0) - (b.count ?? 0)).map((f) => {
@@ -55,7 +55,7 @@ function Marker({ farm, x, y, onPress }: { farm: FarmOnMap; x: number; y: number
             {String(farm.count)}
           </AppText>
         ) : (
-          <Icon name={farm.count === 0 ? "gotIt" : "noData"} size={18} color={mapStyle.tagText} />
+          <Icon name={farm.icon ?? (farm.count === 0 ? "gotIt" : "noData")} size={18} color={mapStyle.tagText} />
         )}
       </View>
       <View style={{ paddingHorizontal: 9, paddingVertical: 3, borderRadius: 8, backgroundColor: mapStyle.tag }}>
