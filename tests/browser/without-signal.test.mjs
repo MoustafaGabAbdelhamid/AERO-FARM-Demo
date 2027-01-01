@@ -31,8 +31,7 @@ async function visit({ squares = 1, photos = 1 } = {}) {
   const farm = await farmOfItsOwn();
   farm.picture(daysAgo(2), "healthy");
   const inspector = await farm.person("inspector", null);
-  const all = await farm.admin.squares(farm.parcels[0]);
-  await farm.admin.askForReports(inspector.id, all.slice(10, 10 + squares).map((s) => ({ parcel: farm.parcels[0], x: s.x, y: s.y, photos })));
+  await farm.visit(inspector.id, farm.parcels[0], (await farm.squares(farm.parcels[0])).slice(10, 10 + squares), photos);
   const requests = await inspector.requests();
   const phone = await phoneOf(inspector.username, { at: requests[0].middle });
   await readable(phone.page, /places? to visit$/);

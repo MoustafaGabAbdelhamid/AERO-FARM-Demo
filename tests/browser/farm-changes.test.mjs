@@ -42,7 +42,7 @@ test("one parcel gets another border, with the changes told before saving", asyn
   await page.getByText("New border").first().waitFor();
   await page.getByRole("button", { name: "Use the new border" }).click();
   await readable(page, "The border was replaced");
-  assert.ok((await own.admin.squares(own.parcels[0])).length < 36);
+  assert.ok((await (await own.person("moderator", null)).squares(own.parcels[0])).length < 36);
 });
 
 test("one more parcel is added from a file with several shapes", async () => {

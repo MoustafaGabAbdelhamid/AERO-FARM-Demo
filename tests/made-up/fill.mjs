@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { onlyLocal } from "../lib/address.mjs";
 import { border, FARMS, GIVEN, measures, NO_PROFILE, PASSWORD, PEOPLE } from "./data.mjs";
+import { visit } from "./visit.mjs";
 
 const DAY = 86_400_000;
 const day = (d) => d.toISOString().slice(0, 10);
@@ -113,11 +114,12 @@ function parcelStates(run_id, parcel_id, squares) {
 /** Four requests for inspector.one, one in each state, made the way people make them. */
 async function reports(server, admin, id, parcel, crop) {
   const inspector = await server.login("inspector.one");
+  const moderator = await server.login("moderator.one");
   const wanted = { canal: "waiting", long: "sent", south: "approved", house: "rejected" };
   const ask = async (who, key, photos) => {
-    const all = await admin.squares(parcel[key]);
+    const all = await moderator.squares(parcel[key]);
     const s = all.length ? all[Math.floor(all.length / 2)] : null;
-    if (s) await admin.askForReports(id[who], [{ parcel: parcel[key], x: s.x, y: s.y, photos }]);
+    if (s) await visit(admin, moderator, id[who], [{ parcel: parcel[key], x: s.x, y: s.y, photos }]);
   };
   for (const key of Object.keys(wanted)) await ask("inspector.one", key, 2);
 

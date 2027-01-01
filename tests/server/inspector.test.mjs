@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { farm, names, parcel, who } from "../lib/names.mjs";
+import { visit } from "../made-up/visit.mjs";
 import { login, Refused } from "../lib/server.mjs";
 
 const PHOTO = readFileSync(new URL("../files/wheat.jpg", import.meta.url));
@@ -40,8 +41,9 @@ test("the whole path: asked, refused for a wrong place or too few photos, sent, 
   const access = await admin.give(who["inspector.two"], farm.green);
   t.after(() => admin.takeAway(access));
   const earlier = (await me.requests()).map((r) => r.id);
-  const [square] = await admin.squares(parcel.palm);
-  await admin.askForReports(who["inspector.two"], [{ parcel: parcel.palm, x: square.x, y: square.y, photos: 2 }]);
+  const moderator = await login("moderator.one");
+  const [square] = await moderator.squares(parcel.palm);
+  await visit(admin, moderator, who["inspector.two"], [{ parcel: parcel.palm, x: square.x, y: square.y, photos: 2 }]);
   const mine = async () => (await me.requests()).find((r) => r.parcel === parcel.palm && !earlier.includes(r.id));
   const request = await mine();
   assert.equal(request.state, "waiting");

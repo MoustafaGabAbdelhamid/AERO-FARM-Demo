@@ -1,5 +1,6 @@
 // A small farm for one test, with its own owner and moderator, so that no other test is disturbed.
 import { border } from "../made-up/data.mjs";
+import { visit } from "../made-up/visit.mjs";
 import { sql } from "./copy-ours.mjs";
 import { login } from "./server.mjs";
 
@@ -33,6 +34,16 @@ export async function farmOfItsOwn({ parcels = 1, owners = 1 } = {}) {
     parcels: mine.map((p) => p.id),
     owners: await Promise.all(Array.from({ length: owners }, () => person("farm_owner", mine[0].id))),
     person,
+    /**
+     * Visits on a parcel of this farm, as a suggestion that the admin accepts. The suggestion goes straight into
+     * the database, so that the farm needs no moderator of its own. squares: [{ x, y }].
+     */
+    async visit(inspector, parcel, squares, photos = 1) {
+      const moderator = { send: async (method, path, { reason, squares: s }) => sql(`insert into public.suggestions (parcel_id, made_by, reason, squares) select '${parcel}', id, '${reason}', '${JSON.stringify(s)}' from public.profiles where username = 'moderator.one';`) };
+      return visit(admin, moderator, inspector, squares.map(({ x, y }) => ({ parcel, x, y, photos })));
+    },
+    /** The squares of a parcel, straight from the database: the admin doesn't see results. */
+    squares: async (parcel) => JSON.parse(sql(`select coalesce(json_agg(json_build_object('x', pixel_x, 'y', pixel_y) order by pixel_x, pixel_y), '[]') from public.parcel_pixels where parcel_id = '${parcel}';`)),
     /** A picture of that day with this state on every parcel ("no_data": clouds). The alerts follow, as after the worker. */
     picture(day, state, score = state === "healthy" ? 80 : 40) {
       const withScore = state === "no_data" ? "null" : score;
