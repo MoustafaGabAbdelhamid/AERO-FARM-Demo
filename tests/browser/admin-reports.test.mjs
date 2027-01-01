@@ -173,50 +173,12 @@ test("rejecting offers ready reasons, which can be changed", async () => {
   assert.deepEqual([answer.state, answer.reason], ["rejected", "Not clear, come closer"]);
 });
 
-test("asking for reports is two steps: squares, then how many photos", async () => {
-  const me = await login("inspector.one");
-  // Left over from a run that stopped halfway: a square that is already asked can't be chosen.
-  for (const r of await me.requests()) if (r.parcel === parcel.long && r.state === "waiting") await (await login("admin.one")).cancelRequest(r.id);
-  const earlier = (await me.requests()).map((r) => r.id);
-  const { page } = await admin(`/admin/person/${who["inspector.one"]}`);
-  await page.getByRole("button", { name: "Ask for reports" }).click();
-  await readable(page, "Tap a parcel to choose its squares.");
-  await onTop(page, page.getByTestId(`shape-${parcel.long}`)).click();
-  await readable(page, "Tap every square to visit");
-  const next = page.getByRole("button", { name: "Next" });
-  assert.equal(await next.isDisabled(), true);
-  const squares = onTop(page, page.locator('polygon[fill="#17824F"]'));
-  await squares.nth(30).click();
-  await squares.nth(60).click();
-  await readable(page, "2 squares chosen");
-  await next.click();
-  await readable(page, "How many photos?");
-  await page.getByRole("button", { name: "More photos" }).first().click();
-  await page.getByRole("button", { name: "Ask for 2 reports" }).click();
-  await readable(page, "2 reports asked.");
-  const made = (await me.requests()).filter((r) => !earlier.includes(r.id));
-  assert.deepEqual(made.map((r) => r.photos).sort(), [3, 4]);
-  assert.ok(made.every((r) => r.parcel === parcel.long));
-  for (const r of made) await (await login("admin.one")).cancelRequest(r.id);
-});
-
-test("from the dashboard, the admin asks for reports without choosing the inspector first", async () => {
-  const { page } = await admin("/");
-  const waiting = page.getByRole("button", { name: "Ask for reports" });
-  await waiting.click();
-  await readable(page, "Tap a parcel to choose its squares.");
-  await onTop(page, page.getByTestId(`shape-${parcel.long}`)).click();
-  await readable(page, "Tap every square to visit");
-  const me = await login("inspector.one");
-  const earlier = (await me.requests()).map((r) => r.id);
-  await onTop(page, page.locator('polygon[fill="#17824F"]')).nth(45).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("radio", { name: /^Inspector 1/ }).click();
-  await page.getByRole("button", { name: "Ask for 1 report" }).click();
-  await readable(page, /asked\.$/);
-  const made = (await me.requests()).filter((r) => !earlier.includes(r.id));
-  assert.equal(made.length, 1);
-  await (await login("admin.one")).cancelRequest(made[0].id);
+test("a visit can't be asked for directly: only a suggestion starts one", async () => {
+  for (const path of ["/", "/reports", `/admin/person/${who["inspector.one"]}`]) {
+    const { page } = await admin(path);
+    await page.getByText(path === "/" ? "Last changes" : path === "/reports" ? "Suggestions" : "Reports asked").first().waitFor();
+    assert.equal(await page.getByRole("button", { name: "Ask for reports" }).count(), 0, path);
+  }
 });
 
 test("the last changes are on the dashboard, and all of them in a list by person and farm", async () => {

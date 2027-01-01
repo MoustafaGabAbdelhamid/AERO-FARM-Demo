@@ -446,12 +446,8 @@ admin.get("/errors", async (c) =>
 
 // ---- Requests and reports ----------------------------------------------------------------------------------
 
-admin.post("/requests", async (c) => {
-  const b = await bodyOf(c);
-  const [r] = await as(c.var.person, (ask) => ask("select public.admin_request_reports($1, $2::jsonb) as made", [b.id("inspector"), JSON.stringify(b.list("squares", 500))]));
-  await log(owner, c.var.person, "reports_asked", { person: b.id("inspector"), details: { count: r!.made } });
-  return c.json({ made: r!.made }, 201);
-});
+/** A visit starts only from a moderator's suggestion. Older apps, and changes they still hold, get this answer. */
+admin.post("/requests", () => no(403, "not_allowed"));
 /** The inspector sees "Cancelled by the Admin"; the request stays in the list. */
 admin.post("/requests/:id/cancel", async (c) => {
   if ((await together((ask) => cancel(ask, c.var.person, [id(c.req.param("id"))]))) === 0) no(400, "cannot_cancel");
@@ -489,17 +485,17 @@ admin.post("/suggestions/:id", async (c) => {
   const accept = b.yes("accept");
   const answer = b.textOrNull("answer", 300)?.trim() || null;
   if (!accept && !answer) no(400, "reason_needed");
-  const made = await as(c.var.person, async (ask) => {
-    if (!accept) return 0;
-    const [s] = await ask("select parcel_id, squares from public.suggestions where id = $1 and state = 'waiting'", [suggestion]);
-    if (!s) no(409, "already_answered");
-    const squares = (s.squares as { x: number; y: number }[]).map((q) => ({ parcel: s.parcel_id, ...q, photos: b.number("photos") }));
-    const [r] = await ask("select public.admin_request_reports($1, $2::jsonb) as made", [b.id("inspector"), JSON.stringify(squares)]);
-    return r!.made as number;
-  });
-  const [done] = await owner("update public.suggestions set state = $2, answer = $3, answered_by = $4, answered_at = now() where id = $1 and state = 'waiting' returning parcel_id, made_by", [suggestion, accept ? "accepted" : "declined", answer, c.var.person]);
-  if (!done) no(409, "already_answered");
-  await log(owner, c.var.person, accept ? "suggestion_accepted" : "suggestion_declined", { parcel: done.parcel_id, person: done.made_by });
+  let made = 0;
+  if (accept) {
+    const [r] = await as(c.var.person, (ask) => ask("select public.admin_accept_suggestion($1, $2, $3, $4) as made", [suggestion, b.id("inspector"), b.number("photos"), answer]));
+    if (r!.made === null) no(409, "already_answered");
+    made = r!.made;
+  } else {
+    const [declined] = await owner("update public.suggestions set state = 'declined', answer = $2, answered_by = $3, answered_at = now() where id = $1 and state = 'waiting' returning id", [suggestion, answer, c.var.person]);
+    if (!declined) no(409, "already_answered");
+  }
+  const [done] = await owner("select parcel_id, made_by from public.suggestions where id = $1", [suggestion]);
+  await log(owner, c.var.person, accept ? "suggestion_accepted" : "suggestion_declined", { parcel: done!.parcel_id, person: done!.made_by });
   return c.json({ made });
 });
 

@@ -1,15 +1,15 @@
 // The browser's map of a farm: satellite pictures, and its parcels in their colours with their names.
 import { useMemo } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable } from "react-native";
 
 import { TileMap } from "@/components/TileMap";
 import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import { useFarmPicture } from "@/features/fields/useFarmPicture";
 import type { LatLng } from "@/lib/geo";
-import { centerOf, paintOf, type FarmMapProps } from "./farmMapShared";
+import { paintOf, type FarmMapProps } from "./farmMapShared";
 import { labelLayout } from "./labelLayout";
-import { CountBadge, ParcelLabel } from "./ParcelLabel";
+import { ParcelLabel } from "./ParcelLabel";
 
 export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0, endInset = 0, marks = [], selected, farmId }: FarmMapProps) {
   // The frame follows the borders, not every new list with the same parcels in it.
@@ -66,17 +66,6 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset
                 </Pressable>
               );
             })}
-            {parcels.map((p) =>
-              p.badge ? (
-                <View
-                  key={`badge-${p.id}`}
-                  pointerEvents="none"
-                  style={{ position: "absolute", left: at(centerOf(p.boundary)).x, top: at(centerOf(p.boundary)).y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }] }}
-                >
-                  <CountBadge count={p.badge} />
-                </View>
-              ) : null,
-            )}
           </>
         );
       }}

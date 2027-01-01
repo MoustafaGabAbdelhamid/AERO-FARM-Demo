@@ -61,7 +61,6 @@ export function ReportsScreen() {
       }
       refreshing={list.isRefetching}
       onRefresh={() => void list.refetch()}
-      wideActions={<Button label={t("admin.requests.askFor")} icon="camera" small inline onPress={() => router.push("/admin/ask")} />}
     >
       {wide ? null : <Segments value={part} onChange={(p) => router.setParams({ part: p })} choices={PARTS.map((p) => ({ value: p, label: t(`admin.reports.${p}`) }))} />}
       {list.isPending ? (

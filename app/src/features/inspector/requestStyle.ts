@@ -14,9 +14,6 @@ export const REQUEST_STYLE: Record<RequestStatus, (typeof STATUS)[keyof typeof S
 /** Something the inspector still has to do. */
 export const isToDo = (r: { status: RequestStatus }) => r.status === "waiting" || r.status === "rejected";
 
-/** Still in work: it can't be asked a second time. */
-export const isOpen = (r: { status: RequestStatus }) => r.status !== "approved" && r.status !== "cancelled";
-
 type Numbered = { id: string; parcelId: string; squareKey: string | null; requestedAt: string };
 
 /** A parcel's squares in a fixed order, to call them "square 1", "square 2", ... */

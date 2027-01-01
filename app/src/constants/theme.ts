@@ -141,7 +141,6 @@ export const mapStyle = {
   tagText: "#FFFFFF",
   photo: "#000000", // behind a photo that fills the screen
   me: "#1A73E8", // the person's own place
-  badge: "#0A4F6E", // a number on a parcel
   // The sign of a state on a dark tag.
   sign: { healthy: "#8FE0B5", watch: "#F7CB22", stressed: "#FFA766", critical: "#FF9C9C", noData: "#C4CCD0", transition: "#D8C7A4" },
 } as const;

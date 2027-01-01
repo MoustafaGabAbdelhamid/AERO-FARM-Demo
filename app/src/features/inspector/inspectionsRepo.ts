@@ -90,9 +90,6 @@ const named = <T extends { parcelName: string; farmName: string; inspectorName: 
 type RequestAnswer = Omit<ReportRequest, "square" | "squareKey"> & English & { square: { type: string; coordinates: number[][][] } | null; x: number | null; y: number | null };
 const toRequest = ({ square, x, y, ...r }: RequestAnswer): ReportRequest => ({ ...named(r), square: square ? outerRing(square) : null, squareKey: x != null ? `${x}:${y}` : null });
 
-/** One square the admin picked (its centre in metres, as the database names it) = one report. */
-export type PickedSquare = { parcelId: string; x: number; y: number; photos: number };
-
 /** What the backend answered, in one word ("too_far", "already_sent", …). */
 export const errorCode = (e: unknown): string => (e instanceof Error ? e.message : String(e)).trim();
 
@@ -141,12 +138,6 @@ export const inspectionsRepo = {
 
   /** Admin: approve, or reject with an optional reason the inspector sees. */
   review: (reportId: string, about: string, approve: boolean, reason?: string) => make({ kind: "review", about, method: "POST", path: `/admin/reports/${reportId}/review`, body: { approve, reason: reason ?? null } }),
-
-  /** Admin: ask an inspector for reports, one for each square. Returns how many were made. */
-  requestReports: async (inspectorId: string, about: string, squares: PickedSquare[]): Promise<number> => {
-    const { answer } = await make({ kind: "ask", about, method: "POST", path: "/admin/requests", body: { inspector: inspectorId, squares: squares.map((s) => ({ parcel: s.parcelId, x: s.x, y: s.y, photos: s.photos })) } });
-    return (answer as { made: number } | undefined)?.made ?? squares.length;
-  },
 
   /** Admin: the number of photos, while nothing has been sent. */
   setPhotos: (requestId: string, about: string, photos: number) => make({ kind: "photos", about, method: "PATCH", path: `/admin/requests/${requestId}`, body: { photos } }),

@@ -77,7 +77,6 @@ export function AdminHomeScreen() {
         <Button label={t("admin.dashboard.addFarm")} icon="addFarm" kind="soft" onPress={() => router.push("/admin/import")} />
       </ButtonRow>
       <ButtonRow>
-        <Button label={t("admin.requests.askFor")} icon="camera" kind="soft" onPress={() => router.push("/admin/ask")} />
         <Button label={t("admin.sensors.title")} icon="sensor" kind="soft" onPress={() => router.push("/admin/sensors")} />
       </ButtonRow>
       {changes.length > 0 ? (

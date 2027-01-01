@@ -37,3 +37,13 @@ test("after the answer the health is gone, and only an admin ever gets it", asyn
   await farm.admin.send("POST", `/admin/suggestions/${id}`, { accept: false, answer: "not now" });
   assert.equal(await health(farm.admin, id), null);
 });
+
+test("nobody asks for reports directly, the admin included: a visit starts from a suggestion", async () => {
+  const farm = await farmOfItsOwn();
+  farm.picture(daysAgo(2), "healthy");
+  const inspector = await farm.person("inspector", null);
+  const [s] = await farm.squares(farm.parcels[0]);
+  await assert.rejects(farm.admin.send("POST", "/admin/requests", { inspector: inspector.id, squares: [{ parcel: farm.parcels[0], x: s.x, y: s.y, photos: 1 }] }), /not_allowed/);
+  await assert.rejects(farm.admin.send("POST", "/admin/requests", {}), /not_allowed/);
+  assert.deepEqual(await inspector.requests(), []);
+});

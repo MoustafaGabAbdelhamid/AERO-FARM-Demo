@@ -40,12 +40,3 @@ export function ParcelLabel({ parcel, mode = "full", size = 22 }: { parcel: MapP
     </View>
   );
 }
-
-/** A number on a parcel: how many squares are chosen in it. */
-export function CountBadge({ count }: { count: number }) {
-  return (
-    <View style={{ minWidth: 26, height: 26, paddingHorizontal: 6, borderRadius: 13, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: mapStyle.line, backgroundColor: mapStyle.badge }}>
-      <AppText style={{ fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: mapStyle.line }}>{String(count)}</AppText>
-    </View>
-  );
-}

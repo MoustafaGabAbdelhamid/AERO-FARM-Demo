@@ -297,7 +297,6 @@ function AppStack({
           <Stack.Screen name="admin/report/[id]" />
           <Stack.Screen name="admin/request/[id]" />
           <Stack.Screen name="admin/accept/[id]" />
-          <Stack.Screen name="admin/ask" />
           <Stack.Screen name="admin/activity" options={{ title: t("activity.title") }} />
           <Stack.Screen name="admin/people" />
           <Stack.Screen name="admin/parcel" />

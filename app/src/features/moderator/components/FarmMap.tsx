@@ -14,9 +14,9 @@ import { pointInPolygon, type LatLng } from "@/lib/geo";
 import { keepInside, startRegion } from "@/lib/mapBounds";
 import { useOwnMap } from "@/lib/ownMap";
 import type { ToScreen } from "@/lib/tiles";
-import { centerOf, paintOf, type FarmMapProps } from "./farmMapShared";
+import { paintOf, type FarmMapProps } from "./farmMapShared";
 import { labelLayout } from "./labelLayout";
-import { CountBadge, ParcelLabel } from "./ParcelLabel";
+import { ParcelLabel } from "./ParcelLabel";
 
 const withAlpha = (hex: string, alpha: number) => {
   const n = parseInt(hex.slice(1), 16);
@@ -61,21 +61,11 @@ function OwnFarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0
         const places = showLabels ? labelLayout(parcels, at) : {};
         return parcels.map((p) => {
           const label = places[p.id];
-          const middle = at(centerOf(p.boundary));
-          return (
-            <Fragment key={p.id}>
-              {label ? (
-                <View style={{ position: "absolute", left: label.x, top: label.y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }], pointerEvents: "none" }}>
-                  <ParcelLabel parcel={p} mode={label.mode} size={label.size} />
-                </View>
-              ) : null}
-              {p.badge ? (
-                <View style={{ position: "absolute", left: middle.x, top: middle.y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }], pointerEvents: "none" }}>
-                  <CountBadge count={p.badge} />
-                </View>
-              ) : null}
-            </Fragment>
-          );
+          return label ? (
+            <View key={p.id} style={{ position: "absolute", left: label.x, top: label.y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }], pointerEvents: "none" }}>
+              <ParcelLabel parcel={p} mode={label.mode} size={label.size} />
+            </View>
+          ) : null;
         });
       }}
     />
@@ -166,19 +156,6 @@ function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomIns
             );
           })
         : null}
-      {parcels.map((p) =>
-        p.badge ? (
-          <Marker
-            key={`badge-${p.id}-${p.badge}`}
-            coordinate={centerOf(p.boundary)}
-            tracksViewChanges={false}
-            anchor={{ x: 0.5, y: 0.5 }}
-            onPress={() => onPressParcel?.(p.id)}
-          >
-            <CountBadge count={p.badge} />
-          </Marker>
-        ) : null,
-      )}
     </MapView>
   );
 }

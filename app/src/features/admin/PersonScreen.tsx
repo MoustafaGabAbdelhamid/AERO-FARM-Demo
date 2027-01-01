@@ -166,7 +166,7 @@ function PersonPage({ person }: { person: Person }) {
               </ButtonRow>
             </View>
 
-            {person.role === "inspector" ? <InspectorRequests inspectorId={id} canAsk={given.length > 0} /> : null}
+            {person.role === "inspector" ? <InspectorRequests inspectorId={id} hasAccess={given.length > 0} /> : null}
 
             <View style={{ gap: space.md }}>
               <AppText variant="section" accessibilityRole="header">

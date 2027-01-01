@@ -60,7 +60,7 @@ export function SuggestScreen({ id }: { id: string }) {
       {step === "squares" ? (
         <>
           <View style={{ flex: 1, minHeight: 240 }}>
-            <SquarePicker parcel={parcel} picked={picked} asked={[]} onToggle={(sq) => setPicked((list) => (list.some((x) => x.key === sq.key) ? list.filter((x) => x.key !== sq.key) : list.length < MOST ? [...list, sq] : list))} />
+            <SquarePicker parcel={parcel} picked={picked} onToggle={(sq) => setPicked((list) => (list.some((x) => x.key === sq.key) ? list.filter((x) => x.key !== sq.key) : list.length < MOST ? [...list, sq] : list))} />
           </View>
           <View style={{ gap: space.md, padding: space.lg }}>
             <View style={{ gap: 2 }}>
