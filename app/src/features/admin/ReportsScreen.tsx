@@ -1,5 +1,5 @@
 // Admin: what waits for a check, every request with its state, and what moderators suggest.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,12 +7,11 @@ import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button, ButtonRow } from "@/components/Button";
-import { ChoiceChips, Segments, TextField } from "@/components/Form";
-import { Banner, Tag } from "@/components/Label";
+import { ChoiceChips, Segments } from "@/components/Form";
+import { Tag } from "@/components/Label";
 import { Card, Lead, List, ListRow } from "@/components/List";
 import { Skeleton } from "@/components/Motion";
 import { Thumbnail } from "@/components/Photo";
-import { Sheet, showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
 import { Table } from "@/components/Table";
 import { fonts, space } from "@/constants/theme";
@@ -20,11 +19,12 @@ import { useFields } from "@/features/fields/hooks";
 import { useCrops } from "@/features/inspector/hooks";
 import { inspectionsRepo, REQUEST_STATUSES, type RequestStatus } from "@/features/inspector/inspectionsRepo";
 import { StatusLabel } from "@/features/inspector/StatusLabel";
-import { suggestionsRepo, useSuggestions, type Suggestion } from "@/features/moderator/suggestionsRepo";
+import { useSuggestions, type Suggestion } from "@/features/moderator/suggestionsRepo";
 import { dayAndTime, shortDate } from "@/lib/dates";
 import { shown } from "@/lib/names";
 import { useWide } from "@/lib/useWide";
 import { AdminPage } from "./AdminPage";
+import { DeclineSheet } from "./DeclineSheet";
 import { ReportMarks } from "./ReportMarks";
 import { marksOf, otherCrop, useReports, waitsForAdmin } from "./reports";
 
@@ -180,27 +180,8 @@ function Requests() {
 function Suggestions({ list }: { list: Suggestion[] }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
-  const queryClient = useQueryClient();
   const [declining, setDeclining] = useState<Suggestion | null>(null);
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   if (list.length === 0) return <StateMessage icon="report" title={t("suggest.noneWaiting")} body={t("suggest.noneWaitingBody")} />;
-
-  const decline = async () => {
-    if (!declining) return;
-    setBusy(true);
-    setFailed(false);
-    try {
-      await suggestionsRepo.decline(declining, reason);
-      await queryClient.invalidateQueries({ queryKey: ["suggestions"] });
-      showToast({ text: t("suggest.declinedToast") });
-      setDeclining(null);
-    } catch {
-      setFailed(true);
-    }
-    setBusy(false);
-  };
   return (
     <>
       {list.map((s) => (
@@ -216,29 +197,12 @@ function Suggestions({ list }: { list: Suggestion[] }) {
             {s.reason}
           </AppText>
           <ButtonRow>
-            <Button
-              label={t("suggest.decline")}
-              kind="secondary"
-              onPress={() => {
-                setReason("");
-                setFailed(false);
-                setDeclining(s);
-              }}
-            />
+            <Button label={t("suggest.decline")} kind="secondary" onPress={() => setDeclining(s)} />
             <Button label={t("suggest.accept")} onPress={() => router.push({ pathname: "/admin/accept/[id]", params: { id: s.id } })} />
           </ButtonRow>
         </Card>
       ))}
-      <Sheet visible={!!declining} title={t("suggest.whyNot")} onClose={() => setDeclining(null)}>
-        <TextField label={t("suggest.whyNotLabel", { name: declining?.madeBy ?? "" })} value={reason} onChangeText={setReason} maxLength={300} multiline />
-        {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
-        <ButtonRow>
-          <Button label={t("suggest.sendDecline")} kind="danger" onPress={() => void decline()} disabled={busy || !reason.trim()} />
-        </ButtonRow>
-        <ButtonRow>
-          <Button label={t("common.goBack")} kind="quiet" onPress={() => setDeclining(null)} />
-        </ButtonRow>
-      </Sheet>
+      <DeclineSheet key={declining?.id ?? ""} suggestion={declining} onClose={() => setDeclining(null)} />
     </>
   );
 }

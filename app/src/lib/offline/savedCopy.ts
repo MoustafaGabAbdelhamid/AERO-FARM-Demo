@@ -11,7 +11,7 @@ const CONTACT = "contact";
 
 // By the first word of the query's name. What isn't here is never kept: photos, keys, numbers to call.
 const KEPT = new Set(["profile", "fields", "requests", "inspections", "alerts", "crops", "suggestions", "parcelOwners", "ownerActions", "admin", "farmPicture"]);
-const NEVER = new Set(["borderCheck", "pictureJob", "archiveInfo", "problems", "canVisit", "warnings", "activity"]); // under "admin"
+const NEVER = new Set(["borderCheck", "pictureJob", "archiveInfo", "problems", "canVisit", "warnings", "activity", "suggestionHealth"]); // under "admin"
 
 function mayKeep({ queryKey: k }: Query): boolean {
   if (!KEPT.has(String(k[0]))) return false;

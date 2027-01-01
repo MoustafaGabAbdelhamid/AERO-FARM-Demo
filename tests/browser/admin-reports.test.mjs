@@ -145,6 +145,11 @@ test("a suggestion is accepted with an inspector and photos, or declined with a 
   await readable(page, "Suggestion declined");
   await page.getByText(`No ${word}`).waitFor({ state: "detached" });
   await card(`Yes ${word}`).getByRole("button", { name: "Accept" }).click();
+  // The health of this parcel, with the square to visit ringed, and only until the answer.
+  await readable(page, "You see the health only until you answer.");
+  await page.getByTestId(`ring-${free.x}:${free.y}`).waitFor();
+  await page.getByRole("button", { name: "Decline" }).waitFor();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/accept.png`, fullPage: true });
   await page.getByRole("radio", { name: /^Inspector 1/ }).click();
   await page.getByRole("button", { name: "Accept and ask for 1 report" }).click();
   await readable(page, /asked\.$/);

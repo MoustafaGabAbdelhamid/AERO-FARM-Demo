@@ -3,6 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
+import { statusOf } from "@/constants/labels";
+import { toCause, toSquare, type SquareAnswer } from "@/features/fields/fieldsRepo";
 import { both } from "@/lib/names";
 import { make } from "@/lib/offline/outbox";
 
@@ -20,6 +22,13 @@ export type Suggestion = {
   answer: string | null; // the admin's reason
 };
 type Answer = Suggestion & { parcelNameEn: string | null; farmNameEn: string | null; madeByEn: string | null };
+
+/** What the admin may see of a parcel's crop health, and only while its suggestion waits. */
+type HealthAnswer = { state: string; cause: string | null; level: number; picture: string; clouds: boolean; squares: SquareAnswer[] };
+export const suggestionHealth = async (id: string) => {
+  const { health: h } = await api.get<{ health: HealthAnswer | null }>(`/admin/suggestions/${id}`);
+  return h && { status: statusOf(h.state, null, h.level), cause: toCause(h.cause), picture: h.picture, clouds: h.clouds, squares: h.squares.map(toSquare) };
+};
 
 export const suggestionsRepo = {
   list: async (): Promise<Suggestion[]> =>

@@ -66,7 +66,8 @@ export type FieldSquare = {
 };
 
 /** A square drawn on top of the map in its own colour. */
-export type MapMark = { key: string; corners: LatLng[]; color: string };
+// `ring`: only outlined, so that the colour under it stays readable.
+export type MapMark = { key: string; corners: LatLng[]; color: string; ring?: boolean };
 
 // One week in a parcel's history: the parcel's condition that week.
 export type WeekStatus = {

@@ -476,6 +476,12 @@ admin.post("/reports/:id/review", async (c) => {
   return c.body(null, 204);
 });
 
+/** The crop health of a waiting suggestion's parcel: the only health an admin gets. Null once it is answered. */
+admin.get("/suggestions/:id", async (c) => {
+  const [r] = await as(c.var.person, (ask) => ask("select public.suggestion_health($1) as health", [id(c.req.param("id"))]));
+  return c.json({ health: r!.health });
+});
+
 /** Accepting prepares a request: the admin chooses the inspector and the photos. Declining needs a reason. */
 admin.post("/suggestions/:id", async (c) => {
   const b = await bodyOf(c);
