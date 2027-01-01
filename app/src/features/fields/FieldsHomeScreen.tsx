@@ -21,10 +21,11 @@ import { radius, space } from "@/constants/theme";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
 import { useAuth } from "@/features/auth/authStore";
 import { groupFarms, newestPicture, type Farm } from "@/features/moderator/farms";
-import { isStale, shortDate } from "@/lib/dates";
+import { daysSince, isStale, shortDate } from "@/lib/dates";
 import { shown } from "@/lib/names";
 import { useWide } from "@/lib/useWide";
 import { CAUSE_ICON, problemOf, todoSentence } from "./advice";
+import { OwnerWide } from "./OwnerWide";
 import { LookFirst } from "./components/LookFirst";
 import { PictureDate } from "./components/PictureDate";
 import { useFields } from "./hooks";
@@ -50,7 +51,16 @@ export function FieldsHomeScreen() {
       title={isPending ? t("top.loading") : isError ? t("tabs.myFarm") : ownerSentence(t, parcels)}
       refreshing={isRefetching}
       onRefresh={() => void refetch()}
-      sub={!isPending && !isError && parcels.length > 0 && parcels.every((p) => stateOf(p.status.today) === "healthy") && newest ? t("owner.weLookAgain", { date: shortDate(newest, 0, i18n.language) }) : undefined}
+      // A computer has no date on each parcel's card, so the top line says which picture this is.
+      sub={
+        !newest
+          ? undefined
+          : parcels.every((p) => stateOf(p.status.today) === "healthy")
+            ? t("owner.weLookAgain", { date: shortDate(newest, 0, i18n.language) })
+            : wide
+              ? [farms.length === 1 ? shown(farms[0].name) : null, t("owner.pictureOf", { count: daysSince(newest), date: shortDate(newest, 0, i18n.language) })].filter(Boolean).join(" · ")
+              : undefined
+      }
     >
       {news.got.length + news.lost.length > 0 ? (
         <Banner tone="info" title={[news.got.length > 0 ? t("owner.got", { names: news.got.map(shown).join(comma) }) : "", news.lost.length > 0 ? t("owner.lost", { names: news.lost.map(shown).join(comma) }) : ""].filter(Boolean).join(" ")}>
@@ -66,6 +76,8 @@ export function FieldsHomeScreen() {
         <StateMessage icon="offline" title={t("home.errorTitle")} body={t("home.errorBody")} actionLabel={t("common.retry")} onAction={() => void refetch()} />
       ) : parcels.length === 0 ? (
         <StateMessage icon="fields" title={t("home.emptyTitle")} body={t("home.emptyBody")} />
+      ) : wide ? (
+        <OwnerWide parcels={parcels} farms={farms} />
       ) : (
         <Columns
           first={
@@ -79,13 +91,11 @@ export function FieldsHomeScreen() {
           }
           second={
             <>
-              {wide ? null : (
-                <AppText variant="section" accessibilityRole="header">
-                  {t("owner.onMap")}
-                </AppText>
-              )}
+              <AppText variant="section" accessibilityRole="header">
+                {t("owner.onMap")}
+              </AppText>
               {farms.map((farm) => (
-                <FarmOnMap key={farm.id} farm={farm} named={farms.length > 1} onOpen={open} tall={wide} />
+                <FarmOnMap key={farm.id} farm={farm} named={farms.length > 1} onOpen={open} />
               ))}
             </>
           }
@@ -137,11 +147,11 @@ function ParcelCard({ parcel, farmName, withSquares, onOpen }: { parcel: Field; 
   );
 }
 
-function FarmOnMap({ farm, named, onOpen, tall }: { farm: Farm; named: boolean; onOpen: (id: string) => void; tall: boolean }) {
+function FarmOnMap({ farm, named, onOpen }: { farm: Farm; named: boolean; onOpen: (id: string) => void }) {
   return (
     <View style={{ gap: space.sm }}>
       {named ? <AppText variant="bodyStrong">{farm.name}</AppText> : null}
-      <View style={{ height: tall ? 480 : 280, borderRadius: radius.card, overflow: "hidden" }}>
+      <View style={{ height: 280, borderRadius: radius.card, overflow: "hidden" }}>
         <FarmMap farmId={farm.id} parcels={farm.parcels.map((p) => ({ id: p.id, name: p.name, boundary: p.boundary, status: p.status.today }))} onPressParcel={onOpen} />
       </View>
     </View>

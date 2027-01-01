@@ -948,7 +948,10 @@
     "squaresFailedBody": "The state is right, but the map can’t show the place yet.",
     "weLookAgain": "Picture of {{date}}. We look again with every new picture.",
     "got": "The Admin gave you {{names}}.",
-    "lost": "{{names}} is no longer yours to see."
+    "lost": "{{names}} is no longer yours to see.",
+    "nothingNow": "Nothing to do now.",
+    "farmNeeds_one": "{{name}}: {{count}} parcel needs you",
+    "farmNeeds_other": "{{name}}: {{count}} parcels need you"
   },
   "notFound": {
     "title": "This page doesn’t exist",

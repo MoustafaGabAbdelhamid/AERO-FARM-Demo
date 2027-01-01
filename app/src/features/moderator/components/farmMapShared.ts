@@ -25,6 +25,7 @@ export type FarmMapProps = {
   onPressParcel?: (id: string) => void;
   showLabels?: boolean; // the name on each parcel
   marks?: MapMark[]; // squares on top of the parcels, e.g. the ones to visit
+  squares?: { corners: LatLng[]; status: Status }[]; // in the browser only: the parcels drawn as their squares
   showMe?: boolean; // the person's own position as a dot
   bottomInset?: number; // space covered by a panel, so the farm is framed above it
   endInset?: number; // the same for a panel at the side, on a wide screen

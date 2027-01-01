@@ -1205,7 +1205,14 @@
     "squaresFailedBody": "الحالة صحيحة، لكن الخريطة لا تستطيع إظهار المكان الآن.",
     "weLookAgain": "صورة {{date}}. نراجعها مع كل صورة جديدة.",
     "got": "أعطاك المسؤول {{names}}.",
-    "lost": "لم تعد {{names}} ظاهرة لك."
+    "lost": "لم تعد {{names}} ظاهرة لك.",
+    "nothingNow": "لا شيء تفعله الآن.",
+    "farmNeeds_zero": "{{name}}: لا أراضي تحتاجك",
+    "farmNeeds_one": "{{name}}: أرض تحتاجك",
+    "farmNeeds_two": "{{name}}: أرضان تحتاجانك",
+    "farmNeeds_few": "{{name}}: {{count}} أراضٍ تحتاجك",
+    "farmNeeds_many": "{{name}}: {{count}} أرضًا تحتاجك",
+    "farmNeeds_other": "{{name}}: {{count}} أرض تحتاجك"
   },
   "notFound": {
     "title": "هذه الصفحة غير موجودة",

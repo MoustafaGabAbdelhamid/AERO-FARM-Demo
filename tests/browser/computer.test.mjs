@@ -142,6 +142,23 @@ test("the map can be dragged, zoomed and moved with keys; a drag is not a tap", 
   await onTop(page, page.getByRole("button", { name: "Close", exact: true })).waitFor(); // a tap still opens the square
 });
 
+test("a farm owner's page on a computer: a large map with squares, each parcel with what to do, and no scores", async () => {
+  const { page } = await computer("owner.one");
+  await readable(page, /^Green Farm · Picture of /);
+  const canal = page.getByRole("group", { name: "Canal parcel" });
+  await canal.getByText(/^Plants are/).waitFor();
+  await page.getByRole("group", { name: "Long parcel" }).getByText("Nothing to do now.").waitFor();
+  await page.locator("path[fill='#9E1B1B']").first().waitFor(); // the very dry squares
+  assert.doesNotMatch(await page.locator("body").innerText(), /Score|Next week/);
+  // "I did it" here, and back.
+  await canal.getByRole("button", { name: "I did it" }).click();
+  await canal.getByRole("button", { name: "I did it" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Undo" }).click();
+  await canal.getByRole("button", { name: "I did it" }).waitFor();
+  await canal.getByRole("link").click();
+  await page.waitForURL(new RegExp(`/field/${parcel.canal}`));
+});
+
 test("the moderator's dashboard: numbers, a map of the farms, ten weeks, and every parcel, worst first", async () => {
   const { page } = await computer("moderator.one");
   const table = page.getByRole("region", { name: "All parcels, worst first" });
