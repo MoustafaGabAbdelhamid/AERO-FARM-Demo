@@ -13,7 +13,11 @@ export type MapParcel = {
   paint?: { solid: string; border: string };
   outlineOnly?: boolean; // just the edge, no colour (no report asked)
   tappable?: boolean; // default true
-  badge?: number; // a number on the parcel (how many squares are chosen in it)
+  // Giving parcels: how full the colour is, a thicker border, a tick, and the owner under the name.
+  opacity?: number;
+  strong?: boolean;
+  chosen?: boolean;
+  sub?: string;
 };
 
 export type FarmMapProps = {
@@ -21,6 +25,7 @@ export type FarmMapProps = {
   onPressParcel?: (id: string) => void;
   showLabels?: boolean; // the name on each parcel
   marks?: MapMark[]; // squares on top of the parcels, e.g. the ones to visit
+  squares?: { corners: LatLng[]; status: Status }[]; // in the browser only: the parcels drawn as their squares
   showMe?: boolean; // the person's own position as a dot
   bottomInset?: number; // space covered by a panel, so the farm is framed above it
   endInset?: number; // the same for a panel at the side, on a wide screen
@@ -50,6 +55,6 @@ export function middleOf(points: LatLng[]): LatLng {
 /** Fill colour, label border and opacity of a parcel on the map. */
 export function paintOf(p: MapParcel, statusSolid: string, statusBorder: string, fillOpacity: number, noDataOpacity: number) {
   if (p.outlineOnly) return { solid: mapStyle.line, border: mapStyle.line, opacity: 0.08 };
-  if (p.paint) return { solid: p.paint.solid, border: p.paint.border, opacity: fillOpacity };
+  if (p.paint) return { solid: p.paint.solid, border: p.paint.border, opacity: p.opacity ?? fillOpacity };
   return { solid: statusSolid, border: statusBorder, opacity: p.status === "noData" ? noDataOpacity : fillOpacity };
 }

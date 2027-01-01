@@ -23,10 +23,10 @@ const menu = (page) => page.getByRole("navigation", { name: "Menu" });
 
 test("every role has its places in the side menu, with the numbers; a narrow window has the phone's menu", async () => {
   const places = {
-    "owner.one": ["My farm", /^Alerts/, "Account"],
-    "moderator.one": ["Farms", "Suggestions", "Account"],
-    "inspector.one": [/^Reports, \d+$/, "Map", "Account"],
-    "admin.one": ["Dashboard", /^Reports to check/, "All requests", /^Suggestions/, "Farms", "People", "Sensor boxes", "Activity", "Account"],
+    "owner.one": ["My farm", /^Alerts/],
+    "moderator.one": ["Dashboard", "Farms", "Suggestions"],
+    "inspector.one": [/^Reports, \d+$/, "Map"],
+    "admin.one": ["Dashboard", /^Reports to check/, /^Suggestions/, "All requests", "Farms", "People", "Sensor boxes", "Activity"],
   };
   for (const [who, names] of Object.entries(places)) {
     const { page, close } = await computer(who);
@@ -52,6 +52,31 @@ test("the menu shows where you are, works with the keyboard, and stands on the r
   await readable(page, /people$/);
   const arabic = await computer("admin.one", null, { language: "ar" });
   assert.ok((await arabic.page.getByRole("navigation", { name: "القائمة" }).boundingBox()).x > 1000);
+});
+
+test("the bar on top names the page, changes language and look, and has Account and Log out under the name", async () => {
+  const { page } = await computer("owner.one");
+  const bar = onTop(page, page.getByRole("banner"));
+  await bar.getByRole("heading", { name: "My farm" }).waitFor();
+  await bar.getByRole("button", { name: "Dark look" }).click();
+  await bar.getByRole("button", { name: "Light look" }).click();
+  await bar.getByRole("button", { name: "العربية" }).click();
+  await page.getByRole("navigation", { name: "القائمة" }).waitFor();
+  await bar.getByRole("button", { name: "English" }).click();
+  await menu(page).waitFor();
+  const me = bar.getByRole("button", { name: /owner\.one/ });
+  await me.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Account", exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Account", exact: true }).waitFor({ state: "detached" });
+  await me.click();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await page.waitForURL(/\/account$/);
+  await bar.getByRole("heading", { name: "Account" }).waitFor();
+  await me.click();
+  await page.getByRole("button", { name: "Log out" }).last().click();
+  await readable(page, "Log out?");
 });
 
 test("tables sort by a column, both ways, and a row opens with the keyboard", async () => {
@@ -113,8 +138,59 @@ test("the map can be dragged, zoomed and moved with keys; a drag is not a tap", 
   await map.focus();
   await page.keyboard.press("ArrowRight");
   assert.ok((await at()) < before - 60);
-  await page.mouse.click(box.x + 420, box.y + 420);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await onTop(page, page.getByRole("button", { name: "Close", exact: true })).waitFor(); // a tap still opens the square
+});
+
+test("a farm owner's page on a computer: a large map with squares, each parcel with what to do, and no scores", async () => {
+  const { page } = await computer("owner.one");
+  await readable(page, /^Green Farm · Picture of /);
+  const canal = page.getByRole("group", { name: "Canal parcel" });
+  await canal.getByText(/^Plants are/).waitFor();
+  await page.getByRole("group", { name: "Long parcel" }).getByText("Nothing to do now.").waitFor();
+  await page.locator("path[fill='#9E1B1B']").first().waitFor(); // the very dry squares
+  assert.doesNotMatch(await page.locator("body").innerText(), /Score|Next week/);
+  // "I did it" here, and back.
+  await canal.getByRole("button", { name: "I did it" }).click();
+  await canal.getByRole("button", { name: "I did it" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Undo" }).click();
+  await canal.getByRole("button", { name: "I did it" }).waitFor();
+  await canal.getByRole("link").click();
+  await page.waitForURL(new RegExp(`/field/${parcel.canal}`));
+});
+
+test("the moderator's dashboard: numbers, a map of the farms, ten weeks, and every parcel, worst first", async () => {
+  const { page } = await computer("moderator.one");
+  const table = page.getByRole("region", { name: "All parcels, worst first" });
+  await table.getByRole("row", { name: "Canal parcel" }).waitFor();
+  const parcels = await page.getByRole("radio", { name: /^All \d+$/ }).getAttribute("aria-label").catch(() => null);
+  const all = Number((parcels ?? (await page.getByRole("radio", { name: /^All \d+$/ }).innerText())).match(/\d+/)[0]);
+  assert.equal((await table.getByRole("row").count()) - 1, all);
+  // The card, the title and the filter say the same number.
+  const bad = Number((await page.getByLabel(/^Not Healthy: \d+\./).getAttribute("aria-label")).match(/\d+/)[0]);
+  await page.getByRole("heading", { name: new RegExp(`^${bad} parcels? (is|are) not healthy$`) }).waitFor();
+  await table.getByRole("radio", { name: `Not healthy ${bad}` }).click();
+  assert.equal((await table.getByRole("row").count()) - 1, bad);
+  await table.getByRole("radio", { name: /^All \d+$/ }).click();
+  await table.getByRole("button", { name: /^Farm:/ }).click();
+  await page.getByRole("radio", { name: "Hill Farm" }).click();
+  await table.getByRole("row", { name: "Canal parcel" }).waitFor({ state: "detached" });
+  // The chart's bars say their numbers, and the map goes from farms to parcels.
+  assert.ok((await page.getByRole("button", { name: /^Week of .+: \d+ not healthy, \d+ healthy/ }).count()) >= 2);
+  const where = page.getByRole("region", { name: "Not healthy parcels on each farm" });
+  await where.getByRole("button", { name: /^Green Farm:/ }).press("Enter");
+  await where.getByTestId(`shape-${parcel.canal}`).waitFor();
+  // Only the parcels the table shows go to the file, each with its farm.
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export to Excel" }).click();
+  const parts = [];
+  for await (const p of await (await waiting).createReadStream()) parts.push(p);
+  const lines = Buffer.concat(parts).toString("utf8").trim().split("\r\n");
+  assert.equal(lines.length - 1, (await table.getByRole("row").count()) - 1);
+  assert.ok(lines.slice(1).every((l) => l.includes('"Hill Farm"')));
+  await menu(page).getByRole("link", { name: "Farms" }).click();
+  await page.waitForURL(/\/farms$/);
+  await onTop(page, page.getByRole("button", { name: /Green Farm/ })).waitFor();
 });
 
 test("the farm's table goes to a file that Excel can read, in Arabic too, without phone numbers", async () => {
@@ -159,4 +235,40 @@ test("a page whose code can't be loaded says so, and comes by itself when the in
   await page.getByText(/^(This page needs the internet|No internet\. The web app)/).first().waitFor();
   await page.context().setOffline(false);
   await readable(page, /for the Admin$/);
+});
+
+test("the admin's farms, people, sensor boxes and activity: what is missing, who is what, and rows that open", async () => {
+  const { page } = await computer("admin.one", "/farms");
+  await page.getByRole("row", { name: "Hill Farm" }).getByText("1 without owner").waitFor();
+  await page.getByRole("region", { name: "Where they are" }).waitFor();
+  await menu(page).getByRole("link", { name: "People" }).click();
+  await readable(page, /\d+ switched off, not counted/);
+  await page.getByRole("radio", { name: /^Inspectors/ }).click();
+  await page.getByRole("row", { name: "Inspector 2" }).waitFor();
+  await page.getByRole("row", { name: "Farm Owner 1", exact: true }).waitFor({ state: "detached" });
+  await menu(page).getByRole("link", { name: "Sensor boxes" }).click();
+  await page.getByRole("button", { name: "Sort by Last reading" }).click();
+  await page.getByRole("row", { name: "Garden Box 1" }).click();
+  await page.getByRole("dialog", { name: "Garden Box 1" }).waitFor();
+  await page.waitForFunction(() => !!document.activeElement.closest('[aria-modal="true"]')); // Escape works once the window is in
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog", { name: "Garden Box 1" }).waitFor({ state: "detached" });
+  await menu(page).getByRole("link", { name: "Activity" }).click();
+  await page.getByRole("button", { name: "Sort by When" }).click();
+});
+
+test("the moderator's farm, parcel and suggestions pages: the same facts, laid out for a computer", async () => {
+  const { page, go } = await computer("moderator.one", `/farm?id=${farm.green}`);
+  await page.getByRole("heading", { name: /^\d+ parcels? (is|are) not healthy$/ }).waitFor();
+  await readable(page, /^5 parcels, 17\.\d feddan$/);
+  await go(`/field/${parcel.south}`);
+  await page.getByRole("heading", { name: "South parcel" }).last().waitFor(); // the bar on top has the name too
+  await page.getByRole("button", { name: "Suggest a visit" }).waitFor();
+  await page.getByRole("heading", { name: "What comes next" }).waitFor();
+  await page.getByRole("heading", { name: "Measures, out of 100" }).waitFor();
+  await menu(page).getByRole("link", { name: "Suggestions" }).click();
+  await page.getByRole("button", { name: "Sort by Sent" }).waitFor();
+  await page.getByRole("radio", { name: /^Accepted/ }).click();
+  await page.getByRole("row").nth(1).click();
+  await page.waitForURL(/\/field\//);
 });

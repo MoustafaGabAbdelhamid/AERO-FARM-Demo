@@ -22,6 +22,9 @@ export function shortDate(isoDay: string, addDays: number, locale: string): stri
   return d.toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short" });
 }
 
+/** "28 December". */
+export const longDate = (isoDay: string, locale: string) => parseDay(isoDay).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "long" });
+
 /** "30 Dec, 9:45": when something was done. */
 export const dayAndTime = (iso: string, locale: string) =>
   new Date(iso).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

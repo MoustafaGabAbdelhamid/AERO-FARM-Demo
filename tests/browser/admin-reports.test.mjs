@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 
 import { build, onTop, open, readable } from "../lib/app.mjs";
-import { parcel, who } from "../lib/names.mjs";
+import { daysAgo, farmOfItsOwn } from "../lib/farm-of-its-own.mjs";
+import { farm, parcel, who } from "../lib/names.mjs";
 import { newRequest } from "../lib/requests.mjs";
 import { login } from "../lib/server.mjs";
 
@@ -22,6 +23,8 @@ async function admin(path, options) {
   if (path) await phone.go(path);
   return phone;
 }
+
+const press = (page, name) => onTop(page, page.getByRole("button", { name })).first().click();
 
 /** A new report of inspector.one that waits for the admin. */
 async function report(note, seen = "Onion", second = null) {
@@ -145,6 +148,11 @@ test("a suggestion is accepted with an inspector and photos, or declined with a 
   await readable(page, "Suggestion declined");
   await page.getByText(`No ${word}`).waitFor({ state: "detached" });
   await card(`Yes ${word}`).getByRole("button", { name: "Accept" }).click();
+  // The health of this parcel, with the square to visit ringed, and only until the answer.
+  await readable(page, "You see the health only until you answer.");
+  await page.getByTestId(`ring-${free.x}:${free.y}`).waitFor();
+  await page.getByRole("button", { name: "Decline" }).waitFor();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/accept.png`, fullPage: true });
   await page.getByRole("radio", { name: /^Inspector 1/ }).click();
   await page.getByRole("button", { name: "Accept and ask for 1 report" }).click();
   await readable(page, /asked\.$/);
@@ -168,50 +176,12 @@ test("rejecting offers ready reasons, which can be changed", async () => {
   assert.deepEqual([answer.state, answer.reason], ["rejected", "Not clear, come closer"]);
 });
 
-test("asking for reports is two steps: squares, then how many photos", async () => {
-  const me = await login("inspector.one");
-  // Left over from a run that stopped halfway: a square that is already asked can't be chosen.
-  for (const r of await me.requests()) if (r.parcel === parcel.long && r.state === "waiting") await (await login("admin.one")).cancelRequest(r.id);
-  const earlier = (await me.requests()).map((r) => r.id);
-  const { page } = await admin(`/admin/person/${who["inspector.one"]}`);
-  await page.getByRole("button", { name: "Ask for reports" }).click();
-  await readable(page, "Tap a parcel to choose its squares.");
-  await onTop(page, page.getByTestId(`shape-${parcel.long}`)).click();
-  await readable(page, "Tap every square to visit");
-  const next = page.getByRole("button", { name: "Next" });
-  assert.equal(await next.isDisabled(), true);
-  const squares = onTop(page, page.locator('polygon[fill="#17824F"]'));
-  await squares.nth(30).click();
-  await squares.nth(60).click();
-  await readable(page, "2 squares chosen");
-  await next.click();
-  await readable(page, "How many photos?");
-  await page.getByRole("button", { name: "More photos" }).first().click();
-  await page.getByRole("button", { name: "Ask for 2 reports" }).click();
-  await readable(page, "2 reports asked.");
-  const made = (await me.requests()).filter((r) => !earlier.includes(r.id));
-  assert.deepEqual(made.map((r) => r.photos).sort(), [3, 4]);
-  assert.ok(made.every((r) => r.parcel === parcel.long));
-  for (const r of made) await (await login("admin.one")).cancelRequest(r.id);
-});
-
-test("from the dashboard, the admin asks for reports without choosing the inspector first", async () => {
-  const { page } = await admin("/");
-  const waiting = page.getByRole("button", { name: "Ask for reports" });
-  await waiting.click();
-  await readable(page, "Tap a parcel to choose its squares.");
-  await onTop(page, page.getByTestId(`shape-${parcel.long}`)).click();
-  await readable(page, "Tap every square to visit");
-  const me = await login("inspector.one");
-  const earlier = (await me.requests()).map((r) => r.id);
-  await onTop(page, page.locator('polygon[fill="#17824F"]')).nth(45).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("radio", { name: /^Inspector 1/ }).click();
-  await page.getByRole("button", { name: "Ask for 1 report" }).click();
-  await readable(page, /asked\.$/);
-  const made = (await me.requests()).filter((r) => !earlier.includes(r.id));
-  assert.equal(made.length, 1);
-  await (await login("admin.one")).cancelRequest(made[0].id);
+test("a visit can't be asked for directly: only a suggestion starts one", async () => {
+  for (const path of ["/", "/reports", `/admin/person/${who["inspector.one"]}`]) {
+    const { page } = await admin(path);
+    await page.getByText(path === "/" ? "Last changes" : path === "/reports" ? "Suggestions" : "Reports asked").first().waitFor();
+    assert.equal(await page.getByRole("button", { name: "Ask for reports" }).count(), 0, path);
+  }
 });
 
 test("the last changes are on the dashboard, and all of them in a list by person and farm", async () => {
@@ -226,4 +196,61 @@ test("the last changes are on the dashboard, and all of them in a list by person
   await page.getByRole("button", { name: /^Farm:/ }).click();
   await page.getByRole("radio", { name: "Hill Farm" }).click();
   await onTop(page, page.getByText("Person switched on")).first().waitFor({ state: "detached" });
+});
+
+test("the pages with crop health don't open for the admin by address", async () => {
+  for (const [path, now] of [[`/field/${parcel.canal}`, "/admin/parcel"], [`/history?id=${parcel.canal}`, "/admin/parcel"], [`/share?id=${parcel.canal}`, "/admin/parcel"], [`/farm?id=${farm.green}`, "/admin/farm"]]) {
+    const { page } = await admin(path);
+    await page.waitForURL((url) => url.pathname === now);
+  }
+});
+
+test("a request shows its place, and can go to another inspector", async () => {
+  const farm = await farmOfItsOwn();
+  farm.picture(daysAgo(2), "not_healthy");
+  const first = await farm.person("inspector", null);
+  const second = await farm.person("inspector", null);
+  const [square] = await farm.squares(farm.parcels[0]);
+  await farm.visit(first.id, farm.parcels[0], [square]);
+  const request = (await first.requests()).find((r) => r.state === "waiting");
+  const { page } = await admin(`/admin/request/${request.id}`);
+  await page.getByRole("application").waitFor(); // its map
+  await press(page, "Another inspector");
+  await page.getByRole("radio", { name: /inspector for a test/ }).first().click();
+  await press(page, /^Send to inspector for a test/);
+  await page.getByText(/^The request went to/).waitFor();
+  assert.equal((await first.requests()).find((r) => r.id === request.id).state, "cancelled");
+  assert.equal((await second.requests()).filter((r) => r.state === "waiting").length, 1);
+});
+
+test("on a computer, the dashboard's numbers are the menu's and the lists', and what needs care is listed", async () => {
+  const own = await farmOfItsOwn({ parcels: 2 }); // one owner, for the first parcel; no moderator
+  const window = await app.phone({ width: 1360, height: 900 });
+  await window.logIn("admin.one");
+  const { page } = window;
+  const menu = page.getByRole("navigation", { name: "Menu" });
+  await menu.waitFor();
+  const number = async (name) => Number((await page.getByRole("button", { name }).first().getAttribute("aria-label")).match(/^\d+/)[0]);
+  const care = page.getByRole("region", { name: "Needs attention" });
+  await care.getByText(/parcels? (has|have) no owner$/).waitFor();
+  await care.getByText(/parcels? (has|have) no moderator$/).waitFor();
+  await care.getByText(/No visit can start there\.$/).waitFor();
+  assert.equal(await page.getByRole("link", { name: /^Reports to check/ }).getAttribute("aria-label"), `Reports to check, ${await number(/^\d+ Reports to check/)}`);
+  const open = await number(/^\d+ Open requests/);
+  const requests = (await own.admin.requests()).filter((r) => r.state === "waiting" || r.state === "rejected");
+  assert.equal(open, requests.length);
+  // The map of all farms: a farm's marker, its parcels (no crop health), back, and a parcel opens.
+  const where = page.getByRole("region", { name: "Where things wait" });
+  const marker = where.getByRole("button", { name: new RegExp(`${own.name.split(" ").at(-1)}: 0 things wait`) });
+  await marker.press("Enter"); // test farms lie close together, and their markers overlap
+  await where.getByRole("button", { name: "All farms" }).click();
+  await marker.press("Enter"); // test farms lie close together, and their markers overlap
+  const shapes = where.locator("polygon[data-testid^=shape-]");
+  assert.equal(await shapes.count(), 2);
+  assert.equal(new Set(await shapes.evaluateAll((all) => all.map((p) => p.getAttribute("fill")))).size, 1); // plain: one colour
+  await where.getByTestId(`shape-${own.parcels[0]}`).click({ position: { x: 20, y: 60 } });
+  await page.waitForURL(/\/admin\/parcel\?id=/);
+  await page.goBack();
+  await page.getByRole("button", { name: /^\d+ Open requests/ }).click();
+  await page.waitForURL(/part=requests/);
 });

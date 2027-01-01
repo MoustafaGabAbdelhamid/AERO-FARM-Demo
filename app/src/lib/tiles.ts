@@ -10,6 +10,8 @@ export const tileAt = (z: number, x: number, y: number) => TILES.replace("{z}", 
 export type Place = { x: number; y: number }; // the world as a square from 0 to 1, as map tiles are cut
 export type Look = { middle: Place; zoom: number };
 export type ToScreen = (p: LatLng) => Place;
+/** The part of a map's drawing that can be seen: not under a panel or the credits. */
+export type Seen = { left: number; top: number; right: number; bottom: number };
 
 export const between = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 export const world = (p: LatLng): Place => {

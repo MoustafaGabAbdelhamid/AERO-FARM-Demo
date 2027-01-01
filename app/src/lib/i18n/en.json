@@ -26,14 +26,13 @@
     "none": "No crop"
   },
   "common": {
+    "comma": ", ",
     "area": "{{feddan}} feddan ({{ha}} ha)",
     "retry": "Try again",
     "close": "Close",
     "lookFirst_one": "This picture is {{count}} day old. Look at the parcel first.",
     "lookFirst_other": "This picture is {{count}} days old. Look at the parcel first.",
     "ifYouSee": "If you see the problem: {{todo}}",
-    "selectAll": "Select all",
-    "clear": "Clear",
     "loading": "Loading…",
     "goBack": "Go back",
     "ok": "OK"
@@ -179,7 +178,42 @@
     "worse": "Got worse",
     "showWorse": "Got worse {{n}}",
     "tableHint": "Choose a row to see the parcel on the map, or its name to open it.",
-    "openParcel": "Open {{name}}"
+    "openParcel": "Open {{name}}",
+    "dash": {
+      "hidden": "Clouds or changing season",
+      "week": "Week of {{date}}: {{bad}} not healthy, {{good}} healthy, {{other}} clouds or changing season",
+      "farms_one": "{{count}} farm",
+      "farms_other": "{{count}} farms",
+      "newest": "Newest picture: {{date}}",
+      "ofParcels_one": "of {{count}} parcel",
+      "ofParcels_other": "of {{count}} parcels",
+      "noneWorse": "None got worse",
+      "since": "since {{date}}",
+      "sinceBefore": "since the picture before",
+      "expected": "Expected next week",
+      "more_one": "not healthy: {{count}} more than now",
+      "more_other": "not healthy: {{count}} more than now",
+      "fewer_one": "not healthy: {{count}} fewer than now",
+      "fewer_other": "not healthy: {{count}} fewer than now",
+      "same": "not healthy: as many as now",
+      "unclear": "No clear picture",
+      "allClear": "Every picture is clear",
+      "lastOne": "{{farm}}, last one on {{date}}",
+      "where": "Not healthy parcels on each farm",
+      "press": "Press a farm",
+      "farmBad_one": "{{name}}: {{count}} not healthy",
+      "farmBad_other": "{{name}}: {{count}} not healthy",
+      "weeks": "The last weeks",
+      "rose": "Not healthy parcels rose from {{from}} to {{to}} since {{month}}",
+      "fell": "Not healthy parcels fell from {{from}} to {{to}} since {{month}}",
+      "stayed": "Not healthy parcels: {{to}}, as in {{month}}",
+      "all": "All parcels, worst first",
+      "allFarms": "All farms",
+      "picture": "Picture",
+      "showEvery_one": "Show {{count}}",
+      "showEvery_other": "Show all {{count}}",
+      "noneYet": "{{farm}}, none yet"
+    }
   },
   "inspect": {
     "loadErrorTitle": "Couldn't load your requests",
@@ -335,7 +369,12 @@
       "emptyBody": "Add the first farm from a KML file.",
       "parcels_one": "{{count}} parcel",
       "parcels_other": "{{count}} parcels",
-      "feddan": "{{value}} feddan"
+      "feddan": "{{value}} feddan",
+      "where": "Where they are",
+      "noOwner_one": "{{count}} without owner",
+      "noOwner_other": "{{count}} without owner",
+      "noModerator_one": "{{count}} without moderator",
+      "noModerator_other": "{{count}} without moderator"
     },
     "import": {
       "title": "Add a farm",
@@ -403,7 +442,9 @@
         "never": "Never logged in",
         "nothing": "No parcels",
         "off": "Switched off"
-      }
+      },
+      "offApart_one": "{{count}} switched off, not counted",
+      "offApart_other": "{{count}} switched off, not counted"
     },
     "person": {
       "notFound": "Person not found",
@@ -487,7 +528,8 @@
       },
       "decidedBy": "{{name}} already decided",
       "decidedApproved": "Approved {{when}}. The first decision counts, so yours was not saved.",
-      "decidedRejected": "Rejected {{when}}. The first decision counts, so yours was not saved."
+      "decidedRejected": "Rejected {{when}}. The first decision counts, so yours was not saved.",
+      "mapKey": "Blue: the square asked for. White dot: where the photos were taken."
     },
     "sensors": {
       "title": "Sensor boxes",
@@ -510,7 +552,12 @@
       "off": "Switched off",
       "rename": "Rename",
       "chooseParcel": "Which parcel?",
-      "lastAt": "Last reading {{when}}"
+      "lastAt": "Last reading {{when}}",
+      "headWell": "All boxes are sending",
+      "headQuiet_one": "{{count}} box is not sending",
+      "headQuiet_other": "{{count}} boxes are not sending",
+      "quietAfter_one": "A box is not sending after {{count}} minute without a reading",
+      "quietAfter_other": "A box is not sending after {{count}} minutes without a reading"
     },
     "username": "Username",
     "password": "Password",
@@ -522,35 +569,31 @@
       "quick": "Quick actions",
       "addPerson": "Add a person",
       "addFarm": "Add a farm",
-      "toCheck": "Reports to check"
+      "toCheck": "Reports to check",
+      "farm_owner_one": "{{count}} farm owner",
+      "farm_owner_other": "{{count}} farm owners",
+      "inspector_one": "{{count}} inspector",
+      "inspector_other": "{{count}} inspectors",
+      "moderator_one": "{{count}} moderator",
+      "moderator_other": "{{count}} moderators"
     },
     "requests": {
       "title": "Reports asked",
       "none": "No reports asked yet.",
-      "noAccess": "Give this person parcels first, then ask for reports on them.",
-      "ask_one": "Ask for {{count}} report",
-      "ask_other": "Ask for {{count}} reports",
+      "noAccess": "Give this person parcels first, so that they can be sent there.",
       "made_one": "{{count}} report asked.",
       "made_other": "{{count}} reports asked.",
       "photos_one": "{{count}} photo",
       "photos_other": "{{count}} photos",
       "cancel": "Cancel the request",
       "noSquares": "This parcel has no satellite picture yet. Its squares appear after the first one.",
-      "tapParcel": "Tap a parcel to choose its squares.",
-      "tapSquares": "Tap every square to visit",
-      "backToFarm": "Back to the farm map",
       "fewer": "Fewer photos",
       "more": "More photos",
       "keep": "Keep it",
       "chosen_one": "{{count}} square chosen",
       "chosen_other": "{{count}} squares chosen",
-      "next": "Next",
       "who": "Who goes?",
-      "howMany": "How many photos?",
-      "remove": "Leave out {{name}}",
-      "askFor": "Ask for reports",
       "chosen_zero": "No square chosen yet",
-      "asked": "Grey: already asked",
       "state": {
         "waiting": "Waiting",
         "pending": "Sent",
@@ -558,7 +601,7 @@
         "rejected": "Rejected",
         "cancelled": "Cancelled"
       },
-      "noneBody": "Open an Inspector under People and tap “Ask for reports”.",
+      "noneBody": "A visit starts when you accept a Moderator’s suggestion.",
       "older": "Older reports, sent without a request",
       "notFound": "This request isn’t there any more.",
       "cancelTitle": "Cancel this request?",
@@ -566,7 +609,11 @@
       "photosNeeded": "Photos",
       "photosHint": "You can change this until a report is sent.",
       "sent": "What was sent",
-      "nobodyBody": "No Inspector can see all these parcels. Choose fewer, or give the farm to an Inspector first."
+      "another": "Another inspector",
+      "moveTo": "Send to {{name}}",
+      "willSee": "{{name}} will see the request as cancelled.",
+      "nobodyElse": "No other inspector can see this parcel.",
+      "moved": "The request went to {{name}}"
     },
     "save": "Save",
     "saved": "Saved.",
@@ -711,6 +758,56 @@
       "personBody": "A Farm Owner, Moderator or Inspector.",
       "give": "Give parcels",
       "giveBody": "Open the person. Then they can see them."
+    },
+    "give": {
+      "free": "Free",
+      "chosen": "Chosen",
+      "owned": "Has an owner",
+      "noOwner": "no owner yet",
+      "theirs": "already theirs",
+      "onlyFree_one": "Only the {{count}} free",
+      "onlyFree_other": "Only the {{count}} free"
+    },
+    "dash": {
+      "oldest_one": "The oldest waits for {{count}} day",
+      "oldest_other": "The oldest waits for {{count}} days",
+      "oldestToday": "The oldest came today",
+      "noneWaits": "Nothing waits",
+      "fromModerators_one": "From {{count}} moderator",
+      "fromModerators_other": "From {{count}} moderators",
+      "openRequests": "Open requests",
+      "newRejected": "{{fresh}} new, {{rejected}} rejected",
+      "waiting": "Waiting for you",
+      "reportFrom": "Report from {{name}} · {{when}}",
+      "suggestionFrom": "Suggestion from {{name}} · {{when}}",
+      "check": "Check",
+      "answer": "Answer",
+      "more_one": "{{count}} more in the lists",
+      "more_other": "{{count}} more in the lists",
+      "attention": "Needs attention",
+      "allWell": "Nothing needs attention.",
+      "noOwner_one": "{{count}} parcel has no owner",
+      "noOwner_other": "{{count}} parcels have no owner",
+      "noModerator_one": "{{count}} parcel has no moderator",
+      "noModerator_other": "{{count}} parcels have no moderator",
+      "noVisit": "{{farms}}. No visit can start there.",
+      "neverLogged_one": "{{count}} person never logged in",
+      "neverLogged_other": "{{count}} people never logged in",
+      "boxStopped": "{{name}} stopped sending",
+      "give": "Give",
+      "see": "See",
+      "visits_one": "{{count}} visit since {{month}}",
+      "visits_other": "{{count}} visits since {{month}}",
+      "noVisits": "No visits yet",
+      "noChanges": "No changes yet.",
+      "isNew": "New",
+      "andMore_one": "{{count}} more",
+      "andMore_other": "{{count}} more",
+      "allFarms": "All farms",
+      "where": "Where things wait",
+      "pressFarm": "Press a farm to see its parcels",
+      "farmWaits_one": "{{name}}: {{count}} thing waits",
+      "farmWaits_other": "{{name}}: {{count}} things wait"
     }
   },
   "farms": {
@@ -861,7 +958,10 @@
     "squaresFailedBody": "The state is right, but the map can’t show the place yet.",
     "weLookAgain": "Picture of {{date}}. We look again with every new picture.",
     "got": "The Admin gave you {{names}}.",
-    "lost": "{{names}} is no longer yours to see."
+    "lost": "{{names}} is no longer yours to see.",
+    "nothingNow": "Nothing to do now.",
+    "farmNeeds_one": "{{name}}: {{count}} parcel needs you",
+    "farmNeeds_other": "{{name}}: {{count}} parcels need you"
   },
   "notFound": {
     "title": "This page doesn’t exist",
@@ -888,8 +988,7 @@
     "backupLast": "The last good one is from {{date}}. Tell the project owner.",
     "backupNever": "There is none yet. Tell the project owner.",
     "pictures": "{{name}}: pictures failed",
-    "picturesBody": "The satellite job stopped. It tries again tonight.",
-    "openFarm": "Open the farm"
+    "picturesBody": "The satellite job stopped. It tries again tonight."
   },
   "suggest": {
     "squares_one": "{{count}} square",
@@ -911,6 +1010,10 @@
     "openRequests_zero": "No open requests",
     "openRequests_one": "{{count}} open request",
     "openRequests_other": "{{count}} open requests",
+    "seeOnlyUntilAnswer": "You see the health only until you answer.",
+    "healthNeedsInternet": "The health needs internet. You can still answer.",
+    "toVisit_one": "{{count}} square to visit",
+    "toVisit_other": "{{count}} squares to visit",
     "photosEach": "Photos in each square",
     "acceptAndAsk_one": "Accept and ask for {{count}} report",
     "acceptAndAsk_other": "Accept and ask for {{count}} reports",
@@ -928,6 +1031,11 @@
       "waiting": "Waiting for the Admin",
       "accepted": "Accepted: an Inspector goes",
       "declined": "Declined"
+    },
+    "filter": {
+      "waiting": "Waiting {{n}}",
+      "accepted": "Accepted {{n}}",
+      "declined": "Declined {{n}}"
     }
   },
   "password": {
@@ -1041,7 +1149,8 @@
       "sensor_off": "Sensor box switched off",
       "sensor_renamed": "Sensor box renamed"
     },
-    "short": "Activity"
+    "short": "Activity",
+    "newest": "Newest first."
   },
   "map": {
     "name": "Map. Move it with the arrow keys, and use + and - to come closer or go away.",
@@ -1049,7 +1158,11 @@
     "farther": "Zoom out"
   },
   "menu": {
-    "name": "Menu"
+    "name": "Menu",
+    "visits": "Visits",
+    "farmsAndPeople": "Farms and people",
+    "toDark": "Dark look",
+    "toLight": "Light look"
   },
   "offline": {
     "web": "No internet. The web app can’t save changes until it is back.",
@@ -1065,13 +1178,13 @@
     "excel": "Export to Excel",
     "feddan": "Area in feddan",
     "reason": "Main reason",
-    "picture": "Date of the picture"
+    "picture": "Date of the picture",
+    "farm": "Farm"
   },
   "table": {
     "sortUp": "Sort by {{column}}",
     "sortDown": "Sort by {{column}}, the other way round",
     "parcel": "Parcel",
-    "square": "Square",
     "state": "State",
     "score": "Score",
     "crop": "Crop",
@@ -1087,7 +1200,16 @@
     "change": "Change",
     "who": "Who",
     "where": "Where",
-    "when": "When"
+    "when": "When",
+    "made": "Made",
+    "notice": "To notice",
+    "missing": "Missing",
+    "box": "Box",
+    "lastReading": "Last reading",
+    "sent": "Sent",
+    "squares": "Squares",
+    "why": "Why",
+    "answer": "Answer"
   },
   "share": {
     "title": "One page to share",

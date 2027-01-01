@@ -4,10 +4,12 @@ import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Icon } from "@/components/Icon";
-import { colors } from "@/constants/theme";
+
 import type { Field } from "@/features/fields/types";
+import { useColors } from "@/lib/settings";
 
 export function TrialNote({ parcels }: { parcels: Field[] }) {
+  const colors = useColors();
   const { t } = useTranslation();
   if (!parcels.some((p) => p.isTrialModel)) return null;
   return (

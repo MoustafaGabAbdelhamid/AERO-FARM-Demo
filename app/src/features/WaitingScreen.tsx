@@ -14,15 +14,17 @@ import { Card, ChoiceMark, List, ListRow } from "@/components/List";
 import { askFirst } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
 import { WaitsTag } from "@/components/WaitsTag";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { useCrops } from "@/features/inspector/hooks";
 import { dayAndTime } from "@/lib/dates";
 import { both, shown } from "@/lib/names";
 import { flush, outbox, useOutbox, type Change } from "@/lib/offline/outbox";
+import { useColors } from "@/lib/settings";
 
 const WHY = ["too_far", "already_sent", "cancelled", "exists", "not_found", "no_access", "already_answered", "cannot_cancel", "cannot_change", "bad_photo", "not_allowed"];
 
 export function WaitingScreen() {
+  const colors = useColors();
   const { t } = useTranslation();
   const list = useOutbox();
   const [busy, setBusy] = useState(false);

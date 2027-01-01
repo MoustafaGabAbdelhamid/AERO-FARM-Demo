@@ -3,10 +3,11 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
-import { colors, fonts, radius, space } from "@/constants/theme";
+import { fonts, radius, space } from "@/constants/theme";
 import { onEnter } from "@/lib/onEnter";
 import { AppText } from "./AppText";
 import { Icon } from "./Icon";
+import { useColors } from "@/lib/settings";
 
 export type Column<T> = {
   key: string;
@@ -27,6 +28,7 @@ type Props<T> = {
 };
 
 export function Table<T>({ columns, rows, keyOf, onOpen, nameOf, selected, start }: Props<T>) {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const [by, setBy] = useState(start ? { key: start.key, down: !!start.down } : null);
   const sorter = columns.find((c) => c.key === by?.key)?.sort;

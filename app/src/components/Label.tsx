@@ -5,10 +5,11 @@ import { fonts, radius, space } from "@/constants/theme";
 import { AppText } from "./AppText";
 import { Icon, type IconName } from "./Icon";
 import { toneColors, type Tone } from "./List";
+import { useColors } from "@/lib/settings";
 
 /** A few words about something: "Waiting for review", "Clouds this week". A state is a StatusChip. */
 export function Tag({ text, tone = "plain", icon }: { text: string; tone?: Tone; icon?: IconName }) {
-  const c = toneColors(tone);
+  const c = toneColors(useColors(), tone);
   return (
     <View
       style={{
@@ -34,7 +35,7 @@ const ICON: Record<Tone, IconName> = { info: "info", warning: "stressed", succes
 
 /** A message box: what happened, and what to do. written: the body is somebody's own words, shown exactly so. */
 export function Banner({ tone = "info", icon, title, body, children, written }: { tone?: Tone; icon?: IconName; title: string; body?: string; children?: React.ReactNode; written?: boolean }) {
-  const c = toneColors(tone);
+  const c = toneColors(useColors(), tone);
   return (
     <View
       accessibilityLiveRegion="polite"

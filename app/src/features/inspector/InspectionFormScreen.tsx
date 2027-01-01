@@ -22,8 +22,8 @@ import { askFirst } from "@/components/Popup";
 import { WaitsTag } from "@/components/WaitsTag";
 import { StateMessage } from "@/components/StateMessage";
 import { Step } from "@/components/Step";
-import { NEEDS_REPORT } from "@/constants/labels";
-import { colors, fonts, mapStyle, space } from "@/constants/theme";
+
+import { fonts, mapStyle, space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { openInMaps } from "@/features/fields/advice";
 import { FieldMap } from "@/features/fields/components/FieldMap";
@@ -45,6 +45,7 @@ import { OwnersToCall } from "./OwnersToCall";
 import { smallPhoto } from "./smallPhoto";
 import { SentReport } from "./SentReport";
 import { StatusLabel } from "./StatusLabel";
+import { useColors, useLooks } from "@/lib/settings";
 
 type Photo = { number: string; uri: string };
 type Spot = Visit;
@@ -61,6 +62,8 @@ const LONGEST_SEARCH_MS = 20_000; // without a GPS signal the phone would search
 const SPOT_TOO_OLD_MS = 10 * 60_000; // after 10 minutes, check the location again
 
 export function InspectionFormScreen({ requestId }: { requestId: string }) {
+  const { NEEDS_REPORT } = useLooks();
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   const requests = useMyRequests();
@@ -135,6 +138,7 @@ export function InspectionFormScreen({ requestId }: { requestId: string }) {
 
 /** After sending: what happens now, and the next place to go. */
 function Sent({ how, next }: { how: "sent" | "queued"; next?: ReportRequest }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   return (
@@ -418,6 +422,7 @@ function ReportForm({ request, field, onDirections, onSent }: { request: ReportR
 }
 
 function SpotMessage({ spot, where }: { spot: SpotState; where: "square" | "parcel" }) {
+  const colors = useColors();
   const { t } = useTranslation();
   if (spot.kind === "checking")
     return (

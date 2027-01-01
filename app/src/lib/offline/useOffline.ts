@@ -83,7 +83,7 @@ function useLoadAhead() {
     void (async () => {
       for (const [queryKey, queryFn] of listsOf(role)) if (on) await queryClient.prefetchQuery({ queryKey, queryFn, staleTime: 5 * 60_000 });
       for (const farm of new Set(fields.map((f) => f.farmId))) if (on) await queryClient.prefetchQuery(farmPictureQuery(farm));
-      if (role === "inspector") return; // no results for an inspector
+      if (role === "inspector" || role === "admin") return; // no crop health for them
       for (const f of fields.slice(0, MOST_AHEAD)) {
         if (!on) return;
         const fresh = { staleTime: 6 * 3_600_000 };

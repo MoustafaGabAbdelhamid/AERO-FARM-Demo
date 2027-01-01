@@ -20,7 +20,7 @@ import { Banner } from "@/components/Label";
 import { Card } from "@/components/List";
 import { PickField } from "@/components/PickField";
 import { tell } from "@/components/Popup";
-import { colors, radius, space } from "@/constants/theme";
+import { radius, space } from "@/constants/theme";
 import { useCrops } from "@/features/inspector/hooks";
 import { errorCode } from "@/features/inspector/inspectionsRepo";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
@@ -29,6 +29,7 @@ import { shown } from "@/lib/names";
 import { adminRepo } from "./adminRepo";
 import type { KmlParcel } from "./kml";
 import { pickKml, ringsOf } from "./pickKml";
+import { useColors } from "@/lib/settings";
 
 const MOST_PARCELS = 300; // in one file
 
@@ -59,6 +60,7 @@ function guessCrop(texts: (string | null)[], crops: { id: number; nameEn: string
 }
 
 export function ImportFarmScreen() {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -266,6 +268,7 @@ export function ImportFarmScreen() {
 
 /** Which of the three steps this is. */
 function Steps({ now }: { now: number }) {
+  const colors = useColors();
   const { t } = useTranslation();
   return (
     <View style={{ gap: space.sm }}>

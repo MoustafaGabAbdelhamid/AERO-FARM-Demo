@@ -26,10 +26,11 @@ test("a new border keeps access, crop, reports and earlier weeks; requests outsi
   farm.picture(daysAgo(2), "healthy");
   inputs(farm, daysAgo(2));
   const inspector = await farm.person("inspector", null);
-  const squares = (await admin.squares(mine)).sort((a, b) => a.x - b.x);
-  const beside = (await admin.squares(neighbour)).length;
+  const moderator = await farm.person("moderator", null);
+  const squares = (await moderator.squares(mine)).sort((a, b) => a.x - b.x);
+  const beside = (await moderator.squares(neighbour)).length;
   const [west, east] = [squares[0], squares.at(-1)];
-  await admin.askForReports(inspector.id, [west, east].map((s) => ({ parcel: mine, x: s.x, y: s.y, photos: 1 })));
+  await farm.visit(inspector.id, mine, [west, east]);
   const inside = (await inspector.requests()).find((r) => Math.abs(r.x - west.x) < 1);
   await inspector.sendReport({ request: inside.id, at: inside.middle, crop: null, photos: [await inspector.uploadPhoto(inside.id, PHOTO)] });
 
@@ -40,15 +41,15 @@ test("a new border keeps access, crop, reports and earlier weeks; requests outsi
 
   const states = Object.fromEntries((await inspector.requests()).map((r) => [r.x === east.x ? "east" : "west", r.state]));
   assert.deepEqual(states, { east: "cancelled", west: "pending" });
-  const after = await admin.squares(mine);
+  const after = await moderator.squares(mine);
   assert.ok(after.length < squares.length * 0.7 && after.every((s) => s.state === "healthy"), "the squares that stayed keep their result");
-  assert.equal((await admin.history(mine)).length, 2);
+  assert.equal((await moderator.history(mine)).length, 2);
   assert.equal((await farm.owners[0].parcels()).length, 1);
   assert.equal((await admin.reports()).filter((r) => r.parcel === mine).length, 1);
-  assert.equal((await admin.squares(neighbour)).length, beside, "the neighbour is as it was");
+  assert.equal((await moderator.squares(neighbour)).length, beside, "the neighbour is as it was");
   assert.equal(sql(`select again::text || state from public.sat_jobs where farm_id = '${farm.id}'`).trim(), "truewaiting");
   await assert.rejects(admin.send("PUT", `/admin/parcels/${mine}/border`, { geometry: cut(mine, 0.02) }), /too_small/);
-  assert.equal((await admin.squares(mine)).length, after.length, "a refused border changes nothing");
+  assert.equal((await moderator.squares(mine)).length, after.length, "a refused border changes nothing");
 });
 
 test("a parcel can be added alone; it is told when it lies over another one or far away", async () => {
@@ -71,8 +72,9 @@ test("the final model's results stop the trial model for that farm only, and kee
   other.picture(daysAgo(2), "healthy");
   inputs(farm, daysAgo(2));
   await owner.setAlertDone((await owner.alerts())[0].id, true);
-  const [square] = await farm.admin.squares(farm.parcels[0]);
-  const all = await farm.admin.squares(farm.parcels[0]);
+  const moderator = await farm.person("moderator", null);
+  const all = await moderator.squares(farm.parcels[0]);
+  const [square] = all;
   const parcels = [{ name: "أرض 1", state: "not_healthy", cause: "water", state_1: "not_healthy", cause_1: "water", state_2: "healthy", cause_2: null, score: 35, veg: 40, chl: 40, wat: 20, sal: 80 }];
   assert.ok(square);
   const squares = all.map((s) => ["أرض 1", s.at[1], s.at[0], "not_healthy", "not_healthy", "healthy", "water", "water", null, 35, 40, 40, 20, 80]);
@@ -99,7 +101,7 @@ test("details of squares older than 26 weeks go; the states stay, and so does a 
   sql("select private.tidy_squares()");
   const left = sql(`select r.picture_date from public.weekly_runs r where r.farm_id = '${farm.id}' and exists (select 1 from public.pixel_results x where x.run_id = r.id) order by 1`).trim().split(/\s+/);
   assert.deepEqual(left, [old[1], old[2]]);
-  assert.equal((await farm.admin.history(farm.parcels[0])).length, 3);
+  assert.equal((await (await farm.person("moderator", null)).history(farm.parcels[0])).length, 3);
 });
 
 test("it is told when a parcel got worse than on the clear picture before; clouds don't count", async () => {

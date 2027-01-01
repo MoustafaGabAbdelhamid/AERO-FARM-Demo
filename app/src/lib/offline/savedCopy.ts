@@ -2,6 +2,8 @@
 // It belongs to one person and goes at logout.
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 
+import type { Field } from "@/features/fields/types";
+
 import { lastContact, setLastContact } from "./online";
 import { safe } from "./safe";
 
@@ -11,7 +13,7 @@ const CONTACT = "contact";
 
 // By the first word of the query's name. What isn't here is never kept: photos, keys, numbers to call.
 const KEPT = new Set(["profile", "fields", "requests", "inspections", "alerts", "crops", "suggestions", "parcelOwners", "ownerActions", "admin", "farmPicture"]);
-const NEVER = new Set(["borderCheck", "pictureJob", "archiveInfo", "problems", "canVisit", "warnings", "activity"]); // under "admin"
+const NEVER = new Set(["borderCheck", "pictureJob", "archiveInfo", "problems", "canVisit", "warnings", "activity", "suggestionHealth"]); // under "admin"
 
 function mayKeep({ queryKey: k }: Query): boolean {
   if (!KEPT.has(String(k[0]))) return false;
@@ -28,6 +30,12 @@ const withoutNumbers = (value: unknown): unknown => {
 };
 
 const nameOf = (key: QueryKey) => NAME + JSON.stringify(key);
+
+// The admin doesn't see crop health (ADR 0006): what an older version of the app kept of it leaves the phone.
+const isHealth = (k: QueryKey) => k[0] === "ownerActions" || k[0] === "alerts" || (k[0] === "fields" && k.length > 2); // squares and weeks
+const NONE = { today: "noData", nextWeek: "noData", inTwoWeeks: "noData" } as const;
+const noState = (f: Field): Field => ({ ...f, status: NONE, problems: { today: undefined, nextWeek: undefined, inTwoWeeks: undefined }, health: undefined, worse: undefined, clouds: false, updatedAt: "" });
+const withoutStates = (value: unknown): unknown => (Array.isArray(value) ? value.map(noState) : value && noState(value as Field));
 
 /** A person who was switched off keeps nothing. */
 const switchedOff = (qc: QueryClient) => qc.getQueriesData<{ is_active?: boolean } | null>({ queryKey: ["profile"] }).some(([, p]) => p?.is_active === false);
@@ -58,12 +66,21 @@ export function keepCopy(queryClient: QueryClient): () => void {
 
 /** Puts the saved copy back, before the first page is drawn. */
 export async function restoreCopy(queryClient: QueryClient): Promise<void> {
-  await Promise.all(
-    safe.names(NAME).map(async (name) => {
-      const saved = await safe.get<Saved>(name);
-      if (saved && queryClient.getQueryData(saved.key) === undefined) queryClient.setQueryData(saved.key, saved.data, { updatedAt: saved.at });
-    }),
-  );
+  const all = await Promise.all(safe.names(NAME).map(async (name) => ({ name, saved: await safe.get<Saved>(name) })));
+  const admin = all.some((a) => a.saved?.key[0] === "profile" && (a.saved.data as { role?: string } | null)?.role === "admin");
+  for (const { name, saved } of all) {
+    if (!saved) continue;
+    if (admin && isHealth(saved.key)) {
+      void safe.remove(name);
+      continue;
+    }
+    let { data } = saved;
+    if (admin && saved.key[0] === "fields") {
+      data = withoutStates(data);
+      void safe.put(name, { ...saved, data } satisfies Saved);
+    }
+    if (queryClient.getQueryData(saved.key) === undefined) queryClient.setQueryData(saved.key, data, { updatedAt: saved.at });
+  }
   const contact = await safe.get<number>(CONTACT);
   if (contact && !lastContact()) setLastContact(contact);
 }

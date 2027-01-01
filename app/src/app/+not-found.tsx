@@ -6,10 +6,12 @@ import { View } from "react-native";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { Lead } from "@/components/List";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
+import { useColors } from "@/lib/settings";
 
 export default function NotFound() {
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   const { session } = useAuth();

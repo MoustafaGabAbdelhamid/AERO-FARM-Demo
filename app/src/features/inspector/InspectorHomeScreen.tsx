@@ -27,8 +27,9 @@ import { useLastPosition } from "@/lib/position";
 import { WaitsTag } from "@/components/WaitsTag";
 import { useDrafts } from "./drafts";
 import { useMyRequests } from "./hooks";
+import { OwnersToCall } from "./OwnersToCall";
 import type { ReportRequest } from "./inspectionsRepo";
-import { byWhatIsFirst, isToDo, REQUEST_STYLE, requestForParcel, squareNumbers } from "./requestStyle";
+import { byWhatIsFirst, isToDo, requestForParcel, squareNumbers, useRequestStyle } from "./requestStyle";
 
 export function InspectorHomeScreen() {
   const { t } = useTranslation();
@@ -43,6 +44,7 @@ export function InspectorHomeScreen() {
     <RolePage
       over={t("top.inspector.over")}
       title={isPending ? t("top.loading") : isError ? t("tabs.inspect") : t("top.inspector.visits", { count: toDo.length })}
+      sub={wide && requests.length > 0 ? t("inspect.onPhone") : undefined} // the reports themselves are made there
       refreshing={isRefetching}
       onRefresh={() => void refetch()}
     >
@@ -55,10 +57,7 @@ export function InspectorHomeScreen() {
       ) : (
         <>
           {wide ? (
-            <>
-              <Banner icon="phone" title={t("inspect.onPhone")} body={t("inspect.onPhoneBody")} />
-              <WideRequests requests={requests} numbers={numbers} />
-            </>
+            <WideRequests requests={requests} numbers={numbers} />
           ) : (
             <>
               <Part title={t("queue.notSent")} requests={requests.filter((r) => r.waits)} numbers={numbers} />
@@ -72,8 +71,9 @@ export function InspectorHomeScreen() {
   );
 }
 
-/** On a computer: all requests in a table, and where they are. The reports themselves are made on the phone. */
+/** On a computer: the visits in a table with the chosen one under it, and where it is. */
 function WideRequests({ requests, numbers }: { requests: ReportRequest[]; numbers: Map<string, number> }) {
+  const requestStyle = useRequestStyle();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const fields = useFields().data ?? [];
@@ -81,36 +81,51 @@ function WideRequests({ requests, numbers }: { requests: ReportRequest[]; number
   const at = requests.find((r) => r.id === chosen) ?? requests[0];
   const farm = groupFarms(fields).find((f) => f.id === at?.farmId);
   const here = requests.filter((r) => r.farmId === farm?.id);
+  const open = (id: string) => router.push({ pathname: "/inspect/[id]", params: { id } });
   return (
     <Columns
       first={
+        <>
         <Table
           rows={requests}
           keyOf={(r) => r.id}
           nameOf={(r) => shown(r.parcelName)}
-          selected={chosen}
-          onOpen={(r) => (chosen === r.id ? router.push({ pathname: "/inspect/[id]", params: { id: r.id } }) : setChosen(r.id))}
+          selected={at?.id}
+          onOpen={(r) => (chosen === r.id ? open(r.id) : setChosen(r.id))}
           columns={[
-            { key: "parcel", title: t("table.parcel"), width: 1.4, sort: (r) => shown(r.parcelName), cell: (r) => <AppText variant="bodyStrong">{r.parcelName}</AppText> },
-            { key: "square", title: t("table.square"), width: 0.6, sort: (r) => numbers.get(r.id) ?? 0, cell: (r) => numbers.get(r.id) ?? "–" },
-            { key: "asked", title: t("table.asked"), sort: (r) => r.requestedAt, cell: (r) => shortDate(r.requestedAt.slice(0, 10), 0, i18n.language) },
-            { key: "state", title: t("table.state"), width: 1.6, sort: (r) => t(`inspect.state.${r.status}`), cell: (r) => <StatusLabel status={r.status} /> },
+            {
+              key: "parcel",
+              title: t("table.parcel"),
+              width: 1.8,
+              sort: (r) => shown(r.parcelName),
+              cell: (r) => (
+                <View>
+                  <AppText variant="bodyStrong">{r.parcelName}</AppText>
+                  <AppText variant="caption">{[r.square ? t("inspect.squareN", { n: numbers.get(r.id) }) : t("inspect.wholeParcel"), r.farmName].join(" · ")}</AppText>
+                </View>
+              ),
+            },
+            { key: "asked", title: t("table.asked"), width: 0.7, sort: (r) => r.requestedAt, cell: (r) => shortDate(r.requestedAt.slice(0, 10), 0, i18n.language) },
+            { key: "state", title: t("table.state"), width: 1.5, sort: (r) => t(`inspect.state.${r.status}`), cell: (r) => <StatusLabel status={r.status} /> },
           ]}
         />
+        {at?.status === "rejected" ? <Banner written tone="danger" icon="redo" title={t("inspect.redoTitle")} body={at.lastReviewNote ? t("inspect.redoReason", { reason: at.lastReviewNote }) : undefined} /> : null}
+        {at && isToDo(at) ? <OwnersToCall requestId={at.id} /> : null}
+        </>
       }
       second={
         farm ? (
           <>
-            <View style={{ height: 460, borderRadius: radius.card, overflow: "hidden" }}>
+            <View style={{ height: 520, borderRadius: radius.card, overflow: "hidden" }}>
               <FarmMap
                 farmId={farm.id}
                 parcels={farm.parcels.map((p) => ({ id: p.id, name: p.name, boundary: p.boundary, status: "noData", outlineOnly: true, tappable: here.some((r) => r.parcelId === p.id) }))}
-                marks={here.flatMap((r) => (r.square ? [{ key: r.id, corners: r.square, color: REQUEST_STYLE[r.status].solid }] : []))}
+                marks={here.flatMap((r) => (r.square ? [{ key: r.id, corners: r.square, color: requestStyle[r.status].solid }] : []))}
                 selected={at?.parcelId}
                 onPressParcel={(id) => setChosen(requestForParcel(here, id)?.id)}
               />
             </View>
-            {at ? <Button label={t("inspect.openRequest")} kind="secondary" inline onPress={() => router.push({ pathname: "/inspect/[id]", params: { id: at.id } })} /> : null}
+            {at ? <Button label={t("inspect.openRequest")} kind="secondary" onPress={() => open(at.id)} /> : null}
           </>
         ) : null
       }

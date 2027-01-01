@@ -2,6 +2,7 @@
 // (hidden while the parcel is small on the screen). Tap a parcel to open it.
 // The map stays on the farm: dragging or zooming away slides it back.
 import { Fragment, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Path } from "react-native-svg";
 import MapView, { Marker, Polygon, type Region } from "react-native-maps";
@@ -14,9 +15,9 @@ import { pointInPolygon, type LatLng } from "@/lib/geo";
 import { keepInside, startRegion } from "@/lib/mapBounds";
 import { useOwnMap } from "@/lib/ownMap";
 import type { ToScreen } from "@/lib/tiles";
-import { centerOf, paintOf, type FarmMapProps } from "./farmMapShared";
-import { labelLayout } from "./labelLayout";
-import { CountBadge, ParcelLabel } from "./ParcelLabel";
+import { paintOf, type FarmMapProps } from "./farmMapShared";
+import { labelLayout, seenOf } from "./labelLayout";
+import { ParcelLabel } from "./ParcelLabel";
 
 const withAlpha = (hex: string, alpha: number) => {
   const n = parseInt(hex.slice(1), 16);
@@ -50,32 +51,22 @@ function OwnFarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0
         <>
           {parcels.map((p) => {
             const paint = paintOf(p, STATUS[p.status].solid, STATUS[p.status].border, mapStyle.fillOpacity, mapStyle.noDataFillOpacity);
-            return <Path key={p.id} d={line(p.boundary, at)} fill={paint.solid} fillOpacity={paint.opacity} stroke={mapStyle.line} strokeWidth={2.5} />;
+            return <Path key={p.id} d={line(p.boundary, at)} fill={paint.solid} fillOpacity={paint.opacity} stroke={mapStyle.line} strokeWidth={p.strong ? 4 : 2.5} />;
           })}
           {marks.map((m) => (
             <Path key={m.key} d={line(m.corners, at)} fill={m.color} stroke={mapStyle.line} strokeWidth={2} />
           ))}
         </>
       )}
-      labels={(at) => {
-        const places = showLabels ? labelLayout(parcels, at) : {};
+      labels={(at, seen) => {
+        const places = showLabels ? labelLayout(parcels, at, seen) : {};
         return parcels.map((p) => {
           const label = places[p.id];
-          const middle = at(centerOf(p.boundary));
-          return (
-            <Fragment key={p.id}>
-              {label ? (
-                <View style={{ position: "absolute", left: label.x, top: label.y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }], pointerEvents: "none" }}>
-                  <ParcelLabel parcel={p} mode={label.mode} size={label.size} />
-                </View>
-              ) : null}
-              {p.badge ? (
-                <View style={{ position: "absolute", left: middle.x, top: middle.y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }], pointerEvents: "none" }}>
-                  <CountBadge count={p.badge} />
-                </View>
-              ) : null}
-            </Fragment>
-          );
+          return label ? (
+            <View key={p.id} style={{ position: "absolute", left: label.x, top: label.y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }], pointerEvents: "none" }}>
+              <ParcelLabel parcel={label.short ? { ...p, sub: undefined } : p} />
+            </View>
+          ) : null;
         });
       }}
     />
@@ -84,6 +75,7 @@ function OwnFarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0
 
 function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0, marks = [], showMe = false }: FarmMapProps) {
   const mapRef = useRef<MapView>(null);
+  const { i18n } = useTranslation(); // a marker is drawn once: a new key draws its name in the new language
   const all = useMemo(() => parcels.flatMap((p) => p.boundary), [parcels]);
   const [view, setView] = useState<{ region: Region; w: number; h: number } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -95,10 +87,11 @@ function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomIns
     if (!w || !h) return {};
     const west = region.longitude - region.longitudeDelta / 2;
     const north = region.latitude + region.latitudeDelta / 2;
-    const layout = labelLayout(parcels, (p) => ({
+    const toScreen = (p: LatLng) => ({
       x: ((p.longitude - west) / region.longitudeDelta) * w,
       y: ((north - p.latitude) / region.latitudeDelta) * h,
-    }));
+    });
+    const layout = labelLayout(parcels, toScreen, seenOf(w, h, bottomInset));
     return Object.fromEntries(
       Object.entries(layout).flatMap(([id, l]) =>
         l
@@ -106,7 +99,7 @@ function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomIns
           : [],
       ),
     );
-  }, [view, parcels, showLabels]);
+  }, [view, parcels, showLabels, bottomInset]);
 
   return (
     <MapView
@@ -138,7 +131,7 @@ function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomIns
               coordinates={p.boundary}
               fillColor={withAlpha(paint.solid, paint.opacity)}
               strokeColor={mapStyle.line}
-              strokeWidth={2.5}
+              strokeWidth={p.strong ? 4 : 2.5}
               tappable={canTap}
               onPress={() => (canTap ? onPressParcel?.(p.id) : undefined)}
               zIndex={2}
@@ -155,30 +148,17 @@ function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomIns
             if (!label) return null;
             return (
               <Marker
-                key={`label-${p.id}-${label.mode}-${label.size}`}
+                key={`label-${p.id}-${p.status}-${p.chosen}-${p.sub}-${label.short}-${i18n.language}`}
                 coordinate={label.at}
                 tracksViewChanges={false}
                 anchor={{ x: 0.5, y: 0.5 }}
                 onPress={() => (p.tappable !== false ? onPressParcel?.(p.id) : undefined)}
               >
-                <ParcelLabel parcel={p} mode={label.mode} size={label.size} />
+                <ParcelLabel parcel={label.short ? { ...p, sub: undefined } : p} />
               </Marker>
             );
           })
         : null}
-      {parcels.map((p) =>
-        p.badge ? (
-          <Marker
-            key={`badge-${p.id}-${p.badge}`}
-            coordinate={centerOf(p.boundary)}
-            tracksViewChanges={false}
-            anchor={{ x: 0.5, y: 0.5 }}
-            onPress={() => onPressParcel?.(p.id)}
-          >
-            <CountBadge count={p.badge} />
-          </Marker>
-        ) : null,
-      )}
     </MapView>
   );
 }

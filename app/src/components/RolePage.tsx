@@ -7,8 +7,8 @@ import { Platform, RefreshControl, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
-import { colors, space } from "@/constants/theme";
-import { useSettings } from "@/lib/settings";
+import { space } from "@/constants/theme";
+import { useSettings, useColors } from "@/lib/settings";
 import { useWide } from "@/lib/useWide";
 import { AppText } from "./AppText";
 import { useOfflineLine } from "./OfflineLine";
@@ -27,6 +27,7 @@ type Props = {
 };
 
 export function RolePage({ over, title, sub, end, action, wideActions, children, refreshing = false, onRefresh }: Props) {
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const wide = useWide();
@@ -38,7 +39,7 @@ export function RolePage({ over, title, sub, end, action, wideActions, children,
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: space.lg }}>
           <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 260 }}>
             {over ? <AppText variant="secondary">{over}</AppText> : null}
-            <AppText accessibilityRole="header" variant="title" style={{ fontSize: 30 }}>
+            <AppText accessibilityRole="header" variant="title">
               {title}
             </AppText>
             {sub ? <AppText variant="secondary">{sub}</AppText> : null}
@@ -92,6 +93,7 @@ const ROWS = 12;
 
 /** The squares of the satellite picture, fading in from the far side of the top. */
 function Squares() {
+  const colors = useColors();
   const { rtl } = useSettings();
   let path = "";
   for (let y = 0; y < ROWS; y++)

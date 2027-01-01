@@ -4,10 +4,12 @@ import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Icon } from "@/components/Icon";
-import { colors, radius, space } from "@/constants/theme";
+import { radius, space } from "@/constants/theme";
 import { daysSince } from "@/lib/dates";
+import { useColors } from "@/lib/settings";
 
 export function LookFirst({ updatedAt }: { updatedAt: string }) {
+  const colors = useColors();
   const { t } = useTranslation();
   return (
     <View

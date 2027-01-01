@@ -31,8 +31,7 @@ async function visit({ squares = 1, photos = 1 } = {}) {
   const farm = await farmOfItsOwn();
   farm.picture(daysAgo(2), "healthy");
   const inspector = await farm.person("inspector", null);
-  const all = await farm.admin.squares(farm.parcels[0]);
-  await farm.admin.askForReports(inspector.id, all.slice(10, 10 + squares).map((s) => ({ parcel: farm.parcels[0], x: s.x, y: s.y, photos })));
+  await farm.visit(inspector.id, farm.parcels[0], (await farm.squares(farm.parcels[0])).slice(10, 10 + squares), photos);
   const requests = await inspector.requests();
   const phone = await phoneOf(inspector.username, { at: requests[0].middle });
   await readable(phone.page, /places? to visit$/);
@@ -259,4 +258,14 @@ test("a request cancelled while the inspector was away: the report still arrives
   const report = (await farm.admin.send("GET", "/reports")).reports.find((r) => r.requestId === requests[0].id);
   assert.equal(report.afterCancelling, true);
   assert.equal((await login("admin.one")).constructor, Object);
+});
+
+test("the admin's phone keeps no squares and no weeks of a parcel", async () => {
+  const farm = await farmOfItsOwn();
+  farm.picture(daysAgo(2), "not_healthy");
+  const phone = await phoneOf("admin.one", { password: MADE_UP });
+  const kept = () => phone.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("aerofarm.safe.copy.")));
+  await phone.page.waitForFunction(() => Object.keys(localStorage).some((k) => k.includes('"admin","parcels"')));
+  await settle(phone.page);
+  assert.deepEqual((await kept()).filter((k) => /squares|history|suggestionHealth/.test(k)), []);
 });

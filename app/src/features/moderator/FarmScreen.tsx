@@ -16,7 +16,7 @@ import { MOST_WITH_SQUARES, ParcelPicture } from "@/components/ParcelPicture";
 import { StateMessage } from "@/components/StateMessage";
 import { StatusChip } from "@/components/StatusChip";
 import { needsAttention, SEVERITY } from "@/constants/labels";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { PictureDate } from "@/features/fields/components/PictureDate";
 import { useFields } from "@/features/fields/hooks";
 import { PERIOD_OFFSET_DAYS, PERIODS, type Period } from "@/features/fields/types";
@@ -26,6 +26,7 @@ import { FarmMap } from "./components/FarmMap";
 import { TrialNote } from "./components/TrialNote";
 import { badParcels, feddan, groupFarms, newestPicture, type Farm } from "./farms";
 import { WideFarm } from "./WideFarm";
+import { useColors } from "@/lib/settings";
 
 export function FarmScreen({ farmId }: { farmId: string }) {
   const { t } = useTranslation();
@@ -39,6 +40,7 @@ export function FarmScreen({ farmId }: { farmId: string }) {
 }
 
 function FarmDetail({ farm }: { farm: Farm }) {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const { onLayout, inset, endInset } = usePanelInset();

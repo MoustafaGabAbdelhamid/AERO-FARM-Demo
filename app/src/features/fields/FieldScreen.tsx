@@ -20,7 +20,7 @@ import { StateLegend } from "@/components/StateLegend";
 import { StateMessage } from "@/components/StateMessage";
 import { StatusChip } from "@/components/StatusChip";
 import { needsAttention, STATUS, stateOf, type Status } from "@/constants/labels";
-import { colors, radius, space } from "@/constants/theme";
+import { radius, space } from "@/constants/theme";
 import { useAlerts } from "@/features/alerts/alertsStore";
 import { isStale, shortDate } from "@/lib/dates";
 import { areaLabelValues } from "@/lib/geo";
@@ -31,6 +31,10 @@ import { PictureDate } from "./components/PictureDate";
 import { OwnerSensorTips } from "@/features/sensors/SensorCard";
 import { useField, useFieldSquares } from "./hooks";
 import type { Field, FieldSquare } from "./types";
+import { useWide } from "@/lib/useWide";
+import { shown } from "@/lib/names";
+import { useColors, useLooks } from "@/lib/settings";
+import { useTapHint } from "@/lib/tapHint";
 
 export function FieldScreen({ id, focusProblem = false }: { id: string; focusProblem?: boolean }) {
   const { t } = useTranslation();
@@ -43,13 +47,15 @@ export function FieldScreen({ id, focusProblem = false }: { id: string; focusPro
 }
 
 function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: boolean }) {
+  const colors = useColors();
+  const wide = useWide();
   const { t } = useTranslation();
   const router = useRouter();
   const panel = useRef<ComponentRef<typeof BottomSheet>>(null);
   const { onLayout, inset, endInset } = usePanelInset();
   const { data: squares = [], isError: squaresFailed, refetch: loadSquares } = useFieldSquares(field.id);
   const [selected, setSelected] = useState<FieldSquare | null>(null);
-  const [tapped, setTapped] = useState(false); // the note is only for the first time
+  const { hint, tapped } = useTapHint("square");
   const [showMe, setShowMe] = useState(false);
 
   // "Show me where": zoom to the squares that need work.
@@ -61,7 +67,8 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
 
   return (
     <View onLayout={onLayout} style={{ flex: 1, backgroundColor: colors.page }}>
-      <Stack.Screen options={{ headerShown: false }} />
+      {/* On a computer the bar on top has the name and the way back. */}
+      <Stack.Screen options={{ headerShown: wide, title: shown(field.name) }} />
       <FieldMap
         field={field}
         squares={squares}
@@ -69,7 +76,7 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
         onSelect={(square) => {
           setSelected(square);
           if (!square) return;
-          setTapped(true);
+          tapped();
           panel.current?.snapToIndex(1);
         }}
         bottomInset={inset}
@@ -77,10 +84,10 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
         frameOn={problemArea}
         showMe={showMe}
       />
-      <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
+      {wide ? null : <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />}
       {/* The browser's drawing has no place to show yet. */}
       {Platform.OS === "web" ? null : <MapButton icon="gps" label={t("owner.myPlace")} side="end" onPress={() => void findMe()} />}
-      {!tapped && squares.length > 0 ? <MapNote icon="tapHint" text={t("field.tapHint")} bottom={inset} end={endInset} /> : null}
+      {hint && squares.length > 0 ? <MapNote icon="tapHint" text={t("field.tapHint")} bottom={inset} end={endInset} /> : null}
 
       <MapPanel ref={panel}>
         {selected ? <SquarePart square={selected} name={field.name} onClose={() => setSelected(null)} /> : <ParcelPart field={field} onRetrySquares={squaresFailed ? () => void loadSquares() : undefined} />}
@@ -150,6 +157,7 @@ function ParcelPart({ field, onRetrySquares }: { field: Field; onRetrySquares?: 
 
 /** One square of the parcel: its state, what to do there, and the way to it. */
 function SquarePart({ square, name, onClose }: { square: FieldSquare; name: string; onClose: () => void }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const { status } = square;
   const cause = square.causes.today;
@@ -182,7 +190,7 @@ function SquarePart({ square, name, onClose }: { square: FieldSquare; name: stri
 
 /** What is wrong and what to do, in the colour of the state. */
 function Advice({ status, icon, title, body }: { status: Status; icon: IconName; title: string; body: string }) {
-  const s = STATUS[status];
+  const s = useLooks().STATUS[status];
   return (
     <View style={{ gap: space.sm, padding: space.lg, borderRadius: radius.card, backgroundColor: s.tint }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>

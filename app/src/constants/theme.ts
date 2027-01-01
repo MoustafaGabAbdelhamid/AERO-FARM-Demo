@@ -86,13 +86,9 @@ const DARK: Palette = {
   shadow: "rgba(0, 0, 0, 0.5)",
 };
 
-// Screens read colours from here while they draw. applyPalette swaps them all at once, and the
-// app then redraws (see src/lib/settings.tsx).
-export const colors: Palette = { ...LIGHT };
-
-export function applyPalette(dark: boolean) {
-  Object.assign(colors, dark ? DARK : LIGHT);
-}
+// Components read them with useColors() (src/lib/settings.tsx), so that they take the new ones at once when
+// the person changes the look, without losing what is on the page.
+export const PALETTES = { light: LIGHT, dark: DARK };
 
 // Readex Pro covers English and Arabic in one family. Only two weights are bundled.
 export const fonts = {
@@ -141,7 +137,12 @@ export const mapStyle = {
   tagText: "#FFFFFF",
   photo: "#000000", // behind a photo that fills the screen
   me: "#1A73E8", // the person's own place
-  badge: "#0A4F6E", // a number on a parcel
+  // Giving parcels: the chosen ones, and the ones that somebody has.
+  chosen: "#1D6FB5",
+  given: "#0B1A20",
+  // A farm's marker on the map of all farms: something to do there, or nothing.
+  care: "#B4500A",
+  quiet: "#4A5A60",
   // The sign of a state on a dark tag.
   sign: { healthy: "#8FE0B5", watch: "#F7CB22", stressed: "#FFA766", critical: "#FF9C9C", noData: "#C4CCD0", transition: "#D8C7A4" },
 } as const;

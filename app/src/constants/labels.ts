@@ -19,7 +19,7 @@ export type StatusStyle = {
   icon: IconName;
 };
 
-export const STATUS: Record<Status, StatusStyle> = {
+const LIGHT: Record<Status, StatusStyle> = {
   healthy: {
     solid: "#17824F",
     tint: "#E3F4EA",
@@ -73,7 +73,6 @@ export const STATUS: Record<Status, StatusStyle> = {
 };
 
 // Chip backgrounds and words for dark mode; map colours and borders stay the same.
-const LIGHT_CHIPS = Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [k, { tint: v.tint, text: v.text }])) as Record<Status, { tint: string; text: string }>;
 const DARK_CHIPS: Record<Status, { tint: string; text: string }> = {
   healthy: { tint: "#173226", text: "#8FE0B5" },
   watch: { tint: "#3A3214", text: "#F5D86A" },
@@ -87,19 +86,23 @@ const DARK_CHIPS: Record<Status, { tint: string; text: string }> = {
 // (green to red) or like missing satellite data (grey).
 const NEEDS_REPORT_LIGHT = { solid: "#2F7FC1", tint: "#E1EEF9", text: "#174A73", border: "#2F7FC1" };
 const NEEDS_REPORT_DARK = { solid: "#6FA8DC", tint: "#16303F", text: "#A9D3F2", border: "#6FA8DC" };
-export const NEEDS_REPORT: StatusStyle = { ...NEEDS_REPORT_LIGHT, dashed: false, icon: "photo" };
 
-// A report waiting for the admin's review: amber, with an eye.
-export const IN_REVIEW: StatusStyle = { ...STATUS.watch, icon: "watch" };
-
-export function applyStatusPalette(dark: boolean) {
-  for (const k of Object.keys(STATUS) as Status[]) Object.assign(STATUS[k], dark ? DARK_CHIPS[k] : LIGHT_CHIPS[k]);
-  Object.assign(IN_REVIEW, { tint: STATUS.watch.tint, text: STATUS.watch.text });
-  Object.assign(NEEDS_REPORT, dark ? NEEDS_REPORT_DARK : NEEDS_REPORT_LIGHT);
+function looks(dark: boolean) {
+  const states = (dark ? Object.fromEntries(Object.entries(LIGHT).map(([k, v]) => [k, { ...v, ...DARK_CHIPS[k as Status] }])) : LIGHT) as Record<Status, StatusStyle>;
+  return {
+    STATUS: states,
+    NEEDS_REPORT: { ...(dark ? NEEDS_REPORT_DARK : NEEDS_REPORT_LIGHT), dashed: false, icon: "photo" } as StatusStyle,
+    IN_REVIEW: { ...states.watch, icon: "watch" } as StatusStyle, // a report waiting for the admin's review: amber, with an eye
+  };
 }
+export type Looks = ReturnType<typeof looks>;
+/** The states' colours by day and by night. A component reads its own with useLooks() (src/lib/settings.tsx). */
+export const LOOKS = { light: looks(false), dark: looks(true) };
+/** What is the same by day and by night: the colour on the map, the border and the sign. */
+export const STATUS: Record<Status, Omit<StatusStyle, "tint" | "text">> = LIGHT;
 
 /** A state's colours on paper: always the light ones. */
-export const printColours = (s: Status) => LIGHT_CHIPS[s];
+export const printColours = (s: Status) => ({ tint: LIGHT[s].tint, text: LIGHT[s].text });
 
 // Worst first: used to sort fields so problems come to the top.
 export const SEVERITY: Record<Status, number> = {

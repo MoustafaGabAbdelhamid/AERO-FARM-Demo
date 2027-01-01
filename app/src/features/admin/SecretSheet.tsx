@@ -9,11 +9,13 @@ import { AppText } from "@/components/AppText";
 import { Button, ButtonRow, IconButton } from "@/components/Button";
 import { Lead } from "@/components/List";
 import { Sheet } from "@/components/Popup";
-import { colors, fonts, radius, space } from "@/constants/theme";
+import { fonts, radius, space } from "@/constants/theme";
+import { useColors } from "@/lib/settings";
 
 export type SecretLine = { label: string; value: string };
 
 export function SecretLines({ lines }: { lines: SecretLine[] }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const [copied, setCopied] = useState<string | null>(null);
   return (

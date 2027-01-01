@@ -27,6 +27,8 @@ export type PictureJob = {
 };
 /** What needs the admin's care: a farm without its pictures, a missing backup. */
 export type Warnings = { farmsWithoutPictures: { id: string; name: string }[]; backup: { missing: boolean; last: string | null } };
+/** The people the admin manages, on the dashboard and on the People page: switched on, and no admin. */
+export const managedPeople = (everyone: Person[]) => everyone.filter((p) => p.role !== "admin" && p.isActive);
 export type ArchiveInfo = { people: number; reports: number; openRequests: number; archivedAt: string | null; nameTaken: boolean };
 export type CropResult = "now" | "next";
 export type CropChange = { id: string; from: number | null; to: number | null; madeAt: string; madeBy: string | null; canUndo: boolean };
@@ -82,6 +84,8 @@ export const adminRepo = {
 
   assignments: async (profileId: string): Promise<Assignment[]> =>
     (await api.get<{ access: { id: string; farm: string; parcel: string | null }[] }>(`/access?person=${profileId}`)).access.map((a) => ({ id: a.id, farmId: a.farm, parcelId: a.parcel })),
+  /** Every access there is: who follows which farm or parcel. */
+  everyAccess: async () => (await api.get<{ access: { person: string; farm: string; parcel: string | null }[] }>("/access")).access,
   /** How much each person can see: whole farms and single parcels. Who isn't in it sees nothing. */
   allAccess: async (): Promise<Map<string, { farms: number; parcels: number }>> => {
     const { access } = await api.get<{ access: { person: string; parcel: string | null }[] }>("/access");
@@ -111,6 +115,11 @@ export const adminRepo = {
     return { deviceId: made.id, deviceKey: made.key };
   },
   newSensorKey: async (deviceId: string) => (await api.post<{ key: string }>(`/admin/sensors/${deviceId}/key`)).key,
+  /** Who else could take an open request. */
+  otherInspectors: async (request: string) =>
+    (await api.get<{ inspectors: { id: string; fullName: string; nameEn: string | null; open: number }[] }>(`/admin/requests/${request}/inspectors`)).inspectors.map(({ nameEn, fullName, ...p }) => ({ ...p, name: both(fullName, nameEn) })),
+  /** The same visit for another inspector. id: the new request; null: that square was already asked from them. */
+  moveRequest: (request: string, inspector: string) => api.post<{ id: string | null }>(`/admin/requests/${request}/inspector`, { inspector }),
   setSensorActive: (deviceId: string, isActive: boolean) => api.patch(`/admin/sensors/${deviceId}`, { active: isActive }),
   renameSensor: (deviceId: string, name: string, english: string) => api.patch(`/admin/sensors/${deviceId}`, { name: name.trim(), nameEn: ownEnglish(name, english) }),
 

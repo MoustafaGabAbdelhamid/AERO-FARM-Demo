@@ -1,21 +1,23 @@
 // The browser's map of a farm: satellite pictures, and its parcels in their colours with their names.
 import { useMemo } from "react";
-import { Pressable, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { Pressable } from "react-native";
 
 import { TileMap } from "@/components/TileMap";
 import { STATUS } from "@/constants/labels";
 import { mapStyle } from "@/constants/theme";
 import { useFarmPicture } from "@/features/fields/useFarmPicture";
 import type { LatLng } from "@/lib/geo";
-import { centerOf, paintOf, type FarmMapProps } from "./farmMapShared";
-import { labelLayout } from "./labelLayout";
-import { CountBadge, ParcelLabel } from "./ParcelLabel";
+import { paintOf, type FarmMapProps } from "./farmMapShared";
+import { labelLayout, seenOf } from "./labelLayout";
+import { ParcelLabel } from "./ParcelLabel";
 
-export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0, endInset = 0, marks = [], selected, farmId }: FarmMapProps) {
+export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0, endInset = 0, marks = [], squares = [], selected, farmId }: FarmMapProps) {
   // The frame follows the borders, not every new list with the same parcels in it.
   const borders = JSON.stringify(parcels.map((p) => p.boundary));
   const points = useMemo(() => (JSON.parse(borders) as LatLng[][]).flat(), [borders]);
   const picture = useFarmPicture(farmId);
+  const rtl = useTranslation().i18n.language === "ar";
   return (
     <TileMap picture={picture} points={points} bottomInset={bottomInset} endInset={endInset}>
       {(at, size) => {
@@ -24,7 +26,7 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset
             .map(at)
             .map(({ x, y }) => `${x},${y}`)
             .join(" ");
-        const labels = showLabels ? labelLayout(parcels, at) : {};
+        const labels = showLabels ? labelLayout(parcels, at, seenOf(size.w, size.h, bottomInset, endInset, rtl)) : {};
         return (
           <>
             <svg width={size.w} height={size.h} style={{ position: "absolute", top: 0, left: 0 }}>
@@ -40,14 +42,18 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset
                     data-testid={`shape-${p.id}`}
                     points={toPoints(p.boundary)}
                     fill={paint.solid}
-                    fillOpacity={paint.opacity}
+                    fillOpacity={squares.length ? 0 : paint.opacity} // the squares carry the colour
                     stroke={mapStyle.line}
-                    strokeWidth={p.id === selected ? 5 : 2.5}
+                    strokeWidth={p.id === selected || p.strong ? 5 : 2.5}
                     onClick={canTap ? () => onPressParcel?.(p.id) : undefined}
                     style={{ cursor: canTap ? "pointer" : undefined }}
                   />
                 );
               })}
+              {/* One path for each state: far quicker to draw than hundreds of squares. */}
+              {[...new Set(squares.map((s) => s.status))].map((status) => (
+                <path key={status} d={squares.filter((s) => s.status === status).map((s) => `M${toPoints(s.corners)}Z`).join("")} fill={STATUS[status].solid} fillOpacity={status === "noData" ? mapStyle.noDataFillOpacity : mapStyle.fillOpacity} stroke={mapStyle.gridLine} strokeWidth={0.6} pointerEvents="none" />
+              ))}
               {marks.map((m) => (
                 <polygon key={`mark-${m.key}`} data-testid={`square-${m.key}`} points={toPoints(m.corners)} fill={m.color} stroke={mapStyle.line} strokeWidth={2} pointerEvents="none" />
               ))}
@@ -62,21 +68,10 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset
                   onPress={() => onPressParcel?.(p.id)}
                   style={{ position: "absolute", left: label.x, top: label.y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }] }}
                 >
-                  <ParcelLabel parcel={p} mode={label.mode} size={label.size} />
+                  <ParcelLabel parcel={label.short ? { ...p, sub: undefined } : p} />
                 </Pressable>
               );
             })}
-            {parcels.map((p) =>
-              p.badge ? (
-                <View
-                  key={`badge-${p.id}`}
-                  pointerEvents="none"
-                  style={{ position: "absolute", left: at(centerOf(p.boundary)).x, top: at(centerOf(p.boundary)).y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }] }}
-                >
-                  <CountBadge count={p.badge} />
-                </View>
-              ) : null,
-            )}
           </>
         );
       }}

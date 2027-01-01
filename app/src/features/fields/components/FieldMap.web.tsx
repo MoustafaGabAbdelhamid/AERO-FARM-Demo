@@ -47,9 +47,16 @@ export function FieldMap({ field, squares, selected, onSelect, bottomInset, endI
             ))}
             <polygon points={toPoints(field.boundary)} fill="none" stroke={mapStyle.outerOutline} strokeWidth={5} pointerEvents="none" />
             <polygon points={toPoints(field.boundary)} fill="none" stroke={mapStyle.line} strokeWidth={2.5} pointerEvents="none" />
-            {marks.map((m) => (
-              <polygon key={`mark-${m.key}`} points={toPoints(m.corners)} fill={m.color} fillOpacity={0.8} stroke={mapStyle.line} strokeWidth={3} pointerEvents="none" />
-            ))}
+            {marks.map((m) =>
+              m.ring ? (
+                <g key={`mark-${m.key}`} data-testid={`ring-${m.key}`} fill="none" pointerEvents="none">
+                  <polygon points={toPoints(m.corners)} stroke={mapStyle.tagSolid} strokeWidth={7} />
+                  <polygon points={toPoints(m.corners)} stroke={mapStyle.line} strokeWidth={3.5} />
+                </g>
+              ) : (
+                <polygon key={`mark-${m.key}`} points={toPoints(m.corners)} fill={m.color} fillOpacity={0.8} stroke={mapStyle.line} strokeWidth={3} pointerEvents="none" />
+              ),
+            )}
             {selected ? (
               <>
                 <polygon points={toPoints(selected.corners)} fill="none" stroke={mapStyle.tagSolid} strokeWidth={7} pointerEvents="none" />

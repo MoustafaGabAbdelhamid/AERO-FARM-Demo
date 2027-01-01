@@ -16,11 +16,12 @@ import { Lead, List, ListRow } from "@/components/List";
 import { LoadingScreen } from "@/components/Motion";
 import { showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { useCrops } from "@/features/inspector/hooks";
 import { errorCode } from "@/features/inspector/inspectionsRepo";
 import { guessEnglish, shown } from "@/lib/names";
 import { adminRepo, type ParcelRow } from "./adminRepo";
+import { useColors } from "@/lib/settings";
 
 export function ParcelScreen({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -35,6 +36,7 @@ export function ParcelScreen({ id }: { id: string }) {
 }
 
 function ParcelForm({ parcel, farmName }: { parcel: ParcelRow; farmName: string }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();

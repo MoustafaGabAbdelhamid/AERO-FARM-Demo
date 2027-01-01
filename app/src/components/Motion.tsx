@@ -7,7 +7,8 @@ import type { ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { useReducedMotion } from "react-native-reanimated";
 
-import { colors, radius, space } from "@/constants/theme";
+import { radius, space } from "@/constants/theme";
+import { useColors } from "@/lib/settings";
 
 const STEP_MS = 40;
 const MOVING = 8; // only the first ones move: the rest are below the screen, and a long list stays light
@@ -33,6 +34,7 @@ export function Appear({ index = 0, children }: { index?: number; children: Reac
 }
 
 export function Skeleton({ height, style }: { height: number; style?: StyleProp<ViewStyle> }) {
+  const colors = useColors();
   const still = useReducedMotion();
   return (
     <Animated.View
@@ -54,6 +56,7 @@ export function Skeleton({ height, style }: { height: number; style?: StyleProp<
 }
 
 export function LoadingScreen({ map = false }: { map?: boolean }) {
+  const colors = useColors();
   return (
     <View accessibilityState={{ busy: true }} style={{ flex: 1, backgroundColor: colors.page, padding: space.lg, gap: space.md }}>
       <Skeleton height={map ? 300 : 90} />

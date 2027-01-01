@@ -7,21 +7,21 @@ import { AppText } from "@/components/AppText";
 import { Button, ButtonRow, IconButton } from "@/components/Button";
 import { TextField } from "@/components/Form";
 import { Card, Lead, List, ListRow } from "@/components/List";
-import { askFirst, Sheet, showToast } from "@/components/Popup";
+import { Sheet, showToast } from "@/components/Popup";
 import { PushSheet } from "@/components/PushAsk";
 import { RolePage } from "@/components/RolePage";
 import { LanguageChoice, LookChoice } from "@/components/SettingsChoices";
-import { colors } from "@/constants/theme";
+
 import { useAuth } from "@/features/auth/authStore";
 import { PasswordForm } from "@/features/auth/PasswordForm";
-import { useDrafts } from "@/features/inspector/drafts";
+import { useConfirmSignOut } from "@/features/auth/useConfirmSignOut";
 import { ApiError, isOffline } from "@/lib/api";
 import { dayAndTime } from "@/lib/dates";
-import { shown } from "@/lib/names";
 import { pushState } from "@/lib/push";
 import { OFFLINE } from "@/lib/offline/mode";
 import { lastContact } from "@/lib/offline/online";
 import { useOutbox } from "@/lib/offline/outbox";
+import { useColors } from "@/lib/settings";
 
 function PhoneSheet({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
@@ -43,7 +43,7 @@ function PhoneSheet({ onClose }: { onClose: () => void }) {
   };
   return (
     <Sheet visible title={t("admin.person.phoneNumber")} onClose={onClose}>
-      <TextField label={t("account.yourPhone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" maxLength={20} error={error} style={{ direction: "ltr", textAlign: "left", writingDirection: "ltr" }} />
+      <TextField label={t("account.yourPhone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" maxLength={20} error={error} ltr />
       {profile?.role === "farm_owner" ? <AppText variant="secondary">{t("account.whoSeesPhone")}</AppText> : null}
       <AppText variant="caption">{t("account.onlyAdmin")}</AppText>
       <ButtonRow>
@@ -57,23 +57,15 @@ function PhoneSheet({ onClose }: { onClose: () => void }) {
 }
 
 export default function AccountScreen() {
+  const colors = useColors();
   const { t, i18n } = useTranslation();
-  const { profile, signOut, changeMe } = useAuth();
+  const { profile, changeMe } = useAuth();
+  const confirmSignOut = useConfirmSignOut();
   const [sheet, setSheet] = useState<"phone" | "password" | "push" | null>(null);
   const [messages, setMessages] = useState<"on" | "off" | "ask" | "never" | null>(null);
   useEffect(() => void pushState().then(setMessages), [sheet]);
   const router = useRouter();
-
-  // Ask first: a wrong tap shouldn't log out someone who may not remember the password.
   const waiting = useOutbox().filter((c) => c.state !== "kept").length;
-  const half = useDrafts();
-  const confirmSignOut = () => {
-    if (waiting > 0)
-      return askFirst({ icon: "send", tone: "warning", title: t("account.cantLeave"), body: t("account.cantLeaveBody", { count: waiting }), yes: t("queue.see"), no: t("account.stay"), onYes: () => router.push("/waiting") });
-    if (half.length > 0)
-      return askFirst({ icon: "camera", tone: "danger", title: t("account.draftTitle", { count: half.length }), body: t("account.draftBody", { names: half.map((d) => shown(d.parcel)).join(", ") }), yes: t("account.draftLeave"), no: t("account.draftStay"), onYes: () => void signOut() });
-    askFirst({ icon: "logOut", tone: "warning", title: t("account.signOutTitle"), body: t("account.signOutConfirm"), yes: t("account.signOut"), onYes: () => void signOut() });
-  };
 
   return (
     <RolePage

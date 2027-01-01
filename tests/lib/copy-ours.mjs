@@ -11,7 +11,8 @@ const IMAGE = "postgis/postgis:17-3.5";
 const PORTS = { database: 5545, backend: 8790 };
 const FILES = join(tmpdir(), "aerofarm-tests-files");
 export const LOG = join(tmpdir(), "aerofarm-tests-backend.log");
-const SERVER = fileURLToPath(new URL("../../server/", import.meta.url));
+// BACKEND_TO_TEST: another backend than the one beside these tests (see old-app.mjs).
+const SERVER = process.env.BACKEND_TO_TEST ?? fileURLToPath(new URL("../../server/", import.meta.url));
 
 const docker = (...args) => {
   const r = spawnSync("docker", args, { encoding: "utf8" });

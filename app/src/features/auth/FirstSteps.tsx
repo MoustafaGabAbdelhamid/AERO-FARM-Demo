@@ -11,11 +11,13 @@ import { FormScroll } from "@/components/FormScroll";
 import type { IconName } from "@/components/Icon";
 import { Lead } from "@/components/List";
 import { LanguageChoice } from "@/components/SettingsChoices";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { useAuth, type Role } from "./authStore";
 import { PasswordForm } from "./PasswordForm";
+import { useColors } from "@/lib/settings";
 
 export function ChooseFirstPassword() {
+  const colors = useColors();
   const { t } = useTranslation();
   const { signOut, changeMe } = useAuth();
   const insets = useSafeAreaInsets();
@@ -48,6 +50,7 @@ const POINTS: Record<Role, [IconName, IconName, IconName]> = {
 };
 
 export function Welcome({ role, onSkip }: { role: Role; onSkip: () => void }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const { changeMe } = useAuth();
   const insets = useSafeAreaInsets();

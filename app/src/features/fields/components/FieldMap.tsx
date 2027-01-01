@@ -1,6 +1,6 @@
 // Satellite map of one field, with every 10 m square coloured by its status.
 // The map stays on the field: dragging or zooming away slides it back.
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { StyleSheet } from "react-native";
 import { Path } from "react-native-svg";
 import MapView, { Polygon, type MapPressEvent } from "react-native-maps";
@@ -66,9 +66,16 @@ function OwnFieldMap({ field, squares, selected, onSelect, bottomInset, frameOn,
           ))}
           <Path d={line(field.boundary, at)} fill="none" stroke={mapStyle.outerOutline} strokeWidth={5} />
           <Path d={line(field.boundary, at)} fill="none" stroke={mapStyle.line} strokeWidth={2.5} />
-          {marks.map((m) => (
-            <Path key={m.key} d={line(m.corners, at)} fill={m.color} fillOpacity={0.8} stroke={mapStyle.line} strokeWidth={3} />
-          ))}
+          {marks.map((m) =>
+            m.ring ? (
+              <Fragment key={m.key}>
+                <Path d={line(m.corners, at)} fill="none" stroke={mapStyle.tagSolid} strokeWidth={7} />
+                <Path d={line(m.corners, at)} fill="none" stroke={mapStyle.line} strokeWidth={3.5} />
+              </Fragment>
+            ) : (
+              <Path key={m.key} d={line(m.corners, at)} fill={m.color} fillOpacity={0.8} stroke={mapStyle.line} strokeWidth={3} />
+            ),
+          )}
           {selected ? <Path d={line(selected.corners, at)} fill="none" stroke={mapStyle.line} strokeWidth={4} /> : null}
         </>
       )}
@@ -133,9 +140,16 @@ function GoogleOrAppleMap({ field, squares, selected, onSelect, bottomInset, fra
       />
       <Polygon coordinates={field.boundary} fillColor="transparent" strokeColor={mapStyle.line} strokeWidth={2.5} zIndex={3} />
 
-      {marks.map((m) => (
-        <Polygon key={`mark-${m.key}-${m.color}`} coordinates={m.corners} fillColor={withAlpha(m.color, 0.8)} strokeColor={mapStyle.line} strokeWidth={3} zIndex={9} />
-      ))}
+      {marks.map((m) =>
+        m.ring ? (
+          <Fragment key={`mark-${m.key}`}>
+            <Polygon coordinates={m.corners} fillColor="transparent" strokeColor={mapStyle.tagSolid} strokeWidth={7} zIndex={9} />
+            <Polygon coordinates={m.corners} fillColor="transparent" strokeColor={mapStyle.line} strokeWidth={3.5} zIndex={10} />
+          </Fragment>
+        ) : (
+          <Polygon key={`mark-${m.key}-${m.color}`} coordinates={m.corners} fillColor={withAlpha(m.color, 0.8)} strokeColor={mapStyle.line} strokeWidth={3} zIndex={9} />
+        ),
+      )}
 
       {selected ? (
         <>

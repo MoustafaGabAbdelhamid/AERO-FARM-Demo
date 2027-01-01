@@ -1,21 +1,21 @@
 // Colours and words for a report request's state, borrowed from the condition colours so the
 // app keeps one set: blue needs a report, amber waiting for review, green approved, red redo.
-import { IN_REVIEW, NEEDS_REPORT, STATUS } from "@/constants/labels";
+import type { Looks } from "@/constants/labels";
 import type { RequestStatus } from "./inspectionsRepo";
+import { useLooks } from "@/lib/settings";
 
-export const REQUEST_STYLE: Record<RequestStatus, (typeof STATUS)[keyof typeof STATUS]> = {
-  waiting: NEEDS_REPORT,
-  pending: IN_REVIEW,
-  approved: STATUS.healthy,
-  rejected: STATUS.critical,
-  cancelled: STATUS.noData,
-};
+const requestStyles = ({ STATUS, NEEDS_REPORT, IN_REVIEW }: Looks) =>
+  ({
+    waiting: NEEDS_REPORT,
+    pending: IN_REVIEW,
+    approved: STATUS.healthy,
+    rejected: STATUS.critical,
+    cancelled: STATUS.noData,
+  }) satisfies Record<RequestStatus, unknown>;
+export const useRequestStyle = () => requestStyles(useLooks());
 
 /** Something the inspector still has to do. */
 export const isToDo = (r: { status: RequestStatus }) => r.status === "waiting" || r.status === "rejected";
-
-/** Still in work: it can't be asked a second time. */
-export const isOpen = (r: { status: RequestStatus }) => r.status !== "approved" && r.status !== "cancelled";
 
 type Numbered = { id: string; parcelId: string; squareKey: string | null; requestedAt: string };
 

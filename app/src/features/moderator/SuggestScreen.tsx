@@ -16,15 +16,17 @@ import { LoadingScreen } from "@/components/Motion";
 import { showToast } from "@/components/Popup";
 import { StateLegend } from "@/components/StateLegend";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { SquarePicker } from "@/features/fields/components/SquarePicker";
 import { useField } from "@/features/fields/hooks";
 import type { FieldSquare } from "@/features/fields/types";
 import { suggestionsRepo } from "./suggestionsRepo";
+import { useColors } from "@/lib/settings";
 
 const MOST = 50; // squares in one suggestion
 
 export function SuggestScreen({ id }: { id: string }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -60,7 +62,7 @@ export function SuggestScreen({ id }: { id: string }) {
       {step === "squares" ? (
         <>
           <View style={{ flex: 1, minHeight: 240 }}>
-            <SquarePicker parcel={parcel} picked={picked} asked={[]} onToggle={(sq) => setPicked((list) => (list.some((x) => x.key === sq.key) ? list.filter((x) => x.key !== sq.key) : list.length < MOST ? [...list, sq] : list))} />
+            <SquarePicker parcel={parcel} picked={picked} onToggle={(sq) => setPicked((list) => (list.some((x) => x.key === sq.key) ? list.filter((x) => x.key !== sq.key) : list.length < MOST ? [...list, sq] : list))} />
           </View>
           <View style={{ gap: space.md, padding: space.lg }}>
             <View style={{ gap: 2 }}>

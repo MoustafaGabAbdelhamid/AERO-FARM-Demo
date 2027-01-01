@@ -8,11 +8,13 @@ import { CloudsTag } from "@/components/CloudsTag";
 import { Icon } from "@/components/Icon";
 import { Tag } from "@/components/Label";
 import { STATUS, stateOf } from "@/constants/labels";
-import { colors, radius, space } from "@/constants/theme";
+import { radius, space } from "@/constants/theme";
 import { PictureDate } from "@/features/fields/components/PictureDate";
 import { areaByColour, badParcels, feddan, newestPicture, type Farm } from "../farms";
+import { useColors } from "@/lib/settings";
 
 export function FarmCard({ farm }: { farm: Farm }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   const bad = badParcels(farm.parcels, "today");

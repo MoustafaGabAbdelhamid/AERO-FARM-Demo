@@ -1,5 +1,5 @@
 // Admin: what waits for a check, every request with its state, and what moderators suggest.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,12 +7,11 @@ import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button, ButtonRow } from "@/components/Button";
-import { ChoiceChips, Segments, TextField } from "@/components/Form";
-import { Banner, Tag } from "@/components/Label";
+import { ChoiceChips, Segments } from "@/components/Form";
+import { Tag } from "@/components/Label";
 import { Card, Lead, List, ListRow } from "@/components/List";
 import { Skeleton } from "@/components/Motion";
 import { Thumbnail } from "@/components/Photo";
-import { Sheet, showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
 import { Table } from "@/components/Table";
 import { fonts, space } from "@/constants/theme";
@@ -20,11 +19,12 @@ import { useFields } from "@/features/fields/hooks";
 import { useCrops } from "@/features/inspector/hooks";
 import { inspectionsRepo, REQUEST_STATUSES, type RequestStatus } from "@/features/inspector/inspectionsRepo";
 import { StatusLabel } from "@/features/inspector/StatusLabel";
-import { suggestionsRepo, useSuggestions, type Suggestion } from "@/features/moderator/suggestionsRepo";
+import { useSuggestions, type Suggestion } from "@/features/moderator/suggestionsRepo";
 import { dayAndTime, shortDate } from "@/lib/dates";
 import { shown } from "@/lib/names";
 import { useWide } from "@/lib/useWide";
 import { AdminPage } from "./AdminPage";
+import { DeclineSheet } from "./DeclineSheet";
 import { ReportMarks } from "./ReportMarks";
 import { marksOf, otherCrop, useReports, waitsForAdmin } from "./reports";
 
@@ -61,7 +61,6 @@ export function ReportsScreen() {
       }
       refreshing={list.isRefetching}
       onRefresh={() => void list.refetch()}
-      wideActions={<Button label={t("admin.requests.askFor")} icon="camera" small inline onPress={() => router.push("/admin/ask")} />}
     >
       {wide ? null : <Segments value={part} onChange={(p) => router.setParams({ part: p })} choices={PARTS.map((p) => ({ value: p, label: t(`admin.reports.${p}`) }))} />}
       {list.isPending ? (
@@ -82,10 +81,50 @@ export function ReportsScreen() {
 function ToCheck() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const wide = useWide();
   const reports = (useReports().data ?? []).filter(waitsForAdmin);
   const crops = useCrops().data ?? [];
   const fields = useFields().data ?? [];
   if (reports.length === 0) return <StateMessage icon="report" title={t("admin.photos.emptyTitle")} body={t("admin.photos.empty")} />;
+  const marked = (i: (typeof reports)[number]) => {
+    const different = otherCrop(i, fields.find((f) => f.id === i.parcelId), crops);
+    return different || marksOf(i).length > 0 ? (
+      <>
+        {different ? <Tag tone="danger" icon="different" text={t("admin.photos.different")} /> : null}
+        <ReportMarks report={i} />
+      </>
+    ) : null;
+  };
+  const open = (id: string) => router.push({ pathname: "/admin/report/[id]", params: { id } });
+  if (wide)
+    return (
+      <Table
+        rows={reports}
+        keyOf={(i) => i.id}
+        nameOf={(i) => shown(i.parcelName)}
+        onOpen={(i) => open(i.id)}
+        columns={[
+          {
+            key: "parcel",
+            title: t("table.parcel"),
+            width: 1.6,
+            sort: (i) => shown(i.parcelName),
+            cell: (i) => (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+                <Thumbnail path={i.photoPaths[0]} />
+                <AppText variant="bodyStrong" style={{ flexShrink: 1 }}>
+                  {i.parcelName}
+                </AppText>
+              </View>
+            ),
+          },
+          { key: "farm", title: t("table.farm"), width: 1.2, sort: (i) => shown(i.farmName), cell: (i) => i.farmName },
+          { key: "inspector", title: t("table.inspector"), width: 1, sort: (i) => shown(i.inspectorName ?? ""), cell: (i) => i.inspectorName ?? "" },
+          { key: "made", title: t("table.made"), width: 1, sort: (i) => i.photoDate, cell: (i) => dayAndTime(i.photoDate, i18n.language) },
+          { key: "marks", title: t("table.notice"), width: 1.4, cell: (i) => <View style={{ alignItems: "flex-start", gap: 4 }}>{marked(i)}</View> },
+        ]}
+      />
+    );
   return (
     <List>
       {reports.map((i) => (
@@ -94,15 +133,8 @@ function ToCheck() {
           title={i.parcelName}
           sub={[i.farmName, i.inspectorName, t("admin.requests.photos", { count: i.photoPaths.length }), t("admin.photos.made", { when: dayAndTime(i.photoDate, i18n.language) })].filter(Boolean).join(" · ")}
           lead={<Thumbnail path={i.photoPaths[0]} />}
-          labels={
-            otherCrop(i, fields.find((f) => f.id === i.parcelId), crops) || marksOf(i).length > 0 ? (
-              <>
-                {otherCrop(i, fields.find((f) => f.id === i.parcelId), crops) ? <Tag tone="danger" icon="different" text={t("admin.photos.different")} /> : null}
-                <ReportMarks report={i} />
-              </>
-            ) : null
-          }
-          onPress={() => router.push({ pathname: "/admin/report/[id]", params: { id: i.id } })}
+          labels={marked(i)}
+          onPress={() => open(i.id)}
         />
       ))}
     </List>
@@ -180,27 +212,8 @@ function Requests() {
 function Suggestions({ list }: { list: Suggestion[] }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
-  const queryClient = useQueryClient();
   const [declining, setDeclining] = useState<Suggestion | null>(null);
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   if (list.length === 0) return <StateMessage icon="report" title={t("suggest.noneWaiting")} body={t("suggest.noneWaitingBody")} />;
-
-  const decline = async () => {
-    if (!declining) return;
-    setBusy(true);
-    setFailed(false);
-    try {
-      await suggestionsRepo.decline(declining, reason);
-      await queryClient.invalidateQueries({ queryKey: ["suggestions"] });
-      showToast({ text: t("suggest.declinedToast") });
-      setDeclining(null);
-    } catch {
-      setFailed(true);
-    }
-    setBusy(false);
-  };
   return (
     <>
       {list.map((s) => (
@@ -216,29 +229,12 @@ function Suggestions({ list }: { list: Suggestion[] }) {
             {s.reason}
           </AppText>
           <ButtonRow>
-            <Button
-              label={t("suggest.decline")}
-              kind="secondary"
-              onPress={() => {
-                setReason("");
-                setFailed(false);
-                setDeclining(s);
-              }}
-            />
+            <Button label={t("suggest.decline")} kind="secondary" onPress={() => setDeclining(s)} />
             <Button label={t("suggest.accept")} onPress={() => router.push({ pathname: "/admin/accept/[id]", params: { id: s.id } })} />
           </ButtonRow>
         </Card>
       ))}
-      <Sheet visible={!!declining} title={t("suggest.whyNot")} onClose={() => setDeclining(null)}>
-        <TextField label={t("suggest.whyNotLabel", { name: declining?.madeBy ?? "" })} value={reason} onChangeText={setReason} maxLength={300} multiline />
-        {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
-        <ButtonRow>
-          <Button label={t("suggest.sendDecline")} kind="danger" onPress={() => void decline()} disabled={busy || !reason.trim()} />
-        </ButtonRow>
-        <ButtonRow>
-          <Button label={t("common.goBack")} kind="quiet" onPress={() => setDeclining(null)} />
-        </ButtonRow>
-      </Sheet>
+      <DeclineSheet key={declining?.id ?? ""} suggestion={declining} onClose={() => setDeclining(null)} />
     </>
   );
 }

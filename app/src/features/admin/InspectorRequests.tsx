@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
-import { Button, ButtonRow } from "@/components/Button";
 import { List, ListRow } from "@/components/List";
 import { space } from "@/constants/theme";
 import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
@@ -14,7 +13,7 @@ import { StatusLabel } from "@/features/inspector/StatusLabel";
 
 export const useRequestsOf = (inspectorId: string) => useQuery({ queryKey: ["requests", "of", inspectorId], queryFn: () => inspectionsRepo.requests({ inspectorId }) });
 
-export function InspectorRequests({ inspectorId, canAsk }: { inspectorId: string; canAsk: boolean }) {
+export function InspectorRequests({ inspectorId, hasAccess }: { inspectorId: string; hasAccess: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
   const requests = useRequestsOf(inspectorId).data ?? [];
@@ -25,13 +24,7 @@ export function InspectorRequests({ inspectorId, canAsk }: { inspectorId: string
       <AppText variant="section" accessibilityRole="header">
         {t("admin.requests.title")}
       </AppText>
-      {canAsk ? (
-        <ButtonRow>
-          <Button label={t("admin.requests.askFor")} icon="camera" onPress={() => router.push({ pathname: "/admin/ask", params: { inspector: inspectorId } })} />
-        </ButtonRow>
-      ) : (
-        <AppText variant="secondary">{t("admin.requests.noAccess")}</AppText>
-      )}
+      {hasAccess ? null : <AppText variant="secondary">{t("admin.requests.noAccess")}</AppText>}
       {requests.length === 0 ? (
         <AppText variant="secondary">{t("admin.requests.none")}</AppText>
       ) : (

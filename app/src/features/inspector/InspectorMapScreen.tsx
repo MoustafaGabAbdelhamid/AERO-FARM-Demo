@@ -14,16 +14,20 @@ import { LoadingScreen } from "@/components/Motion";
 import { useOfflineLine } from "@/components/OfflineLine";
 import { PickField } from "@/components/PickField";
 import { StateMessage } from "@/components/StateMessage";
-import { colors, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { useFields } from "@/features/fields/hooks";
-import { useSettings } from "@/lib/settings";
+import { useSettings, useColors } from "@/lib/settings";
 import { FarmMap } from "@/features/moderator/components/FarmMap";
 import { groupFarms } from "@/features/moderator/farms";
 import { useMyRequests } from "./hooks";
 import { StatusLabel } from "./StatusLabel";
-import { byWhatIsFirst, isToDo, REQUEST_STYLE, requestForParcel, squareNumbers } from "./requestStyle";
+import { byWhatIsFirst, isToDo, requestForParcel, squareNumbers, useRequestStyle } from "./requestStyle";
+import { useTapHint } from "@/lib/tapHint";
 
 export function InspectorMapScreen() {
+  const { hint, tapped } = useTapHint("parcel");
+  const requestStyle = useRequestStyle();
+  const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
   const focused = useIsFocused();
@@ -81,15 +85,17 @@ export function InspectorMapScreen() {
             outlineOnly: true, // never the model's result
             tappable: here.some((r) => r.parcelId === p.id),
           }))}
-          marks={here.flatMap((r) => (r.square ? [{ key: r.id, corners: r.square, color: REQUEST_STYLE[r.status].solid }] : []))}
+          marks={here.flatMap((r) => (r.square ? [{ key: r.id, corners: r.square, color: requestStyle[r.status].solid }] : []))}
           onPressParcel={(id) => {
             const r = requestForParcel(here, id);
-            if (r) open(r.id);
+            if (!r) return;
+            tapped();
+            open(r.id);
           }}
           showMe
-          bottomInset={56} // the note
+          bottomInset={20} // under the list below
         />
-        {here.length > 0 ? <MapNote icon="tapHint" text={t("inspect.mapHint")} bottom={20} /> : null}
+        {hint && here.length > 0 ? <MapNote icon="tapHint" text={t("inspect.mapHint")} bottom={20} /> : null}
       </View>
       <View style={{ flex: 1, marginTop: -20, padding: space.lg, gap: space.md, borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: colors.page }}>
         {farms.length > 4 ? <PickField label={t("admin.person.farm")} placeholder={t("admin.person.chooseFarm")} value={farm.id} onChange={setPicked} choices={farms.map((f) => ({ value: f.id, label: f.name }))} /> : farms.length > 1 ? <ChoiceChips value={farm.id} onChange={setPicked} choices={farms.map((f) => ({ value: f.id, label: f.name }))} /> : null}

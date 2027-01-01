@@ -24,13 +24,13 @@ test("an archived farm keeps everything, cancels its open requests, and comes ba
   const { admin } = farm;
   farm.picture(daysAgo(2), "not_healthy");
   const inspector = await farm.person("inspector", null);
-  const [s] = await admin.squares(farm.parcels[0]);
-  await admin.askForReports(inspector.id, [{ parcel: farm.parcels[0], x: s.x, y: s.y, photos: 1 }]);
+  const [s] = await farm.squares(farm.parcels[0]);
+  await farm.visit(inspector.id, farm.parcels[0], [s]);
   assert.deepEqual(await admin.send("GET", `/admin/farms/${farm.id}/archive`), { people: 2, reports: 0, openRequests: 1, archivedAt: null, nameTaken: false });
   await admin.send("POST", `/admin/farms/${farm.id}/archive`, {});
   assert.equal((await admin.requests()).find((r) => r.inspector === inspector.id).state, "cancelled");
   assert.deepEqual([await farm.owners[0].parcels(), await farm.owners[0].alerts(), await inspector.farms()], [[], [], []]);
-  await assert.rejects(admin.askForReports(inspector.id, [{ parcel: farm.parcels[0], x: s.x, y: s.y, photos: 1 }]), /no_access/);
+  await assert.rejects(farm.visit(inspector.id, farm.parcels[0], [s]), /no_access/);
 
   // Its name is free for another farm. Then the old one needs a new name.
   const twin = sql(`insert into public.farms (governorate_id, name) select governorate_id, name from public.farms where id = '${farm.id}' returning id`).trim();
@@ -62,8 +62,7 @@ test("taking an inspector's access away asks what happens to the open requests",
   const { admin } = farm;
   farm.picture(daysAgo(2), "healthy");
   const [first, second] = [await farm.person("inspector", null), await farm.person("inspector", null)];
-  const squares = await admin.squares(farm.parcels[0]);
-  await admin.askForReports(first.id, squares.slice(0, 2).map((s) => ({ parcel: farm.parcels[0], x: s.x, y: s.y, photos: 2 })));
+  await farm.visit(first.id, farm.parcels[0], (await farm.squares(farm.parcels[0])).slice(0, 2), 2);
   const access = (await admin.access()).find((a) => a.person === first.id).id;
   const asked = await admin.send("GET", `/admin/access/${access}/requests`);
   assert.equal(asked.open, 2);
@@ -86,16 +85,17 @@ test("a corrected crop changes the newest result at once, and only that parcel's
   sql(`insert into private.model_inputs (run_id, parcel_id, pixel_x, pixel_y, pixel_coverage_pct, is_pure_s2, is_clear, ndvi, msavi, ndre, ndmi, si_proxy)
        select r.id, x.parcel_id, x.pixel_x, x.pixel_y, 100, true, true, 0.75, 0.7, 0.45, 0.35, 0.05 from public.weekly_runs r, public.parcel_pixels x
        where r.farm_id = '${farm.id}' and r.picture_date = '${daysAgo(2)}' and x.parcel_id in ('${mine}', '${neighbour}')`);
-  const state = async (p) => (await admin.states()).find((s) => s.parcel === p && s.when === "now");
+  const moderator = await farm.person("moderator", null);
+  const state = async (p) => (await moderator.states()).find((s) => s.parcel === p && s.when === "now");
   const before = await state(neighbour);
   assert.deepEqual(await admin.changeCrop(mine, null), { result: "now" });
   assert.equal((await state(mine)).state, "transition");
-  assert.ok((await admin.squares(mine)).every((s) => s.state === "transition"));
+  assert.ok((await moderator.squares(mine)).every((s) => s.state === "transition"));
   assert.deepEqual(await state(neighbour), before);
   const wheat = (await admin.crops()).find((c) => c.name === "Wheat").id;
   assert.deepEqual(await admin.changeCrop(mine, wheat), { result: "now" });
   assert.equal((await state(mine)).state, "healthy");
-  assert.equal((await admin.history(mine)).length, 2);
+  assert.equal((await moderator.history(mine)).length, 2);
   // Without the saved values it counts from the next picture.
   sql(`delete from private.model_inputs where parcel_id = '${mine}'`);
   assert.deepEqual(await admin.changeCrop(mine, null), { result: "next" });
@@ -106,8 +106,8 @@ test("the crop of an approved report can become the parcel's, and be undone whil
   const { admin } = farm;
   farm.picture(daysAgo(2), "healthy");
   const inspector = await farm.person("inspector", null);
-  const [s] = await admin.squares(farm.parcels[0]);
-  await admin.askForReports(inspector.id, [{ parcel: farm.parcels[0], x: s.x, y: s.y, photos: 1 }]);
+  const [s] = await farm.squares(farm.parcels[0]);
+  await farm.visit(inspector.id, farm.parcels[0], [s]);
   const [request] = await inspector.requests();
   const crop = Object.fromEntries((await admin.crops()).map((c) => [c.name, c.id]));
   await inspector.sendReport({ request: request.id, at: request.middle, crop: crop.Onion, secondCrop: crop.Clover, photos: [await inspector.uploadPhoto(request.id, PHOTO)] });

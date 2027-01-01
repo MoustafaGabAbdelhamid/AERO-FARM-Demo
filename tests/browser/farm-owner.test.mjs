@@ -36,7 +36,8 @@ test("an owner with parcels on two farms sees all of them, with the farm's name"
 });
 
 test("“Show me where” opens the parcel, and a tap on a square says what is wrong there", async () => {
-  const { page } = await owner("owner.one");
+  const phone = await owner("owner.one");
+  const { page } = phone;
   await page.getByRole("button", { name: "Show me where" }).click();
   await readable(page, "Low water");
   await readable(page, "Tap a square to see it");
@@ -46,6 +47,11 @@ test("“Show me where” opens the parcel, and a tap on a square says what is w
   assert.equal(await page.getByText("Tap a square to see it").count(), 0);
   await page.getByRole("button", { name: "Close" }).click();
   await readable(page, "Canal parcel");
+
+  // Tapped once: the hint doesn't come back, also when the app is opened again.
+  await phone.go(`/field/${parcel.canal}`);
+  await page.locator('polygon[fill="#9E1B1B"]').first().waitFor();
+  assert.equal(await page.getByText("Tap a square to see it").count(), 0);
 });
 
 test("“I did it” works on the parcel's page too, and can be undone", async () => {

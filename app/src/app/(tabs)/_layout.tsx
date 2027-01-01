@@ -5,15 +5,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
 import { Icon, type IconName } from "@/components/Icon";
-import { colors, fonts } from "@/constants/theme";
+import { TopBar } from "@/components/TopBar";
+import { fonts } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { usePlaces } from "@/features/places";
-import { useSettings } from "@/lib/settings";
+import { useSettings, useColors } from "@/lib/settings";
 import { useWide } from "@/lib/useWide";
 import { shown } from "@/lib/names";
 
 // Each role sees only its own places. The admin has four, so Account is a button at the top of them.
 export default function TabsLayout() {
+  const colors = useColors();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { rtl } = useSettings();
@@ -44,7 +46,8 @@ export default function TabsLayout() {
     <Tabs
       backBehavior="history"
       screenOptions={{
-        headerShown: false,
+        headerShown: wide, // on a computer, one slim bar is on top of every page
+        header: () => <TopBar />,
         animation: "fade",
         // Each tab is its own native container: Arabic lays it out right to left too.
         sceneStyle: { direction: rtl ? "rtl" : "ltr" },
@@ -65,7 +68,11 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={at("/")} />
       <Tabs.Protected guard={isAdmin}>
         <Tabs.Screen name="reports" options={at("/reports")} />
+      </Tabs.Protected>
+      <Tabs.Protected guard={isAdmin || (wide && role === "moderator")}>
         <Tabs.Screen name="farms" options={at("/farms")} />
+      </Tabs.Protected>
+      <Tabs.Protected guard={isAdmin}>
         <Tabs.Screen name="people" options={at("/people")} />
       </Tabs.Protected>
       <Tabs.Protected guard={role === "moderator"}>

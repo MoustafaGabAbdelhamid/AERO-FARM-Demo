@@ -93,7 +93,7 @@ function toField(p: ParcelAnswer): Field {
   };
 }
 
-type SquareAnswer = Partial<Numbers> & {
+export type SquareAnswer = Partial<Numbers> & {
   x: number;
   y: number;
   lat: number;
@@ -107,9 +107,26 @@ type SquareAnswer = Partial<Numbers> & {
   causeWeek1?: string | null;
   causeWeek2?: string | null;
 };
+export function toSquare(r: SquareAnswer): FieldSquare {
+  const status = statusOf(r.now, r.score, r.level);
+  return {
+    key: `${r.x}:${r.y}`,
+    x: r.x,
+    y: r.y,
+    center: { latitude: r.lat, longitude: r.lng },
+    corners: r.square.coordinates[0].slice(0, -1).map(toLatLng),
+    status,
+    byPeriod: { today: status, nextWeek: statusOf(r.week1), inTwoWeeks: statusOf(r.week2) },
+    causes: { today: toCause(r.cause), nextWeek: toCause(r.causeWeek1), inTwoWeeks: toCause(r.causeWeek2) },
+    health: toHealth(r),
+  };
+}
 type WeekAnswer = { run: string | null; week: string; picture: string | null; state: string; cause: string | null; score: number | null };
 
 export const fieldsRepo = {
+  /** A moderator's parcels week by week, and each parcel's clear picture before the current one. */
+  trend: async () =>
+    api.get<{ weeks: { week: string; healthy: number; notHealthy: number; other: number }[]; before: { parcel: string; score: number | null; picture: string }[] }>("/trend"),
   list: async (): Promise<Field[]> => (await api.get<{ parcels: ParcelAnswer[] }>("/parcels")).parcels.map(toField),
 
   async get(id: string): Promise<Field | null> {
@@ -120,20 +137,7 @@ export const fieldsRepo = {
   /** All 10 m squares of the parcel, for the newest published week, or for one past week (runId). */
   async squares(id: string, runId?: string): Promise<FieldSquare[]> {
     const { squares } = await api.get<{ squares: SquareAnswer[] }>(`/parcels/${id}/squares${runId ? `?week=${runId}` : ""}`);
-    return squares.map((r) => {
-      const status = statusOf(r.now, r.score, r.level);
-      return {
-        key: `${r.x}:${r.y}`,
-        x: r.x,
-        y: r.y,
-        center: { latitude: r.lat, longitude: r.lng },
-        corners: r.square.coordinates[0].slice(0, -1).map(toLatLng),
-        status,
-        byPeriod: { today: status, nextWeek: statusOf(r.week1), inTwoWeeks: statusOf(r.week2) },
-        causes: { today: toCause(r.cause), nextWeek: toCause(r.causeWeek1), inTwoWeeks: toCause(r.causeWeek2) },
-        health: toHealth(r),
-      };
-    });
+    return squares.map(toSquare);
   },
 
   /** The parcel's condition for every published week, oldest first. */

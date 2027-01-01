@@ -31,8 +31,7 @@ test("an inspector gets one message for several squares, and one when a report m
   const inspector = await farm.person("inspector", null);
   await inspector.setLanguage("en");
   const token = await phone(inspector);
-  const s = await farm.admin.squares(farm.parcels[0]);
-  await farm.admin.askForReports(inspector.id, s.slice(0, 3).map(({ x, y }) => ({ parcel: farm.parcels[0], x, y, photos: 1 })));
+  await farm.visit(inspector.id, farm.parcels[0], (await farm.squares(farm.parcels[0])).slice(0, 3));
   assert.deepEqual(queued(token).map((m) => m.title), ["New reports: 3"]);
   const [request] = await inspector.requests();
   await inspector.sendReport({ request: request.id, at: request.middle, crop: null, photos: [await inspector.uploadPhoto(request.id, new Uint8Array([255, 216, 255, 224]))] });

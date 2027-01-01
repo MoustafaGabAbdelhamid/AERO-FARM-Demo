@@ -1,5 +1,4 @@
-// The tag on each parcel of the farm map: its name with the sign of its state, or only the sign in a
-// small circle when the name would hide too much of the parcel (see labelLayout.ts).
+// The tag on each parcel of the farm map: the sign of its state and its name (where: see labelLayout.ts).
 import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
@@ -7,45 +6,30 @@ import { Icon } from "@/components/Icon";
 import { STATUS } from "@/constants/labels";
 import { fonts, mapStyle } from "@/constants/theme";
 import type { MapParcel } from "./farmMapShared";
-import type { LabelMode } from "./labelLayout";
+import { TAG_MAX_W } from "./labelLayout";
 import { shown } from "@/lib/names";
 
-export function ParcelLabel({ parcel, mode = "full", size = 22 }: { parcel: MapParcel; mode?: LabelMode; size?: number }) {
+export function ParcelLabel({ parcel }: { parcel: MapParcel }) {
   // An inspector's parcels are painted by their request: no sign, because it would tell the model's result.
-  const sign = parcel.paint || parcel.outlineOnly ? null : { icon: STATUS[parcel.status].icon, color: mapStyle.sign[parcel.status] };
-  if (mode === "icon")
-    return (
-      <View
-        accessible
-        accessibilityLabel={shown(parcel.name)}
-        style={{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center", backgroundColor: mapStyle.tag }}
-      >
-        {sign ? (
-          <Icon name={sign.icon} size={Math.round(size * 0.7)} color={sign.color} />
-        ) : (
-          <View style={{ width: size * 0.4, height: size * 0.4, borderRadius: size * 0.2, backgroundColor: parcel.paint?.solid ?? mapStyle.tagText }} />
-        )}
-      </View>
-    );
+  const sign = parcel.chosen ? { icon: "gotIt" as const, color: mapStyle.tagText } : parcel.paint || parcel.outlineOnly ? null : { icon: STATUS[parcel.status].icon, color: mapStyle.sign[parcel.status] };
+  const line = { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 20, color: mapStyle.tagText, flexShrink: 1 };
   return (
     <View
       accessible
-      accessibilityLabel={shown(parcel.name)}
-      style={{ flexDirection: "row", alignItems: "center", gap: 4, maxWidth: 130, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: mapStyle.tag }}
+      accessibilityLabel={shown(parcel.sub ? `${parcel.name}, ${parcel.sub}` : parcel.name)}
+      style={{ alignItems: "center", maxWidth: TAG_MAX_W, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: parcel.chosen ? mapStyle.chosen : mapStyle.tag }}
     >
-      {sign ? <Icon name={sign.icon} size={14} color={sign.color} /> : null}
-      <AppText style={{ fontFamily: fonts.semibold, fontSize: 13, lineHeight: 20, color: mapStyle.tagText, flexShrink: 1 }} numberOfLines={1} maxFontSizeMultiplier={1}>
-        {parcel.name}
-      </AppText>
-    </View>
-  );
-}
-
-/** A number on a parcel: how many squares are chosen in it. */
-export function CountBadge({ count }: { count: number }) {
-  return (
-    <View style={{ minWidth: 26, height: 26, paddingHorizontal: 6, borderRadius: 13, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: mapStyle.line, backgroundColor: mapStyle.badge }}>
-      <AppText style={{ fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: mapStyle.line }}>{String(count)}</AppText>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" }}>
+        {sign ? <Icon name={sign.icon} size={14} color={sign.color} /> : null}
+        <AppText style={line} numberOfLines={1} maxFontSizeMultiplier={1}>
+          {parcel.name}
+        </AppText>
+      </View>
+      {parcel.sub ? (
+        <AppText style={{ ...line, fontFamily: fonts.regular, fontSize: 12, lineHeight: 16 }} numberOfLines={1} maxFontSizeMultiplier={1}>
+          {parcel.sub}
+        </AppText>
+      ) : null}
     </View>
   );
 }

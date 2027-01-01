@@ -147,7 +147,7 @@ test("the admin is warned about a farm whose pictures failed", async () => {
   sql(`insert into public.sat_jobs (farm_id, state) values ('${farm.hill}', 'failed') on conflict (farm_id) do update set state = 'failed'`);
   const { page } = await person("admin.one");
   await readable(page, "Hill Farm: pictures failed");
-  await onTop(page, page.getByRole("button", { name: "Open the farm" })).first().click();
+  await onTop(page, page.getByRole("button", { name: "See" })).first().click();
   await page.waitForURL(new RegExp(farm.hill));
   sql(`update public.sat_jobs set state = 'done' where farm_id = '${farm.hill}'`);
 });

@@ -9,8 +9,9 @@ import { useTranslation } from "react-i18next";
 import { AccessibilityInfo, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View, type Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { colors, radius, space, touch } from "@/constants/theme";
-import { useSettings } from "@/lib/settings";
+import { radius, space, touch } from "@/constants/theme";
+import { shown } from "@/lib/names";
+import { useSettings, useColors } from "@/lib/settings";
 import { AppText } from "./AppText";
 import { Button, type ButtonKind } from "./Button";
 import { Icon, type IconName } from "./Icon";
@@ -112,6 +113,7 @@ const Wide = ({ children }: { children: ReactNode }) => <View style={{ flexDirec
 
 /** A choice or a short form from the bottom of the page. */
 export function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const colors = useColors();
   return (
     <Window visible={visible} title={title} onClose={onClose} place="bottom">
       <View style={{ alignSelf: "center", width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
@@ -139,6 +141,7 @@ function WindowTitle({ children }: { children: string }) {
 }
 
 function Window({ visible, title, onClose, place, children }: { visible: boolean; title: string; onClose: () => void; place: "middle" | "bottom"; children: ReactNode }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const { rtl } = useSettings();
   const insets = useSafeAreaInsets();
@@ -151,7 +154,7 @@ function Window({ visible, title, onClose, place, children }: { visible: boolean
         <View style={{ flex: 1, justifyContent: bottom ? "flex-end" : "center", padding: bottom ? 0 : space.xl, direction: rtl ? "rtl" : "ltr" }}>
           <View
             role="dialog"
-            aria-label={title}
+            aria-label={shown(title)}
             accessibilityViewIsModal
             style={{
               width: "100%",
@@ -186,6 +189,7 @@ function Window({ visible, title, onClose, place, children }: { visible: boolean
 }
 
 function ToastBar({ toast, onAction }: { toast: Toast; onAction: () => void }) {
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", left: space.lg, right: space.lg, bottom: 84 + insets.bottom, zIndex: 10 }}>

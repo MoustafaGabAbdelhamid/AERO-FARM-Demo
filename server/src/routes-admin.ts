@@ -446,16 +446,51 @@ admin.get("/errors", async (c) =>
 
 // ---- Requests and reports ----------------------------------------------------------------------------------
 
-admin.post("/requests", async (c) => {
-  const b = await bodyOf(c);
-  const [r] = await as(c.var.person, (ask) => ask("select public.admin_request_reports($1, $2::jsonb) as made", [b.id("inspector"), JSON.stringify(b.list("squares", 500))]));
-  await log(owner, c.var.person, "reports_asked", { person: b.id("inspector"), details: { count: r!.made } });
-  return c.json({ made: r!.made }, 201);
-});
+/** A visit starts only from a moderator's suggestion. Older apps, and changes they still hold, get this answer. */
+admin.post("/requests", () => no(403, "not_allowed"));
 /** The inspector sees "Cancelled by the Admin"; the request stays in the list. */
 admin.post("/requests/:id/cancel", async (c) => {
   if ((await together((ask) => cancel(ask, c.var.person, [id(c.req.param("id"))]))) === 0) no(400, "cannot_cancel");
   return c.body(null, 204);
+});
+/** Who else could go: switched on, and able to see the parcel. Only while the request is open. */
+admin.get("/requests/:id/inspectors", async (c) =>
+  c.json({
+    inspectors: await owner(
+      `select pr.id, pr.full_name as "fullName", pr.name_en as "nameEn",
+              (select count(*)::int from public.report_requests o where o.inspector_id = pr.id and o.status in ('waiting', 'rejected')) as open
+       from public.report_requests r join public.profiles pr on pr.role = 'inspector' and pr.is_active and pr.id <> r.inspector_id
+       where r.id = $1 and r.status in ('waiting', 'rejected') and private.person_can_see_parcel(pr.id, r.parcel_id)
+       order by pr.full_name`,
+      [id(c.req.param("id"))],
+    ),
+  }),
+);
+/** The same visit for another inspector, in one step: the old request is cancelled and a new one made. */
+admin.post("/requests/:id/inspector", async (c) => {
+  const request = id(c.req.param("id"));
+  const to = (await bodyOf(c)).id("inspector");
+  const made = await together(async (ask) => {
+    // Locked until this is done, so that two admins make one request.
+    const [r] = await ask(
+      `select r.parcel_id, r.inspector_id, p.farm_id from public.report_requests r join public.parcels p on p.id = r.parcel_id
+       where r.id = $1 and r.status in ('waiting', 'rejected') for update of r`,
+      [request],
+    );
+    if (!r || r.inspector_id === to) return no(400, "cannot_change");
+    const [can] = await ask("select 1 from public.profiles where id = $1 and role = 'inspector' and is_active and private.person_can_see_parcel(id, $2)", [to, r.parcel_id]);
+    if (!can) no(400, "no_access");
+    await cancel(ask, c.var.person, [request]);
+    // A square that is already asked from them isn't asked twice.
+    const [row] = await ask(
+      `insert into public.report_requests (parcel_id, inspector_id, photos_needed, requested_by, pixel_x, pixel_y)
+       select parcel_id, $1, photos_needed, $2, pixel_x, pixel_y from public.report_requests where id = $3 on conflict do nothing returning id`,
+      [to, c.var.person, request],
+    );
+    await log(ask, c.var.person, "requests_moved", { person: to, farm: r.farm_id as string, parcel: r.parcel_id as string, details: { count: 1 } });
+    return (row?.id as string | undefined) ?? null;
+  });
+  return c.json({ id: made });
 });
 /** The number of photos, while nothing has been sent. */
 admin.patch("/requests/:id", async (c) => {
@@ -476,6 +511,12 @@ admin.post("/reports/:id/review", async (c) => {
   return c.body(null, 204);
 });
 
+/** The crop health of a waiting suggestion's parcel: the only health an admin gets. Null once it is answered. */
+admin.get("/suggestions/:id", async (c) => {
+  const [r] = await as(c.var.person, (ask) => ask("select public.suggestion_health($1) as health", [id(c.req.param("id"))]));
+  return c.json({ health: r!.health });
+});
+
 /** Accepting prepares a request: the admin chooses the inspector and the photos. Declining needs a reason. */
 admin.post("/suggestions/:id", async (c) => {
   const b = await bodyOf(c);
@@ -483,17 +524,17 @@ admin.post("/suggestions/:id", async (c) => {
   const accept = b.yes("accept");
   const answer = b.textOrNull("answer", 300)?.trim() || null;
   if (!accept && !answer) no(400, "reason_needed");
-  const made = await as(c.var.person, async (ask) => {
-    if (!accept) return 0;
-    const [s] = await ask("select parcel_id, squares from public.suggestions where id = $1 and state = 'waiting'", [suggestion]);
-    if (!s) no(409, "already_answered");
-    const squares = (s.squares as { x: number; y: number }[]).map((q) => ({ parcel: s.parcel_id, ...q, photos: b.number("photos") }));
-    const [r] = await ask("select public.admin_request_reports($1, $2::jsonb) as made", [b.id("inspector"), JSON.stringify(squares)]);
-    return r!.made as number;
-  });
-  const [done] = await owner("update public.suggestions set state = $2, answer = $3, answered_by = $4, answered_at = now() where id = $1 and state = 'waiting' returning parcel_id, made_by", [suggestion, accept ? "accepted" : "declined", answer, c.var.person]);
-  if (!done) no(409, "already_answered");
-  await log(owner, c.var.person, accept ? "suggestion_accepted" : "suggestion_declined", { parcel: done.parcel_id, person: done.made_by });
+  let made = 0;
+  if (accept) {
+    const [r] = await as(c.var.person, (ask) => ask("select public.admin_accept_suggestion($1, $2, $3, $4) as made", [suggestion, b.id("inspector"), b.number("photos"), answer]));
+    if (r!.made === null) no(409, "already_answered");
+    made = r!.made;
+  } else {
+    const [declined] = await owner("update public.suggestions set state = 'declined', answer = $2, answered_by = $3, answered_at = now() where id = $1 and state = 'waiting' returning id", [suggestion, answer, c.var.person]);
+    if (!declined) no(409, "already_answered");
+  }
+  const [done] = await owner("select parcel_id, made_by from public.suggestions where id = $1", [suggestion]);
+  await log(owner, c.var.person, accept ? "suggestion_accepted" : "suggestion_declined", { parcel: done!.parcel_id, person: done!.made_by });
   return c.json({ made });
 });
 

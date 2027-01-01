@@ -43,9 +43,13 @@ test("a visitor chooses the language before logging in", async () => {
   const phone = await app.phone();
   await phone.go("/login");
   await readable(phone.page, "See how your land is doing");
-  await phone.page.getByRole("radio", { name: "العربية" }).click();
+  await phone.page.getByRole("button", { name: "العربية" }).click(); // only the other language is offered
   await readable(phone.page, "اعرف حالة أرضك");
   await readable(phone.page, /اسأل الشخص الذي أعطاك اسم المستخدم/);
+  // The eye of the password box stays on the right.
+  const [box, eye] = [await phone.page.locator("input").nth(1).boundingBox(), await phone.page.getByRole("button", { name: "إظهار كلمة المرور" }).boundingBox()];
+  assert.ok(eye.x > box.x + box.width / 2, `${eye.x} ${box.x}`);
+  await phone.page.getByRole("button", { name: "English" }).waitFor();
 });
 
 test("the login button says what is missing", async () => {

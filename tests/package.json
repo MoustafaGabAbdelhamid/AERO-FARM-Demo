@@ -6,6 +6,7 @@
     "test": "node run.mjs",
     "test:server": "node run.mjs server",
     "test:browser": "node run.mjs browser",
+    "test:old-app": "node old-app.mjs",
     "test:rescue": "node --test rescue.test.mjs",
     "up": "node run.mjs --up",
     "down": "node run.mjs --down",

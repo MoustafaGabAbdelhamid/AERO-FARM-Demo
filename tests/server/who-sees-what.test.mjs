@@ -26,12 +26,12 @@ for (const [username, sees] of Object.entries(SEES))
     const known = (list) => (username === "admin.one" ? list.filter((n) => !/^[0-9a-f]{8}-/.test(n)) : list);
     assert.deepEqual(known(names(await me.farms())), [...sees.farms].sort());
     assert.deepEqual(known(names(await me.parcels())), [...sees.parcels].sort());
-    const results = username === "admin.one" || /^(moderator|owner)/.test(username);
+    const results = /^(moderator|owner)/.test(username); // the admin doesn't see crop health
     const withResults = results ? sees.parcels.filter((p) => GREEN.includes(p)).sort() : []; // nothing of the model for inspectors
     const states = (await me.states()).filter((s) => names([s], "parcel").every((n) => GREEN.includes(n)));
     assert.deepEqual(names(states, "parcel"), withResults);
     assert.deepEqual([...new Set(states.map((s) => s.when))].sort(), withResults.length === 0 ? [] : username.startsWith("owner") ? ["now"] : ["in 2 weeks", "next week", "now"]);
-    const history = username === "admin.one" || username.startsWith("moderator");
+    const history = username.startsWith("moderator");
     for (const p of ["canal", "south"]) {
       const squares = await me.squares(parcel[p]);
       assert.equal(squares.length > 0, withResults.includes(p), `squares of ${p}`);

@@ -14,9 +14,10 @@ import { View } from "react-native";
 import { AppText } from "@/components/AppText";
 import { Card } from "@/components/List";
 import { Icon, type IconName } from "@/components/Icon";
-import { STATUS, type Status } from "@/constants/labels";
-import { colors, space } from "@/constants/theme";
+import { type Status } from "@/constants/labels";
+import { space } from "@/constants/theme";
 import { minutesSince, SENSOR_QUIET_MINUTES, useParcelSensors, type Reading } from "./sensorsRepo";
+import { useColors, useLooks } from "@/lib/settings";
 
 export const LIMITS = {
   soilDry: 15, // soil moisture % below this: dry
@@ -64,6 +65,7 @@ function levels(r: Reading): { measure: Measure; level: Level; value: string; ic
 
 /** Farm owner: only what needs doing, from a fresh reading. */
 export function OwnerSensorTips({ parcelId }: { parcelId: string }) {
+  const { STATUS: chips } = useLooks();
   const { t } = useTranslation();
   const r = useNewestReading(parcelId);
   if (!r || minutesSince(r.measuredAt) > SENSOR_QUIET_MINUTES * 4) return null; // old readings could mislead
@@ -75,7 +77,7 @@ export function OwnerSensorTips({ parcelId }: { parcelId: string }) {
         {t("sensors.ownerTitle")}
       </AppText>
       {problems.map((p) => {
-        const s = STATUS[p.level.status];
+        const s = chips[p.level.status];
         return (
           <View key={p.measure} style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <Icon name={p.icon} size={26} color={s.text} />
@@ -91,6 +93,8 @@ export function OwnerSensorTips({ parcelId }: { parcelId: string }) {
 
 /** Moderator: each measure as a word and its value. */
 export function SensorDetails({ parcelId }: { parcelId: string }) {
+  const { STATUS: chips } = useLooks();
+  const colors = useColors();
   const { t } = useTranslation();
   const { data: sensors } = useParcelSensors(parcelId);
   const active = (sensors ?? []).filter((s) => s.isActive);
@@ -108,7 +112,7 @@ export function SensorDetails({ parcelId }: { parcelId: string }) {
       </View>
       {r
         ? levels(r).map((l) => {
-            const s = STATUS[l.level.status];
+            const s = chips[l.level.status];
             return (
               <View key={l.measure} style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
                 <Icon name={l.icon} size={22} color={s.text} />

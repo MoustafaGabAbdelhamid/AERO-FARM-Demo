@@ -43,6 +43,8 @@ test("a new owner chooses a password, reads one page once, and the language foll
   await first.go("/account");
   await page.getByRole("radio", { name: "العربية" }).click();
   await page.getByText("بياناتك").first().waitFor();
+  const at = async (name) => (await page.getByRole("radio", { name }).boundingBox()).x;
+  assert.ok((await at("English")) < (await at("العربية")), "English stays left, Arabic right");
   await page.waitForTimeout(500);
 
   // Another phone, in English: it turns Arabic by itself, and the welcome page doesn't come again.

@@ -1,4 +1,4 @@
-// The parcels of a farm as a file for Excel: what this person sees, without phone numbers.
+// Parcels as a file for Excel: what this person sees, without phone numbers.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,7 +8,8 @@ import { stateOf } from "@/constants/labels";
 import { PERIODS } from "@/features/fields/types";
 import { arabicOf, englishOf } from "@/lib/names";
 import { saveFile } from "@/lib/saveFile";
-import { feddan, type Farm } from "./farms";
+import type { Field } from "@/features/fields/types";
+import { feddan } from "./farms";
 
 const cell = (v: string | number) => {
   const text = String(v);
@@ -17,10 +18,11 @@ const cell = (v: string | number) => {
   return `"${safe.replace(/"/g, '""')}"`;
 };
 
-export function farmTable(farm: Farm, t: (key: string, args?: object) => string, name: (s: string) => string): string {
-  const head = [t("table.parcel"), t("table.crop"), t("export.feddan"), ...PERIODS.map((p) => t(`moderator.period.${p}`)), t("table.score"), t("export.reason"), t("export.picture")];
-  const rows = farm.parcels.map((f) => [
+export function parcelTable(parcels: Field[], t: (key: string, args?: object) => string, name: (s: string) => string, withFarm = false): string {
+  const head = [t("table.parcel"), ...(withFarm ? [t("export.farm")] : []), t("table.crop"), t("export.feddan"), ...PERIODS.map((p) => t(`moderator.period.${p}`)), t("table.score"), t("export.reason"), t("export.picture")];
+  const rows = parcels.map((f) => [
     name(f.name),
+    ...(withFarm ? [name(f.farmName)] : []),
     t(`crop.${f.crop}`),
     feddan(f.areaHa),
     ...PERIODS.map((p) => t(`state.${stateOf(f.status[p])}`)),
@@ -32,14 +34,15 @@ export function farmTable(farm: Farm, t: (key: string, args?: object) => string,
   return `\uFEFF${[head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n")}\r\n`;
 }
 
-export function ExportButton({ farm }: { farm: Farm }) {
+/** `file`: the file's name without its ending. With more than one farm, each row says which. */
+export function ExportButton({ file, parcels, withFarm }: { file: string; parcels: Field[]; withFarm?: boolean }) {
   const { t, i18n } = useTranslation();
   const [busy, setBusy] = useState(false);
   const name = (s: string) => (i18n.language === "ar" ? arabicOf(s) : englishOf(s));
   const save = async () => {
     setBusy(true);
     try {
-      await saveFile(`${englishOf(farm.name).replace(/[^A-Za-z0-9]+/g, "-") || "farm"}.csv`, farmTable(farm, t as never, name), "text/csv");
+      await saveFile(`${englishOf(file).replace(/[^A-Za-z0-9]+/g, "-") || "farm"}.csv`, parcelTable(parcels, t as never, name, withFarm), "text/csv");
     } catch {
       tell({ tone: "danger", icon: "critical", title: t("admin.person.failed") });
     }

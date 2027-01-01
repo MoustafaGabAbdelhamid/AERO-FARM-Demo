@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
 import { build, onTop, open, readable } from "../lib/app.mjs";
+import { farmOfItsOwn } from "../lib/farm-of-its-own.mjs";
 import { farm, parcel } from "../lib/names.mjs";
 import { login, Refused } from "../lib/server.mjs";
 
 const unique = () => Math.random().toString(36).slice(2, 8);
+
 let app;
 before(async () => {
   if (!process.env.APP_IS_BUILT) build();
@@ -123,15 +125,12 @@ test("a new person: the login is shown once with Copy buttons, then they get par
   await press(page, "Give parcels");
   await readable(page, "No parcels yet.");
   await press(page, "Give parcels");
-  const sheet = page.getByRole("dialog", { name: "Give parcels" });
-  await sheet.getByRole("button", { name: /^Farm:/ }).click();
+  await press(page, /^Farm:/);
   await page.getByRole("radio", { name: "Green Farm" }).click();
-  assert.equal(await sheet.getByRole("switch").count(), 0); // an owner never gets a whole farm
-  await sheet.getByRole("checkbox", { name: "Long parcel" }).click();
-  await sheet.getByRole("button", { name: "Give 1 parcel" }).click();
-  await sheet.getByRole("button", { name: "Give it to both" }).click(); // it has an owner already
-  await sheet.waitFor({ state: "hidden" });
-  await readable(page, "Long parcel");
+  await page.getByRole("checkbox", { name: "Long parcel" }).click();
+  await press(page, "Give it to both"); // it has an owner already
+  await page.waitForURL(/\/admin\/person\//);
+  await onTop(page, page.getByText("Long parcel")).waitFor();
   assert.equal((await me.parcels()).length, 1);
 
   // A new password appears in a window on top of this page. A tap beside it doesn't lose it.
@@ -196,4 +195,72 @@ test("a farm's page says who can see it, marks parcels without an owner, and giv
   const chunks = [];
   for await (const c of await (await download).createReadStream()) chunks.push(c);
   assert.equal(Buffer.concat(chunks).toString("utf8"), kml);
+});
+
+test("the people card says how many of each role, and the People page has the same total", async () => {
+  const people = await (await login("admin.one")).people();
+  const managed = people.filter((p) => p.role !== "admin" && p.active);
+  const of = (role) => managed.filter((p) => p.role === role).length;
+  const off = people.filter((p) => !p.active).length;
+  const { page } = await admin();
+  await page.getByRole("button", { name: new RegExp(`^${managed.length} People\\. ${of("farm_owner")} farm owners?, ${of("inspector")} inspectors?, ${of("moderator")} moderators?$`) }).click();
+  await readable(page, `${managed.length} people`);
+  if (off) await readable(page, `${off} switched off, not counted`);
+});
+
+test("the home on a phone lists what needs attention, and has no farm map or charts", async () => {
+  const { page } = await admin();
+  const attention = page.getByRole("region", { name: "Needs attention" });
+  await attention.getByText(/^\d+ parcels? (has|have) no owner$/).waitFor();
+  assert.equal(await page.getByRole("region", { name: "Where things wait" }).count(), 0);
+  assert.equal(await page.getByRole("application").count(), 0);
+  await attention.getByRole("button", { name: "Give" }).first().click();
+  await page.waitForURL(/\/(admin\/farm|farms)/);
+});
+
+test("a page opened from a link has a back arrow that leads home", async () => {
+  const { page } = await admin("/admin/person/new");
+  await page.getByRole("button", { name: "Go back" }).click();
+  await page.getByRole("tab").first().waitFor();
+  assert.equal(new URL(page.url()).pathname, "/");
+});
+
+test("a switch is drawn inside its card in Arabic", async () => {
+  const owner = (await (await login("admin.one")).people()).find((p) => p.username === "owner.one");
+  const { page } = await admin(`/admin/person/${owner.id}`, { language: "ar" });
+  const toggle = page.getByRole("switch").first();
+  await toggle.scrollIntoViewIfNeeded();
+  // Everything that the switch draws (its line and its dot) is inside its own frame.
+  const outside = await toggle.evaluate((input) => {
+    const frame = input.parentElement.getBoundingClientRect();
+    return [...input.parentElement.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width && (r.left < frame.left - 1 || r.right > frame.right + 1)).length;
+  });
+  assert.equal(outside, 0);
+});
+
+test("giving parcels: a press on the map or the list chooses, owners are named, and only the free ones can be taken", async () => {
+  const own = await farmOfItsOwn({ parcels: 3 });
+  const username = `t.${crypto.randomUUID().slice(0, 8)}`;
+  const made = await own.admin.addPerson({ fullName: "Map owner", role: "farm_owner", username });
+  const window = await app.phone({ width: 1360, height: 860 });
+  await window.logIn("admin.one");
+  await window.page.getByRole("navigation", { name: "Menu" }).waitFor();
+  await window.go(`/admin/give/${made.profileId}`);
+  const { page } = window;
+  await page.getByRole("button", { name: /^Farm:/ }).click();
+  await page.getByRole("radio", { name: new RegExp(own.name.split(" ").at(-1)) }).click(); // its name is shown in English letters
+  const rows = page.getByRole("checkbox");
+  await rows.nth(2).waitFor();
+  const checked = () => rows.evaluateAll((all) => all.map((r) => r.getAttribute("aria-checked")));
+  await page.getByRole("button", { name: "Only the 2 free" }).click();
+  assert.equal((await checked()).filter((c) => c === "true").length, 2);
+  // The owned one: pressed on the map, it is chosen in the list, with a warning and the owner's name.
+  const owned = page.getByTestId(`shape-${own.parcels[0]}`);
+  await owned.click();
+  await page.getByText("This parcel already has an owner").waitFor();
+  assert.equal((await checked()).filter((c) => c === "true").length, 3);
+  await owned.click();
+  await page.getByRole("button", { name: "Give 2 parcels" }).click();
+  await page.getByText("Saved").first().waitFor();
+  assert.equal((await own.admin.access()).filter((a) => a.person === made.profileId).length, 2);
 });

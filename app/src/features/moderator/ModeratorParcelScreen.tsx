@@ -5,21 +5,22 @@ import type BottomSheet from "@gorhom/bottom-sheet";
 import { Stack, useRouter } from "expo-router";
 import { useMemo, useRef, useState, type ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button, ButtonRow, IconButton } from "@/components/Button";
 import { CloudsTag } from "@/components/CloudsTag";
 import { CropLabel } from "@/components/CropIcon";
 import { Icon } from "@/components/Icon";
+import { Card } from "@/components/List";
 import { Banner, Tag } from "@/components/Label";
 import { MapButton, MapNote, MapPanel, usePanelInset } from "@/components/MapParts";
 import { LoadingScreen } from "@/components/Motion";
 import { StateLegend } from "@/components/StateLegend";
 import { StateMessage } from "@/components/StateMessage";
 import { StatusChip } from "@/components/StatusChip";
-import { needsAttention, STATUS, stateOf, type Status } from "@/constants/labels";
-import { colors, fonts, radius, space } from "@/constants/theme";
+import { needsAttention, stateOf, type Status } from "@/constants/labels";
+import { fonts, radius, space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { CAUSE_ICON } from "@/features/fields/advice";
 import { FieldMap } from "@/features/fields/components/FieldMap";
@@ -33,6 +34,10 @@ import { OwnersAndReports } from "./components/OwnersAndReports";
 import { TrialNote } from "./components/TrialNote";
 import { feddan } from "./farms";
 import { dayOf } from "./scoreTrend";
+import { useWide } from "@/lib/useWide";
+import { shown } from "@/lib/names";
+import { useColors, useLooks } from "@/lib/settings";
+import { useTapHint } from "@/lib/tapHint";
 
 const NO_SQUARES: FieldSquare[] = [];
 
@@ -47,13 +52,15 @@ export function ModeratorParcelScreen({ id, week }: { id: string; week?: string 
 }
 
 function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
+  const colors = useColors();
+  const wide = useWide();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const panel = useRef<ComponentRef<typeof BottomSheet>>(null);
   const { onLayout, inset, endInset } = usePanelInset();
   const [period, setPeriod] = useState<Period>("today");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [tapped, setTapped] = useState(false); // the note is only for the first time
+  const { hint, tapped } = useTapHint("square");
   const { data: squares = NO_SQUARES, isError: squaresFailed, refetch: loadSquares } = useFieldSquares(field.id, runId);
   const { data: history } = useFieldHistory(field.id);
   const isModerator = useAuth().profile?.role === "moderator";
@@ -68,81 +75,126 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
   // The measures belong to the picture: an earlier week's are the average of its squares.
   const health = past ? averageHealth(squares, week?.score) : period === "today" ? field.health : undefined;
 
+  const choose = (sq: FieldSquare | null) => {
+    setSelectedKey(sq?.key ?? null);
+    if (!sq) return;
+    tapped();
+    panel.current?.snapToIndex(1);
+  };
+  const pastBanner = past ? (
+    <Banner tone="info" icon="history" title={t("moderator.pastTitle", { date: week ? shortDate(dayOf(week), 0, i18n.language) : "" })} body={t("moderator.pastNote")}>
+      <Button label={t("moderator.backToNow")} kind="secondary" small inline onPress={() => router.replace({ pathname: "/field/[id]", params: { id: field.id } })} />
+    </Banner>
+  ) : null;
+  const about = (
+    <View style={{ gap: space.sm }}>
+      <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26 }}>
+        {field.name}
+      </AppText>
+      <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
+        <StatusChip status={status} />
+        {past ? null : <CloudsTag clouds={field.clouds} />}
+        {cause ? <Tag tone={status === "critical" ? "danger" : "warning"} icon={CAUSE_ICON[cause]} text={t(`problem.${cause}`)} /> : null}
+      </View>
+      <CropLabel crop={field.crop} label={`${t(`crop.${field.crop}`)} · ${t("farms.feddan", { n: feddan(field.areaHa) })} · ${field.farmName}`} />
+      {past ? null : <PictureDate day={field.updatedAt} />}
+      {squaresFailed ? (
+        <Banner tone="warning" icon="offline" title={t("owner.squaresFailed")} body={t("owner.squaresFailedBody")}>
+          <Button label={t("common.retry")} kind="secondary" small inline onPress={() => void loadSquares()} />
+        </Banner>
+      ) : null}
+      {bad > 0 ? (
+        <AppText variant="secondary" color={colors.text} style={{ fontFamily: fonts.semibold }}>
+          {t("moderator.squaresBad", { count: bad, all: shownSquares.length })}
+        </AppText>
+      ) : null}
+    </View>
+  );
+  const actions = past ? null : (
+    <ButtonRow>
+      {isModerator && squares.length > 0 ? <Button label={t("suggest.title")} icon="report" inline={wide} onPress={() => router.push({ pathname: "/suggest", params: { id: field.id } })} /> : null}
+      <Button label={t("moderator.historyButton")} icon="history" kind="secondary" inline={wide} onPress={() => router.push({ pathname: "/history", params: { id: field.id } })} />
+    </ButtonRow>
+  );
+  const next =
+    past || !field.updatedAt ? null : (
+      <Part title={t("moderator.next")}>
+        <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: space.sm }}>
+          {PERIODS.map((p) => (
+            <NextCard key={p} period={p} status={field.status[p]} date={shortDate(field.updatedAt, PERIOD_OFFSET_DAYS[p], i18n.language)} passed={p !== "today" && isPast(field.updatedAt, PERIOD_OFFSET_DAYS[p])} on={p === period} onPress={() => setPeriod(p)} />
+          ))}
+        </View>
+      </Part>
+    );
+  const measures = health ? (
+    <Part title={t("moderator.numbers")}>
+      <MeasureBars health={health} status={status} />
+    </Part>
+  ) : null;
+  const rest = past ? null : (
+    <>
+      <SensorDetails parcelId={field.id} />
+      <OwnersAndReports parcelId={field.id} />
+    </>
+  );
+  const square = selected ? <SquarePart square={selected} past={past} onClose={() => setSelectedKey(null)} /> : null;
+  const map = <FieldMap field={field} squares={shownSquares} selected={selected} onSelect={choose} bottomInset={wide ? 0 : inset} endInset={wide ? 0 : endInset} />;
+  const mapHint = hint && squares.length > 0 ? <MapNote icon="tapHint" text={t("moderator.tapHint")} bottom={wide ? 0 : inset} end={wide ? 0 : endInset} /> : null;
+
+  // A computer: the name and what to do on top, the map on the left, and the facts in cards beside it.
+  // The bar on top has the name of the page and the way back.
+  if (wide)
+    return (
+      <ScrollView style={{ backgroundColor: colors.page }} contentContainerStyle={{ width: "100%", maxWidth: 1240, padding: space.xxl, gap: space.xl }}>
+        <Stack.Screen options={{ headerShown: true, title: shown(field.name) }} />
+        {pastBanner}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: space.lg }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 260 }}>{about}</View>
+          {actions}
+        </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: space.lg }}>
+          <View style={{ flexGrow: 3, flexBasis: 520, minWidth: 0 }}>
+            <Card>
+              <View style={{ height: 520, borderRadius: radius.card, overflow: "hidden" }}>
+                {map}
+                {mapHint}
+              </View>
+              {squares.length > 0 ? <StateLegend /> : null}
+            </Card>
+          </View>
+          <View style={{ flexGrow: 2, flexBasis: 340, minWidth: 0, gap: space.lg }}>
+            {square ? (
+              <Card>{square}</Card>
+            ) : (
+              <>
+                {next ? <Card>{next}</Card> : null}
+                {measures ? <Card>{measures}</Card> : null}
+                {rest}
+              </>
+            )}
+            <TrialNote parcels={[field]} />
+          </View>
+        </View>
+      </ScrollView>
+    );
+
   return (
     <View onLayout={onLayout} style={{ flex: 1, backgroundColor: colors.page }}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <FieldMap
-        field={field}
-        squares={shownSquares}
-        selected={selected}
-        onSelect={(sq) => {
-          setSelectedKey(sq?.key ?? null);
-          if (!sq) return;
-          setTapped(true);
-          panel.current?.snapToIndex(1);
-        }}
-        bottomInset={inset}
-        endInset={endInset}
-      />
+      <Stack.Screen options={{ headerShown: false, title: shown(field.name) }} />
+      {map}
       <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
-      {!tapped && squares.length > 0 ? <MapNote icon="tapHint" text={t("moderator.tapHint")} bottom={inset} end={endInset} /> : null}
+      {mapHint}
 
       <MapPanel ref={panel}>
-        {selected ? (
-          <SquarePart square={selected} past={past} onClose={() => setSelectedKey(null)} />
-        ) : (
+        {square ?? (
           <>
-            {past ? (
-              <Banner tone="info" icon="history" title={t("moderator.pastTitle", { date: week ? shortDate(dayOf(week), 0, i18n.language) : "" })} body={t("moderator.pastNote")}>
-                <Button label={t("moderator.backToNow")} kind="secondary" small inline onPress={() => router.replace({ pathname: "/field/[id]", params: { id: field.id } })} />
-              </Banner>
-            ) : null}
-            <View style={{ gap: space.sm }}>
-              <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26 }}>
-                {field.name}
-              </AppText>
-              <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
-                <StatusChip status={status} />
-                {past ? null : <CloudsTag clouds={field.clouds} />}
-                {cause ? <Tag tone={status === "critical" ? "danger" : "warning"} icon={CAUSE_ICON[cause]} text={t(`problem.${cause}`)} /> : null}
-              </View>
-              <CropLabel crop={field.crop} label={`${t(`crop.${field.crop}`)} · ${t("farms.feddan", { n: feddan(field.areaHa) })} · ${field.farmName}`} />
-              {past ? null : <PictureDate day={field.updatedAt} />}
-              {squaresFailed ? (
-                <Banner tone="warning" icon="offline" title={t("owner.squaresFailed")} body={t("owner.squaresFailedBody")}>
-                  <Button label={t("common.retry")} kind="secondary" small inline onPress={() => void loadSquares()} />
-                </Banner>
-              ) : null}
-              {bad > 0 ? (
-                <AppText variant="secondary" color={colors.text} style={{ fontFamily: fonts.semibold }}>
-                  {t("moderator.squaresBad", { count: bad, all: shownSquares.length })}
-                </AppText>
-              ) : null}
-            </View>
-            {past ? null : (
-              <ButtonRow>
-                {isModerator && squares.length > 0 ? <Button label={t("suggest.title")} icon="report" onPress={() => router.push({ pathname: "/suggest", params: { id: field.id } })} /> : null}
-                <Button label={t("moderator.historyButton")} icon="history" kind="secondary" onPress={() => router.push({ pathname: "/history", params: { id: field.id } })} />
-              </ButtonRow>
-            )}
-
-            {past || !field.updatedAt ? null : (
-              <Part title={t("moderator.next")}>
-                <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: space.sm }}>
-                  {PERIODS.map((p) => (
-                    <NextCard key={p} period={p} status={field.status[p]} date={shortDate(field.updatedAt, PERIOD_OFFSET_DAYS[p], i18n.language)} passed={p !== "today" && isPast(field.updatedAt, PERIOD_OFFSET_DAYS[p])} on={p === period} onPress={() => setPeriod(p)} />
-                  ))}
-                </View>
-              </Part>
-            )}
-            {health ? (
-              <Part title={t("moderator.numbers")}>
-                <MeasureBars health={health} status={status} />
-              </Part>
-            ) : null}
+            {pastBanner}
+            {about}
+            {actions}
+            {next}
+            {measures}
             {squares.length > 0 ? <StateLegend /> : null}
-            {past ? null : <SensorDetails parcelId={field.id} />}
-            {past ? null : <OwnersAndReports parcelId={field.id} />}
+            {rest}
           </>
         )}
         <TrialNote parcels={[field]} />
@@ -165,7 +217,7 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
 /** Now, next week or in 2 weeks: its state. A tap shows it on the map. */
 function NextCard({ period, status, date, passed, on, onPress }: { period: Period; status: Status; date: string; passed: boolean; on: boolean; onPress: () => void }) {
   const { t } = useTranslation();
-  const s = STATUS[status];
+  const s = useLooks().STATUS[status];
   return (
     <Pressable
       onPress={onPress}
@@ -209,6 +261,7 @@ function averageHealth(squares: FieldSquare[], score: number | undefined): Healt
 
 /** The tapped square: its state and reason, its measures, and what the model expects next. */
 function SquarePart({ square, past, onClose }: { square: FieldSquare; past: boolean; onClose: () => void }) {
+  const colors = useColors();
   const { t } = useTranslation();
   const now = square.byPeriod.today;
   const cause = square.causes.today;

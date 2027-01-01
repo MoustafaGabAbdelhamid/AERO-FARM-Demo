@@ -42,7 +42,7 @@ test("one parcel gets another border, with the changes told before saving", asyn
   await page.getByText("New border").first().waitFor();
   await page.getByRole("button", { name: "Use the new border" }).click();
   await readable(page, "The border was replaced");
-  assert.ok((await own.admin.squares(own.parcels[0])).length < 36);
+  assert.ok((await (await own.person("moderator", null)).squares(own.parcels[0])).length < 36);
 });
 
 test("one more parcel is added from a file with several shapes", async () => {
@@ -65,17 +65,14 @@ test("a parcel that has an owner is given to a second one only after a question"
   const made = await boss.addPerson({ fullName: "Second owner", role: "farm_owner", username });
   const { page } = await as("admin.one", `/admin/person/${made.profileId}`);
   await page.getByRole("button", { name: "Give parcels" }).click();
-  const sheet = page.getByRole("dialog", { name: "Give parcels" });
-  await sheet.getByRole("button", { name: /^Farm:/ }).click();
+  await page.getByRole("button", { name: /^Farm:/ }).click();
   await page.getByRole("radio", { name: "Green Farm" }).click();
-  await sheet.getByRole("checkbox", { name: "House parcel" }).click();
-  await page.waitForTimeout(500);
-  await sheet.getByRole("button", { name: "Give 1 parcel" }).click();
-  await sheet.getByText("This parcel already has an owner").waitFor();
-  await sheet.getByText(/House parcel: .*Farm Owner 2/).waitFor();
+  await page.getByRole("checkbox", { name: /^House parcel .*Farm Owner 2/ }).click();
+  await page.getByText("This parcel already has an owner").waitFor();
+  await page.getByText(/House parcel: .*Farm Owner 2/).waitFor();
   assert.equal((await boss.access()).filter((a) => a.person === made.profileId).length, 0);
-  await sheet.getByRole("button", { name: "Give it to both" }).click();
-  await sheet.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Give it to both" }).click();
+  await page.waitForURL(/\/admin\/person\//);
   assert.equal((await boss.access()).filter((a) => a.person === made.profileId).length, 1);
 });
 

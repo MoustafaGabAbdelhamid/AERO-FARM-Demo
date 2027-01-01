@@ -2,13 +2,14 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
-import { colors, radius, space } from "@/constants/theme";
+import { radius, space } from "@/constants/theme";
 import type { CropChoice } from "@/features/inspector/inspectionsRepo";
 import { localName } from "@/lib/i18n";
 import { AppText } from "./AppText";
 import { CropIcon } from "./CropIcon";
 import { Icon } from "./Icon";
 import { Sheet } from "./Popup";
+import { useColors } from "@/lib/settings";
 
 export const NOTHING_PLANTED = 0;
 
@@ -25,6 +26,7 @@ export function useCropName() {
 type Props = { visible: boolean; title: string; crops: CropChoice[]; value: number | null; onPick: (id: number) => void; onClose: () => void };
 
 export function CropSheet({ visible, title, crops, value, onPick, onClose }: Props) {
+  const colors = useColors();
   const nameOf = useCropName();
   return (
     <Sheet visible={visible} title={title} onClose={onClose}>
@@ -67,6 +69,7 @@ export function CropSheet({ visible, title, crops, value, onPick, onClose }: Pro
 
 /** The box that shows the chosen crop and opens the sheet. */
 export function CropField({ label, crops, value, placeholder, onPress }: { label: string; crops: CropChoice[]; value: number | null; placeholder: string; onPress: () => void }) {
+  const colors = useColors();
   const nameOf = useCropName();
   const crop = value === NOTHING_PLANTED ? "none" : crops.find((c) => c.id === value)?.crop;
   return (

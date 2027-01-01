@@ -29,7 +29,7 @@ before(() => {
 });
 after(() => sql(`delete from public.parcel_status s using public.parcels p where p.id = s.parcel_id and p.farm_id = '${id}'; delete from public.farms where id = '${id}'; delete from public.weekly_runs where farm_id = '${id}'`));
 
-for (const username of ["moderator.one", "owner.new", "admin.one"])
+for (const username of ["moderator.one", "owner.new"])
   test(`${username} gets all ${PARCELS} parcels with the right states, fast`, async () => {
     const me = await login(username);
     await me.farms(); // the first question opens the connection
@@ -45,6 +45,18 @@ for (const username of ["moderator.one", "owner.new", "admin.one"])
     console.log(`# ${username}: ${ms} ms`);
     assert.ok(ms < 500, `${ms} ms`);
   });
+
+test(`admin.one gets all ${PARCELS} parcels fast, and no states`, async () => {
+  const me = await login("admin.one");
+  await me.farms();
+  const from = performance.now();
+  const parcels = await me.parcels();
+  const ms = Math.round(performance.now() - from);
+  assert.equal(parcels.filter((p) => p.farm === id).length, PARCELS);
+  assert.deepEqual((await me.states()).filter((s) => s.parcel === parcels.find((p) => p.farm === id).id), []);
+  console.log(`# admin.one: ${ms} ms`);
+  assert.ok(ms < 500, `${ms} ms`);
+});
 
 test("the history has every week, and a large parcel every square", async () => {
   const me = await login("moderator.one");

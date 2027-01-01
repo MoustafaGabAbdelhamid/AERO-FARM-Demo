@@ -7,13 +7,15 @@
 //   quiet      only words: "Go back", "Not now"
 import { Pressable, View } from "react-native";
 
-import { colors, radius, space, touch } from "@/constants/theme";
+import { radius, space, touch, type Palette } from "@/constants/theme";
 import { AppText } from "./AppText";
 import { Icon, type IconName } from "./Icon";
+import { useColors } from "@/lib/settings";
+import { useWide } from "@/lib/useWide";
 
 export type ButtonKind = "primary" | "secondary" | "soft" | "danger" | "dangerQuiet" | "quiet";
 
-const look = (kind: ButtonKind) =>
+const look = (colors: Palette, kind: ButtonKind) =>
   ({
     primary: { fill: colors.brand, edge: colors.brand, words: colors.onBrand },
     secondary: { fill: colors.card, edge: colors.brand, words: colors.brand },
@@ -35,7 +37,9 @@ type Props = {
 };
 
 export function Button({ label, icon, onPress, kind = "primary", hint, disabled, small, inline }: Props) {
-  const c = disabled ? { fill: colors.sunk, edge: colors.sunk, words: colors.textSecondary } : look(kind);
+  const colors = useColors();
+  const wide = useWide();
+  const c = disabled ? { fill: colors.sunk, edge: colors.sunk, words: colors.textSecondary } : look(colors, kind);
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
@@ -44,8 +48,8 @@ export function Button({ label, icon, onPress, kind = "primary", hint, disabled,
       accessibilityHint={hint}
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => ({
-        ...(inline ? { alignSelf: "flex-start" as const } : { flex: 1 }),
-        minHeight: small ? touch.small : touch.min + 4,
+        ...(inline ? { alignSelf: "flex-start" as const } : { flexGrow: 1, flexShrink: 1, flexBasis: "auto" as const }),
+        minHeight: wide ? (small ? 38 : 42) : small ? touch.small : touch.min + 4,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
@@ -67,9 +71,9 @@ export function Button({ label, icon, onPress, kind = "primary", hint, disabled,
   );
 }
 
-/** Buttons beside each other, equally wide. */
+/** Buttons beside each other; when their words don't fit on one line, one under the other. */
 export function ButtonRow({ children }: { children: React.ReactNode }) {
-  return <View style={{ flexDirection: "row", gap: space.sm }}>{children}</View>;
+  return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>{children}</View>;
 }
 
 /** A button that is only a picture, for things everybody knows: back, close, my place. */
@@ -77,7 +81,7 @@ export function IconButton({
   icon,
   label,
   onPress,
-  color = colors.text,
+  color,
   fill = "transparent",
   size = 24,
 }: {
@@ -88,6 +92,7 @@ export function IconButton({
   fill?: string;
   size?: number;
 }) {
+  const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
@@ -103,7 +108,7 @@ export function IconButton({
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <Icon name={icon} size={size} color={color} weight="bold" />
+      <Icon name={icon} size={size} color={color ?? colors.text} weight="bold" />
     </Pressable>
   );
 }
