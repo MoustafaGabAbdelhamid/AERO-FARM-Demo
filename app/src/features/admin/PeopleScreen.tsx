@@ -44,8 +44,9 @@ export function PeopleScreen() {
   // A computer has one table, so the roles are among the filters; a phone already lists people by role.
   const roles = wide ? COUNTED.filter((role) => managed.some((p) => p.role === role)) : [];
   const ofRole = (role: Role) => managed.filter((p) => p.role === role);
-  const byRole = COUNTED.find((role) => role === filter);
-  const listed = byRole ? ofRole(byRole) : everyone.filter((p) => filter === "all" || needs(p).includes(filter as Need));
+  const byRole = roles.find((role) => role === filter);
+  const byNeed = NEEDS.find((need) => need === filter);
+  const listed = byRole ? ofRole(byRole) : everyone.filter((p) => !byNeed || needs(p).includes(byNeed));
   const count = (n: Need) => everyone.filter((p) => needs(p).includes(n)).length;
   const open = (p: Person) => router.push({ pathname: "/admin/person/[id]", params: { id: p.id } });
   const marks = (p: Person) => {
@@ -67,7 +68,7 @@ export function PeopleScreen() {
     <AdminPage
       over={t("tabs.people")}
       title={people.isPending ? t("top.loading") : people.isError ? t("tabs.people") : t("top.admin.people", { count: managed.length })}
-      sub={wide && people.data ? `${rolesLine(t, managed)}. ${t("admin.people.notCounted")}` : undefined}
+      sub={wide && people.data ? rolesLine(t, managed) : undefined}
       refreshing={people.isRefetching}
       onRefresh={() => void people.refetch()}
       wideActions={<Button label={t("admin.people.add")} icon="addPerson" small inline onPress={() => router.push("/admin/person/new")} />}
@@ -83,7 +84,7 @@ export function PeopleScreen() {
         <StateMessage icon="offline" title={t("admin.loadError")} body={t("admin.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void people.refetch()} />
       ) : (
         <>
-          {!wide && count("off") > 0 ? <AppText variant="secondary">{t("admin.people.offApart", { count: count("off") })}</AppText> : null}
+          {count("off") > 0 ? <AppText variant="secondary">{t("admin.people.offApart", { count: count("off") })}</AppText> : null}
           {roles.length > 0 || NEEDS.some((n) => count(n) > 0) ? (
             <ChoiceChips
               value={filter}

@@ -444,8 +444,7 @@
         "off": "Switched off"
       },
       "offApart_one": "{{count}} switched off, not counted",
-      "offApart_other": "{{count}} switched off, not counted",
-      "notCounted": "Admins and switched off people are not counted."
+      "offApart_other": "{{count}} switched off, not counted"
     },
     "person": {
       "notFound": "Person not found",

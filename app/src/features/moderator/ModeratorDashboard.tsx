@@ -2,7 +2,7 @@
 // every parcel in a table, the worst first.
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWindowDimensions, View } from "react-native";
 
@@ -14,6 +14,7 @@ import { ChoiceChips } from "@/components/Form";
 import { Icon, type IconName } from "@/components/Icon";
 import { Lead, type Tone } from "@/components/List";
 import { Skeleton } from "@/components/Motion";
+import { Panel } from "@/components/Panel";
 import { MOST_WITH_SQUARES, ParcelPicture } from "@/components/ParcelPicture";
 import { PickField } from "@/components/PickField";
 import { RolePage } from "@/components/RolePage";
@@ -37,7 +38,7 @@ export function ModeratorDashboard({ fields, farms }: { fields: Field[]; farms: 
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const colors = useColors();
-  const roomy = useWindowDimensions().width >= 1280; // on a narrower window the farm goes under the parcel, and the area goes
+  const roomy = useWindowDimensions().width >= 1280; // on a narrower window the farm and the area go under the parcel's name
   const trend = useQuery({ queryKey: ["trend"], queryFn: fieldsRepo.trend }).data;
   const [part, setPart] = useState<"all" | "bad" | "worse">("all");
   const [farmId, setFarmId] = useState("all");
@@ -51,8 +52,9 @@ export function ModeratorDashboard({ fields, farms }: { fields: Field[]; farms: 
   const before = new Map(trend?.before.map((b) => [b.parcel, b]));
   const open = (id: string) => router.push({ pathname: "/field/[id]", params: { id } });
 
-  const listed = fields
-    .filter((f) => (farmId === "all" || f.farmId === farmId) && (part === "all" || (part === "bad" ? needsAttention(f.status.today) : f.worse)))
+  const ofFarm = farmId === "all" ? fields : fields.filter((f) => f.farmId === farmId);
+  const listed = ofFarm
+    .filter((f) => part === "all" || (part === "bad" ? needsAttention(f.status.today) : f.worse))
     .sort((a, b) => SEVERITY[b.status.today] - SEVERITY[a.status.today] || (a.health?.score ?? 101) - (b.health?.score ?? 101) || a.name.localeCompare(b.name));
 
   const worseSub =
@@ -89,7 +91,7 @@ export function ModeratorDashboard({ fields, farms }: { fields: Field[]; farms: 
       </View>
 
       <View style={{ flexDirection: "row", alignItems: "stretch", gap: space.lg }}>
-        <Card title={t("moderator.dash.where")} end={<AppText variant="secondary">{t("moderator.dash.press")}</AppText>} flex={7}>
+        <Panel title={t("moderator.dash.where")} end={<AppText variant="secondary">{t("moderator.dash.press")}</AppText>} flex={7}>
           <View style={{ flex: 1, minHeight: 360 }}>
             <FarmsMap
               farms={farms.map((farm) => {
@@ -106,13 +108,13 @@ export function ModeratorDashboard({ fields, farms }: { fields: Field[]; farms: 
               onOpenParcel={open}
             />
           </View>
-        </Card>
-        <Card title={trendTitle(trend?.weeks, t, i18n.language)} flex={5}>
+        </Panel>
+        <Panel title={trendTitle(trend?.weeks, t, i18n.language)} flex={5}>
           <View style={{ paddingHorizontal: space.lg, paddingBottom: space.lg }}>{!trend ? <Skeleton height={260} /> : trend.weeks.length ? <WeeksChart weeks={trend.weeks} /> : <AppText variant="secondary">{t("moderator.noPicture")}</AppText>}</View>
-        </Card>
+        </Panel>
       </View>
 
-      <Card
+      <Panel
         title={t("moderator.dash.all")}
         end={
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
@@ -120,9 +122,9 @@ export function ModeratorDashboard({ fields, farms }: { fields: Field[]; farms: 
               value={part}
               onChange={setPart}
               choices={[
-                { value: "all" as const, label: t("moderator.showAll", { n: fields.length }) },
-                { value: "bad" as const, label: t("moderator.showBad", { n: bad.length }) },
-                { value: "worse" as const, label: t("moderator.showWorse", { n: worse.length }) },
+                { value: "all" as const, label: t("moderator.showAll", { n: ofFarm.length }) },
+                { value: "bad" as const, label: t("moderator.showBad", { n: badParcels(ofFarm, "today").length }) },
+                { value: "worse" as const, label: t("moderator.showWorse", { n: ofFarm.filter((f) => f.worse).length }) },
               ]}
             />
             {farms.length > 1 ? (
@@ -147,7 +149,7 @@ export function ModeratorDashboard({ fields, farms }: { fields: Field[]; farms: 
                   <ParcelPicture field={f} size={44} withSquares={fields.length <= MOST_WITH_SQUARES} />
                   <View style={{ flexShrink: 1 }}>
                     <AppText variant="bodyStrong">{f.name}</AppText>
-                    {roomy ? null : <AppText variant="caption">{f.farmName}</AppText>}
+                    {roomy ? null : <AppText variant="caption">{`${shown(f.farmName)} · ${t("farms.feddan", { n: feddan(f.areaHa) })}`}</AppText>}
                   </View>
                 </View>
               ),
@@ -198,7 +200,7 @@ export function ModeratorDashboard({ fields, farms }: { fields: Field[]; farms: 
           </View>
           {!every && listed.length > SHOWN ? <Button label={t("moderator.dash.showEvery", { count: listed.length })} kind="secondary" small inline onPress={() => setEvery(true)} /> : null}
         </View>
-      </Card>
+      </Panel>
     </RolePage>
   );
 }
@@ -225,22 +227,6 @@ function Stat({ label, icon, tone, value, sub }: { label: string; icon: IconName
       </View>
       <AppText style={{ fontFamily: fonts.semibold, fontSize: 28 }}>{String(value)}</AppText>
       <AppText variant="caption">{sub}</AppText>
-    </View>
-  );
-}
-
-/** A card with a heading, a tool at its end, and what it shows. */
-function Card({ title, end, flex, children }: { title: string; end?: ReactNode; flex?: number; children: ReactNode }) {
-  const colors = useColors();
-  return (
-    <View role="region" aria-label={title} style={{ flex, minWidth: 0, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: "hidden" }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, minHeight: 58, paddingHorizontal: space.lg, paddingVertical: space.sm }}>
-        <AppText variant="section" accessibilityRole="header" style={{ flexGrow: 1, flexShrink: 1 }}>
-          {title}
-        </AppText>
-        {end}
-      </View>
-      {children}
     </View>
   );
 }

@@ -9,11 +9,13 @@ import { Pressable, View } from "react-native";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { FarmsMap } from "@/components/FarmsMap";
+import { bordersOnly } from "@/components/farmsMapShared";
 import { ChoiceChips } from "@/components/Form";
 import { Icon, type IconName } from "@/components/Icon";
 import { Tag } from "@/components/Label";
 import { Lead, type Tone } from "@/components/List";
 import { Skeleton } from "@/components/Motion";
+import { Panel } from "@/components/Panel";
 import { Thumbnail } from "@/components/Photo";
 import { RolePage } from "@/components/RolePage";
 import { fonts, radius, space } from "@/constants/theme";
@@ -89,10 +91,10 @@ export function AdminDashboard() {
   );
 }
 
-type Number = { label: string; value: number | undefined; sub?: string; href: Href };
+type Figure = { label: string; value: number | undefined; sub?: string; href: Href };
 
 /** The four numbers in one strip. Each opens its list. */
-function Numbers({ items }: { items: Number[] }) {
+function Numbers({ items }: { items: Figure[] }) {
   const colors = useColors();
   const router = useRouter();
   return (
@@ -109,22 +111,6 @@ function Numbers({ items }: { items: Number[] }) {
           </Pressable>
         );
       })}
-    </View>
-  );
-}
-
-/** A card with a heading, and rows under it. */
-function Panel({ title, end, children }: { title: string; end?: ReactNode; children: ReactNode }) {
-  const colors = useColors();
-  return (
-    <View role="region" aria-label={title} style={{ borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: "hidden" }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, minHeight: 58, paddingHorizontal: space.lg, paddingVertical: space.sm }}>
-        <AppText variant="section" accessibilityRole="header" style={{ flex: 1 }}>
-          {title}
-        </AppText>
-        {end}
-      </View>
-      {children}
     </View>
   );
 }
@@ -246,7 +232,7 @@ function Where() {
     return {
       id: farm.id,
       name: farm.name,
-      parcels: (fields ?? []).filter((f) => f.farmId === farm.id).map((f) => ({ id: f.id, name: f.name, boundary: f.boundary, status: "noData" as const, outlineOnly: true })),
+      parcels: bordersOnly((fields ?? []).filter((f) => f.farmId === farm.id)),
       count,
       says: t("admin.dash.farmWaits", { name: shown(farm.name), count }),
     };
@@ -336,7 +322,7 @@ function Visits() {
   const router = useRouter();
   const { STATUS, NEEDS_REPORT, IN_REVIEW } = useLooks();
   const requests = useAllRequests().data?.filter((r) => r.status !== "cancelled");
-  // Rejected and approved never touch: their colours look alike to some people.
+  // Rejected and approved never touch: their colours look alike to some people. With nothing between them, a gap is.
   const parts: { status: RequestStatus; color: string; icon: IconName }[] = [
     { status: "rejected", color: STATUS.critical.solid, icon: "redo" },
     { status: "waiting", color: NEEDS_REPORT.solid, icon: "camera" },
@@ -354,7 +340,7 @@ function Visits() {
         <Skeleton height={80} />
       ) : requests.length ? (
         <View style={{ paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md }}>
-          <View aria-hidden style={{ flexDirection: "row", gap: 2, height: 22, borderRadius: 4, overflow: "hidden" }}>
+          <View aria-hidden style={{ flexDirection: "row", gap: count("waiting") + count("pending") > 0 ? 2 : space.md, height: 22, borderRadius: 4, overflow: "hidden" }}>
             {parts.map((p) => (count(p.status) ? <View key={p.status} style={{ flex: count(p.status), backgroundColor: p.color }} /> : null))}
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: space.sm, columnGap: space.lg }}>

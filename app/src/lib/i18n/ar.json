@@ -562,8 +562,7 @@
       "offApart_two": "شخصان موقوفان، لا يُحسبان",
       "offApart_few": "{{count}} أشخاص موقوفين، لا يُحسبون",
       "offApart_many": "{{count}} شخصًا موقوفًا، لا يُحسبون",
-      "offApart_other": "{{count}} شخص موقوف، لا يُحسبون",
-      "notCounted": "المسؤولون والموقوفون لا يُحسبون."
+      "offApart_other": "{{count}} شخص موقوف، لا يُحسبون"
     },
     "person": {
       "notFound": "الشخص غير موجود",

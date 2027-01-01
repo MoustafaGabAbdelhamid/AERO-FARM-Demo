@@ -242,7 +242,7 @@ test("the admin's farms, people, sensor boxes and activity: what is missing, who
   await page.getByRole("row", { name: "Hill Farm" }).getByText("1 without owner").waitFor();
   await page.getByRole("region", { name: "Where they are" }).waitFor();
   await menu(page).getByRole("link", { name: "People" }).click();
-  await readable(page, "Admins and switched off people are not counted");
+  await readable(page, /\d+ switched off, not counted/);
   await page.getByRole("radio", { name: /^Inspectors/ }).click();
   await page.getByRole("row", { name: "Inspector 2" }).waitFor();
   await page.getByRole("row", { name: "Farm Owner 1", exact: true }).waitFor({ state: "detached" });

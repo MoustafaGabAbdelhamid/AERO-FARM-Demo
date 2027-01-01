@@ -2,6 +2,10 @@
 import type { MapParcel } from "@/features/moderator/components/farmMapShared";
 import type { IconName } from "./Icon";
 
+/** Parcels as borders only: where they are, without any crop results. */
+export const bordersOnly = (parcels: { id: string; name: string; boundary: MapParcel["boundary"] }[]): MapParcel[] =>
+  parcels.map((p) => ({ id: p.id, name: p.name, boundary: p.boundary, status: "noData", outlineOnly: true }));
+
 export type FarmOnMap = {
   id: string;
   name: string;

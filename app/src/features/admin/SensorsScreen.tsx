@@ -77,11 +77,13 @@ export function SensorsScreen() {
   ) : null;
 
   if (wide) {
-    const quiet = sensors.data?.filter((s) => ["never", "notSending"].includes(stateOfBox(s).text)).length ?? 0;
+    // Counted as on the dashboard: a box stopped sending. One that never sent is only named in the table.
+    const count = (state: "notSending" | "never") => sensors.data?.filter((s) => stateOfBox(s).text === state).length ?? 0;
+    const quiet = count("notSending");
     return (
       <>
         <RolePage
-          title={!sensors.data?.length ? t("admin.sensors.title") : quiet ? t("admin.sensors.headQuiet", { count: quiet }) : t("admin.sensors.headWell")}
+          title={quiet ? t("admin.sensors.headQuiet", { count: quiet }) : !sensors.data?.length || count("never") ? t("admin.sensors.title") : t("admin.sensors.headWell")}
           sub={t("admin.sensors.quietAfter", { count: SENSOR_QUIET_MINUTES })}
           wideActions={<Button label={t("admin.sensors.add")} icon="add" small inline onPress={() => setAdding(true)} />}
           refreshing={sensors.isRefetching}

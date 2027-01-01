@@ -7,17 +7,18 @@ import { View } from "react-native";
 import { AppText } from "@/components/AppText";
 import { Button, ButtonRow } from "@/components/Button";
 import { FarmsMap } from "@/components/FarmsMap";
+import { bordersOnly } from "@/components/farmsMapShared";
 import { Tag } from "@/components/Label";
+import { Panel } from "@/components/Panel";
 import { Lead, List, ListRow } from "@/components/List";
 import { Skeleton } from "@/components/Motion";
 import { StateMessage } from "@/components/StateMessage";
 import { Table } from "@/components/Table";
-import { radius, space } from "@/constants/theme";
+import { space } from "@/constants/theme";
 import { useFields } from "@/features/fields/hooks";
 import { shortDate } from "@/lib/dates";
 import { localName } from "@/lib/i18n";
 import { shown } from "@/lib/names";
-import { useColors } from "@/lib/settings";
 import { useWide } from "@/lib/useWide";
 import { AdminPage } from "./AdminPage";
 import { adminRepo, type FarmRow } from "./adminRepo";
@@ -143,23 +144,19 @@ function useMissing(wide: boolean) {
 /** The farms on one map, with how many parcels each has. No crop results: those aren't the admin's. */
 function Where({ farms }: { farms: FarmRow[] }) {
   const { t } = useTranslation();
-  const colors = useColors();
   const router = useRouter();
   const fields = useFields().data;
   const onMap = farms.map((farm) => ({
     id: farm.id,
     name: farm.name,
-    parcels: (fields ?? []).filter((f) => f.farmId === farm.id).map((f) => ({ id: f.id, name: f.name, boundary: f.boundary, status: "noData" as const, outlineOnly: true })),
+    parcels: bordersOnly((fields ?? []).filter((f) => f.farmId === farm.id)),
     count: farm.parcelCount,
     calm: true,
     says: `${shown(farm.name)}${t("common.comma")}${t("admin.farms.parcels", { count: farm.parcelCount })}`,
   }));
   return (
-    <View role="region" aria-label={t("admin.farms.where")} style={{ borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: "hidden" }}>
-      <AppText variant="section" accessibilityRole="header" style={{ padding: space.lg }}>
-        {t("admin.farms.where")}
-      </AppText>
+    <Panel title={t("admin.farms.where")}>
       <View style={{ height: 420 }}>{fields ? <FarmsMap farms={onMap} onOpenParcel={(id) => router.push({ pathname: "/admin/parcel", params: { id } })} /> : <Skeleton height={420} />}</View>
-    </View>
+    </Panel>
   );
 }
