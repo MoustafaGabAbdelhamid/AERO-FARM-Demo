@@ -44,7 +44,7 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset
                     fill={paint.solid}
                     fillOpacity={paint.opacity}
                     stroke={mapStyle.line}
-                    strokeWidth={p.id === selected ? 5 : 2.5}
+                    strokeWidth={p.id === selected || p.strong ? 5 : 2.5}
                     onClick={canTap ? () => onPressParcel?.(p.id) : undefined}
                     style={{ cursor: canTap ? "pointer" : undefined }}
                   />
@@ -64,7 +64,7 @@ export function FarmMap({ parcels, onPressParcel, showLabels = true, bottomInset
                   onPress={() => onPressParcel?.(p.id)}
                   style={{ position: "absolute", left: label.x, top: label.y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }] }}
                 >
-                  <ParcelLabel parcel={p} />
+                  <ParcelLabel parcel={label.short ? { ...p, sub: undefined } : p} />
                 </Pressable>
               );
             })}

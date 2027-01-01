@@ -83,6 +83,7 @@ export function ListRow({ title, sub, lead, labels, end, onPress, selected, role
       accessibilityRole={role}
       accessibilityHint={hint}
       accessibilityState={role === "button" ? { selected: !!selected } : { checked: !!selected }}
+      aria-checked={role === "button" ? undefined : !!selected} // the browser reads only this one
     >
       {({ pressed }) => content(pressed)}
     </Pressable>

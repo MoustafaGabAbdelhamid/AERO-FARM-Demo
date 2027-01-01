@@ -33,8 +33,6 @@
     "lookFirst_one": "This picture is {{count}} day old. Look at the parcel first.",
     "lookFirst_other": "This picture is {{count}} days old. Look at the parcel first.",
     "ifYouSee": "If you see the problem: {{todo}}",
-    "selectAll": "Select all",
-    "clear": "Clear",
     "loading": "Loading…",
     "goBack": "Go back",
     "ok": "OK"
@@ -714,6 +712,15 @@
       "personBody": "A Farm Owner, Moderator or Inspector.",
       "give": "Give parcels",
       "giveBody": "Open the person. Then they can see them."
+    },
+    "give": {
+      "free": "Free",
+      "chosen": "Chosen",
+      "owned": "Has an owner",
+      "noOwner": "no owner yet",
+      "theirs": "already theirs",
+      "onlyFree_one": "Only the {{count}} free",
+      "onlyFree_other": "Only the {{count}} free"
     }
   },
   "farms": {

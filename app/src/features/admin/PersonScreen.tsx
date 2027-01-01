@@ -2,28 +2,26 @@
 // (inspectors), a new password, and on or off. Farm owners get single parcels; moderators and
 // inspectors can also get a whole farm. The role and username can't change: the username is their login.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button, ButtonRow, IconButton } from "@/components/Button";
-import { CheckChips, EnglishNameField, SwitchRow, TextField } from "@/components/Form";
+import { EnglishNameField, SwitchRow, TextField } from "@/components/Form";
 import { FormScroll } from "@/components/FormScroll";
 import { Banner } from "@/components/Label";
 import { Card, ChoiceMark, Lead, List, ListRow } from "@/components/List";
 import { LoadingScreen } from "@/components/Motion";
 import { ParcelPicture } from "@/components/ParcelPicture";
-import { PickField } from "@/components/PickField";
 import { askFirst, Sheet, showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
 import { space } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { useFields } from "@/features/fields/hooks";
-import { useParcelOwners } from "@/features/moderator/useParcelOwners";
 import { guessEnglish, shown } from "@/lib/names";
-import { adminRepo, type Assignment, type FarmRow, type NewLogin, type ParcelRow, type Person } from "./adminRepo";
+import { adminRepo, type Assignment, type NewLogin, type Person } from "./adminRepo";
 import { InspectorRequests } from "./InspectorRequests";
 import { SecretSheet } from "./SecretSheet";
 import { useColors } from "@/lib/settings";
@@ -43,13 +41,14 @@ function PersonPage({ person }: { person: Person }) {
   const colors = useColors();
   const { t } = useTranslation();
   const { id } = person;
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { profile: me } = useAuth();
   const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms }).data?.filter((f) => !f.archivedAt) ?? [];
   const parcels = useQuery({ queryKey: ["admin", "parcels"], queryFn: adminRepo.parcels }).data ?? [];
   const given = useQuery({ queryKey: ["admin", "assignments", id], queryFn: () => adminRepo.assignments(id) }).data?.filter((a) => farms.some((f) => f.id === a.farmId)) ?? []; // an archived farm isn't shown
   const fields = useFields().data ?? [];
-  const [sheet, setSheet] = useState<"details" | "give" | null>(null);
+  const [sheet, setSheet] = useState<"details" | null>(null);
   const [login, setLogin] = useState<NewLogin | null>(null);
   const [taking, setTaking] = useState<Taking | null>(null);
   const [busy, setBusy] = useState(false);
@@ -164,7 +163,7 @@ function PersonPage({ person }: { person: Person }) {
                 </List>
               )}
               <ButtonRow>
-                <Button label={t("admin.person.add")} icon="add" kind="soft" onPress={() => setSheet("give")} />
+                <Button label={t("admin.person.add")} icon="add" kind="soft" onPress={() => router.push({ pathname: "/admin/give/[id]", params: { id } })} />
               </ButtonRow>
             </View>
 
@@ -196,7 +195,6 @@ function PersonPage({ person }: { person: Person }) {
       </FormScroll>
 
       {sheet === "details" ? <DetailsSheet person={person} onClose={() => setSheet(null)} onSaved={refreshPeople} /> : null}
-      {sheet === "give" ? <GiveSheet person={person} farms={farms} parcels={parcels} given={given} onClose={() => setSheet(null)} onGiven={refreshGiven} /> : null}
       {taking ? (
         <TakeSheet
           name={person.fullName}
@@ -283,79 +281,6 @@ function DetailsSheet({ person, onClose, onSaved }: { person: Person; onClose: (
       {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
       <ButtonRow>
         <Button label={busy ? t("admin.saving") : t("admin.save")} onPress={() => void save()} disabled={busy || name.trim().length < 2} />
-      </ButtonRow>
-      <ButtonRow>
-        <Button label={t("common.goBack")} kind="quiet" onPress={onClose} />
-      </ButtonRow>
-    </Sheet>
-  );
-}
-
-/** Give parcels of one farm, or the whole farm (not to farm owners). */
-function GiveSheet({ person, farms, parcels, given, onClose, onGiven }: { person: Person; farms: FarmRow[]; parcels: ParcelRow[]; given: Assignment[]; onClose: () => void; onGiven: () => Promise<void> }) {
-  const { t } = useTranslation();
-  const [farmId, setFarmId] = useState<string | null>(farms.length === 1 ? farms[0].id : null);
-  const [picked, setPicked] = useState<string[]>([]);
-  const [whole, setWhole] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const hasWhole = given.some((a) => a.farmId === farmId && !a.parcelId);
-  const left = parcels
-    .filter((p) => p.farmId === farmId && !given.some((a) => a.parcelId === p.id))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-    .map((p) => ({ value: p.id, label: p.name }));
-  // Two owners of one parcel are allowed (a family), but never by mistake.
-  const owners = useParcelOwners(farmId ?? "", person.role === "farm_owner" && !!farmId).data;
-  const taken = picked.filter((p) => owners?.has(p));
-  const [sure, setSure] = useState(false);
-
-  const give = async () => {
-    if (!farmId) return;
-    if (taken.length > 0 && !sure) return setSure(true);
-    setBusy(true);
-    setFailed(false);
-    try {
-      await adminRepo.assignMany(person.id, farmId, whole ? null : picked);
-      await onGiven();
-      onClose();
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
-  };
-  return (
-    <Sheet visible title={t("admin.person.add")} onClose={onClose}>
-      <PickField
-        label={t("admin.person.farm")}
-        title={t("admin.person.chooseFarm")}
-        placeholder={t("admin.person.chooseFarm")}
-        value={farmId}
-        onChange={(v) => {
-          setFarmId(v);
-          setPicked([]);
-          setWhole(false);
-          setSure(false);
-        }}
-        choices={farms.map((f) => ({ value: f.id, label: f.name }))}
-      />
-      {!farmId ? null : hasWhole ? (
-        <AppText variant="secondary">{t("admin.person.hasWholeFarm")}</AppText>
-      ) : (
-        <>
-          {person.role === "farm_owner" ? null : <SwitchRow label={t("admin.person.wholeFarm")} value={whole} onChange={setWhole} />}
-          {whole ? null : left.length > 0 ? (
-            <CheckChips label={t("admin.person.parcels")} choices={left} values={picked} onChange={(v) => (setPicked(v), setSure(false))} allLabel={t("common.selectAll")} noneLabel={t("common.clear")} />
-          ) : (
-            <AppText variant="secondary">{t("admin.person.allTaken")}</AppText>
-          )}
-        </>
-      )}
-      {sure ? (
-        <Banner tone="warning" title={t("admin.second.title", { count: taken.length })} body={`${taken.map((p) => `${shown(parcels.find((x) => x.id === p)?.name ?? "")}: ${(owners?.get(p) ?? []).map(shown).join(", ")}`).join("\n")}\n${t("admin.second.body")}`} />
-      ) : null}
-      {failed ? <Banner tone="danger" title={t("admin.person.assignFailed")} /> : null}
-      <ButtonRow>
-        <Button label={sure ? t("admin.second.yes") : whole ? t("admin.person.giveFarm") : picked.length === 0 ? t("admin.person.add") : t("admin.person.giveParcels", { count: picked.length })} onPress={() => void give()} disabled={busy || !farmId || hasWhole || (!whole && picked.length === 0)} />
       </ButtonRow>
       <ButtonRow>
         <Button label={t("common.goBack")} kind="quiet" onPress={onClose} />

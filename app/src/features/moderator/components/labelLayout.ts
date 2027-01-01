@@ -8,11 +8,12 @@ import type { LatLng } from "@/lib/geo";
 import { shown } from "@/lib/names";
 import type { Seen } from "@/lib/tiles";
 
-export type Label = { x: number; y: number }; // the middle of the tag, on the screen
+export type Label = { x: number; y: number; short?: boolean }; // the middle of the tag, on the screen. short: no room for the second line
 type Point = { x: number; y: number };
 type Box = Point & { w: number; h: number }; // x, y: its middle
 
 export const TAG_H = 24;
+const TWO_LINES = 40; // a tag with the owner under the name
 const EDGE = 4; // space between the tag and the parcel's edge
 
 // Rough width of the tag: sign + padding + about 7.5 px per letter, capped like the tag itself.
@@ -48,30 +49,35 @@ export const seenOf = (w: number, h: number, bottomInset: number, endInset = 0, 
 export function labelLayout(parcels: MapParcel[], project: (p: LatLng) => Point, seen: Seen): Record<string, Label | undefined> {
   const out: Record<string, Label | undefined> = {};
   const taken: Box[] = [];
-  const small: { id: string; ring: Point[]; w: number }[] = [];
+  const small: { id: string; ring: Point[]; w: number; short: boolean }[] = [];
   for (const p of parcels) {
     const ring = p.boundary.map(project);
     if (ring.length < 3) continue;
-    const w = tagWidth(shown(p.name), !p.outlineOnly && !p.paint);
+    const sign = p.chosen || (!p.outlineOnly && !p.paint);
     const x = project(centerOf(p.boundary)).x;
     const down = longestInside(ring, "y", x);
     // Inside, if the parcel is tall and wide enough there to leave most of it free.
     // A parcel without a colour (the inspector's map) has nothing to hide, so its name may take more room.
     const room = p.outlineOnly ? 1.6 : 3.2;
-    if (down && down[1] - down[0] >= TAG_H * room) {
-      const y = down[0] + EDGE + TAG_H / 2;
+    const inside = (label: string, h: number): (Box & { y: number }) | null => {
+      if (!down || down[1] - down[0] < h + TAG_H * (room - 1)) return null;
+      const w = tagWidth(label, sign);
+      const y = down[0] + EDGE + h / 2;
       const across = longestInside(ring, "x", y);
-      if (across && across[1] - across[0] >= w + 2 * EDGE) {
-        const tag = { x: Math.min(Math.max(x, across[0] + EDGE + w / 2), across[1] - EDGE - w / 2), y };
-        out[p.id] = tag;
-        taken.push({ ...tag, w, h: TAG_H });
-        continue;
-      }
-    }
-    small.push({ id: p.id, ring, w });
+      if (!across || across[1] - across[0] < w + 2 * EDGE) return null;
+      return { x: Math.min(Math.max(x, across[0] + EDGE + w / 2), across[1] - EDGE - w / 2), y, w, h };
+    };
+    const name = shown(p.name);
+    // With the owner under the name, where both fit; else the name alone.
+    const two = p.sub ? inside(p.sub.length > name.length ? shown(p.sub) : name, TWO_LINES) : null;
+    const tag = two ?? inside(name, TAG_H);
+    if (tag) {
+      out[p.id] = { x: tag.x, y: tag.y, ...(p.sub && !two ? { short: true } : null) };
+      taken.push(tag);
+    } else small.push({ id: p.id, ring, w: tagWidth(name, sign), short: !!p.sub });
   }
   // The others after them, so that they keep clear of the tags that have their place.
-  for (const { id, ring, w } of small) {
+  for (const { id, ring, w, short } of small) {
     const xs = ring.map((q) => q.x);
     const ys = ring.map((q) => q.y);
     const [west, east, north, south] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -89,7 +95,7 @@ export function labelLayout(parcels: MapParcel[], project: (p: LatLng) => Point,
       return w * TAG_H - covered(tag, middle) + taken.reduce((sum, other) => sum + covered(tag, other), 0);
     };
     const best = places.reduce((a, b) => (hidden(b) < hidden(a) ? b : a));
-    out[id] = best;
+    out[id] = short ? { ...best, short } : best;
     taken.push({ ...best, w, h: TAG_H });
   }
   return out;

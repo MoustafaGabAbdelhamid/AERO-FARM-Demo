@@ -51,7 +51,7 @@ function OwnFarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0
         <>
           {parcels.map((p) => {
             const paint = paintOf(p, STATUS[p.status].solid, STATUS[p.status].border, mapStyle.fillOpacity, mapStyle.noDataFillOpacity);
-            return <Path key={p.id} d={line(p.boundary, at)} fill={paint.solid} fillOpacity={paint.opacity} stroke={mapStyle.line} strokeWidth={2.5} />;
+            return <Path key={p.id} d={line(p.boundary, at)} fill={paint.solid} fillOpacity={paint.opacity} stroke={mapStyle.line} strokeWidth={p.strong ? 4 : 2.5} />;
           })}
           {marks.map((m) => (
             <Path key={m.key} d={line(m.corners, at)} fill={m.color} stroke={mapStyle.line} strokeWidth={2} />
@@ -64,7 +64,7 @@ function OwnFarmMap({ parcels, onPressParcel, showLabels = true, bottomInset = 0
           const label = places[p.id];
           return label ? (
             <View key={p.id} style={{ position: "absolute", left: label.x, top: label.y, transform: [{ translateX: "-50%" }, { translateY: "-50%" }], pointerEvents: "none" }}>
-              <ParcelLabel parcel={p} />
+              <ParcelLabel parcel={label.short ? { ...p, sub: undefined } : p} />
             </View>
           ) : null;
         });
@@ -131,7 +131,7 @@ function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomIns
               coordinates={p.boundary}
               fillColor={withAlpha(paint.solid, paint.opacity)}
               strokeColor={mapStyle.line}
-              strokeWidth={2.5}
+              strokeWidth={p.strong ? 4 : 2.5}
               tappable={canTap}
               onPress={() => (canTap ? onPressParcel?.(p.id) : undefined)}
               zIndex={2}
@@ -148,13 +148,13 @@ function GoogleOrAppleMap({ parcels, onPressParcel, showLabels = true, bottomIns
             if (!label) return null;
             return (
               <Marker
-                key={`label-${p.id}-${p.status}-${i18n.language}`}
+                key={`label-${p.id}-${p.status}-${p.chosen}-${p.sub}-${label.short}-${i18n.language}`}
                 coordinate={label.at}
                 tracksViewChanges={false}
                 anchor={{ x: 0.5, y: 0.5 }}
                 onPress={() => (p.tappable !== false ? onPressParcel?.(p.id) : undefined)}
               >
-                <ParcelLabel parcel={p} />
+                <ParcelLabel parcel={label.short ? { ...p, sub: undefined } : p} />
               </Marker>
             );
           })

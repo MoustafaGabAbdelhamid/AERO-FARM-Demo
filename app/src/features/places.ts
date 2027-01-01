@@ -59,7 +59,7 @@ export function usePlaces(wide: boolean): Place[] {
             { title: t("admin.reports.suggestions"), icon: "note", href: "/reports?part=suggestions", count: suggested, also: ["/admin/accept/"] },
             { title: t("admin.reports.requests"), icon: "camera", href: "/reports?part=requests", also: ["/admin/request/"] },
             { group: t("menu.farmsAndPeople"), title: t("tabs.farms"), icon: "fields", href: "/farms", also: ["/admin/farm", "/admin/parcel", "/admin/import"] },
-            { title: t("tabs.people"), icon: "people", href: "/people", also: ["/admin/person"] },
+            { title: t("tabs.people"), icon: "people", href: "/people", also: ["/admin/person", "/admin/give"] },
             { title: t("admin.sensors.title"), icon: "sensor", href: "/admin/sensors" },
             { title: t("activity.short"), icon: "history", href: "/admin/activity" },
           ]

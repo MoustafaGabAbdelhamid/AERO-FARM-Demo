@@ -13,6 +13,11 @@ export type MapParcel = {
   paint?: { solid: string; border: string };
   outlineOnly?: boolean; // just the edge, no colour (no report asked)
   tappable?: boolean; // default true
+  // Giving parcels: how full the colour is, a thicker border, a tick, and the owner under the name.
+  opacity?: number;
+  strong?: boolean;
+  chosen?: boolean;
+  sub?: string;
 };
 
 export type FarmMapProps = {
@@ -49,6 +54,6 @@ export function middleOf(points: LatLng[]): LatLng {
 /** Fill colour, label border and opacity of a parcel on the map. */
 export function paintOf(p: MapParcel, statusSolid: string, statusBorder: string, fillOpacity: number, noDataOpacity: number) {
   if (p.outlineOnly) return { solid: mapStyle.line, border: mapStyle.line, opacity: 0.08 };
-  if (p.paint) return { solid: p.paint.solid, border: p.paint.border, opacity: fillOpacity };
+  if (p.paint) return { solid: p.paint.solid, border: p.paint.border, opacity: p.opacity ?? fillOpacity };
   return { solid: statusSolid, border: statusBorder, opacity: p.status === "noData" ? noDataOpacity : fillOpacity };
 }
