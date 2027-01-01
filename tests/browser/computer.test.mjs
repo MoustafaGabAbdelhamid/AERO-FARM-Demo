@@ -236,3 +236,23 @@ test("a page whose code can't be loaded says so, and comes by itself when the in
   await page.context().setOffline(false);
   await readable(page, /for the Admin$/);
 });
+
+test("the admin's farms, people, sensor boxes and activity: what is missing, who is what, and rows that open", async () => {
+  const { page } = await computer("admin.one", "/farms");
+  await page.getByRole("row", { name: "Hill Farm" }).getByText("1 without owner").waitFor();
+  await page.getByRole("region", { name: "Where they are" }).waitFor();
+  await menu(page).getByRole("link", { name: "People" }).click();
+  await readable(page, "Admins and switched off people are not counted");
+  await page.getByRole("radio", { name: /^Inspectors/ }).click();
+  await page.getByRole("row", { name: "Inspector 2" }).waitFor();
+  await page.getByRole("row", { name: "Farm Owner 1", exact: true }).waitFor({ state: "detached" });
+  await menu(page).getByRole("link", { name: "Sensor boxes" }).click();
+  await page.getByRole("button", { name: "Sort by Last reading" }).click();
+  await page.getByRole("row", { name: "Garden Box 1" }).click();
+  await page.getByRole("dialog", { name: "Garden Box 1" }).waitFor();
+  await page.waitForFunction(() => !!document.activeElement.closest('[aria-modal="true"]')); // Escape works once the window is in
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog", { name: "Garden Box 1" }).waitFor({ state: "detached" });
+  await menu(page).getByRole("link", { name: "Activity" }).click();
+  await page.getByRole("button", { name: "Sort by When" }).click();
+});

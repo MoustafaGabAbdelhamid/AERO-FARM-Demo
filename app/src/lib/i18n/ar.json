@@ -459,7 +459,20 @@
       "parcels_many": "{{count}} أرضًا",
       "parcels_zero": "لا أراضٍ",
       "parcels_two": "أرضان",
-      "parcels_few": "{{count}} أراضٍ"
+      "parcels_few": "{{count}} أراضٍ",
+      "where": "أين توجد",
+      "noOwner_zero": "لا أرض بدون مالك",
+      "noOwner_one": "أرض بدون مالك",
+      "noOwner_two": "أرضان بدون مالك",
+      "noOwner_few": "{{count}} أراضٍ بدون مالك",
+      "noOwner_many": "{{count}} أرضًا بدون مالك",
+      "noOwner_other": "{{count}} أرض بدون مالك",
+      "noModerator_zero": "لا أرض بدون مشرف",
+      "noModerator_one": "أرض بدون مشرف",
+      "noModerator_two": "أرضان بدون مشرف",
+      "noModerator_few": "{{count}} أراضٍ بدون مشرف",
+      "noModerator_many": "{{count}} أرضًا بدون مشرف",
+      "noModerator_other": "{{count}} أرض بدون مشرف"
     },
     "import": {
       "title": "إضافة مزرعة",
@@ -549,7 +562,8 @@
       "offApart_two": "شخصان موقوفان، لا يُحسبان",
       "offApart_few": "{{count}} أشخاص موقوفين، لا يُحسبون",
       "offApart_many": "{{count}} شخصًا موقوفًا، لا يُحسبون",
-      "offApart_other": "{{count}} شخص موقوف، لا يُحسبون"
+      "offApart_other": "{{count}} شخص موقوف، لا يُحسبون",
+      "notCounted": "المسؤولون والموقوفون لا يُحسبون."
     },
     "person": {
       "notFound": "الشخص غير موجود",
@@ -665,7 +679,20 @@
       "lastSeen_few": "آخر قراءة منذ {{count}} دقائق",
       "lastSeen_many": "آخر قراءة منذ {{count}} دقيقة",
       "chooseParcel": "أي أرض؟",
-      "lastAt": "آخر قراءة {{when}}"
+      "lastAt": "آخر قراءة {{when}}",
+      "headWell": "كل الصناديق ترسل",
+      "headQuiet_zero": "كل الصناديق ترسل",
+      "headQuiet_one": "صندوق لا يرسل",
+      "headQuiet_two": "صندوقان لا يرسلان",
+      "headQuiet_few": "{{count}} صناديق لا ترسل",
+      "headQuiet_many": "{{count}} صندوقًا لا يرسل",
+      "headQuiet_other": "{{count}} صندوق لا يرسل",
+      "quietAfter_zero": "يعتبر الصندوق لا يرسل بدون قراءة",
+      "quietAfter_one": "يعتبر الصندوق لا يرسل بعد دقيقة بدون قراءة",
+      "quietAfter_two": "يعتبر الصندوق لا يرسل بعد دقيقتين بدون قراءة",
+      "quietAfter_few": "يعتبر الصندوق لا يرسل بعد {{count}} دقائق بدون قراءة",
+      "quietAfter_many": "يعتبر الصندوق لا يرسل بعد {{count}} دقيقة بدون قراءة",
+      "quietAfter_other": "يعتبر الصندوق لا يرسل بعد {{count}} دقيقة بدون قراءة"
     },
     "username": "اسم المستخدم",
     "password": "كلمة المرور",
@@ -1411,7 +1438,8 @@
       "sensor_off": "أُوقف صندوق حساسات",
       "sensor_renamed": "تغيّر اسم صندوق حساسات"
     },
-    "short": "سجل النشاط"
+    "short": "سجل النشاط",
+    "newest": "الأحدث أولًا."
   },
   "map": {
     "name": "خريطة. حرّكها بأسهم لوحة المفاتيح، واستخدم + و- للتقريب والإبعاد.",
@@ -1463,7 +1491,10 @@
     "where": "أين",
     "when": "متى",
     "made": "التُقطت",
-    "notice": "للانتباه"
+    "notice": "للانتباه",
+    "missing": "الناقص",
+    "box": "الصندوق",
+    "lastReading": "آخر قراءة"
   },
   "share": {
     "title": "صفحة واحدة للمشاركة",

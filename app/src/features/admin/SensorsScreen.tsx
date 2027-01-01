@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RefreshControl, View } from "react-native";
 
+import { AppText } from "@/components/AppText";
 import { BottomBar } from "@/components/BottomBar";
 import { Button, ButtonRow } from "@/components/Button";
 import { EnglishNameField, SwitchRow, TextField } from "@/components/Form";
@@ -15,11 +16,14 @@ import { Lead, List, ListRow, type Tone } from "@/components/List";
 import { Skeleton } from "@/components/Motion";
 import { PickField } from "@/components/PickField";
 import { askFirst, Sheet, tell } from "@/components/Popup";
+import { RolePage } from "@/components/RolePage";
 import { StateMessage } from "@/components/StateMessage";
+import { Table } from "@/components/Table";
 import { space } from "@/constants/theme";
 import { listSensors, minutesSince, SENSOR_QUIET_MINUTES, type Sensor } from "@/features/sensors/sensorsRepo";
 import { dayAndTime } from "@/lib/dates";
-import { guessEnglish } from "@/lib/names";
+import { guessEnglish, shown } from "@/lib/names";
+import { useWide } from "@/lib/useWide";
 import { adminRepo, type FarmRow, type ParcelRow } from "./adminRepo";
 import { SecretSheet } from "./SecretSheet";
 import { useColors } from "@/lib/settings";
@@ -29,6 +33,7 @@ type Secret = { name: string; key: string };
 export function SensorsScreen() {
   const colors = useColors();
   const { t, i18n } = useTranslation();
+  const wide = useWide();
   const queryClient = useQueryClient();
   const sensors = useQuery({ queryKey: ["sensors", "all"], queryFn: () => listSensors(), refetchInterval: 60_000 });
   const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms }).data?.filter((f) => !f.archivedAt) ?? [];
@@ -39,40 +44,14 @@ export function SensorsScreen() {
   const open = sensors.data?.find((s) => s.id === openId);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["sensors"] });
 
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.page }}>
-      <FormScroll
-        contentContainerStyle={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg }}
-        refreshControl={<RefreshControl refreshing={sensors.isRefetching} onRefresh={() => void sensors.refetch()} />}
-      >
-        {sensors.isPending ? (
-          <Skeleton height={160} />
-        ) : sensors.isError ? (
-          <StateMessage icon="offline" title={t("admin.loadError")} body={t("admin.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void sensors.refetch()} />
-        ) : sensors.data.length === 0 ? (
-          <StateMessage icon="sensor" title={t("admin.sensors.emptyTitle")} body={t("admin.sensors.emptyBody")} />
-        ) : (
-          <List>
-            {sensors.data.map((s) => {
-              const state = stateOfBox(s);
-              const parcel = parcels.find((p) => p.id === s.parcelId);
-              return (
-                <ListRow
-                  key={s.id}
-                  title={s.name}
-                  sub={[parcel?.name, s.latest ? (minutesSince(s.latest.measuredAt) < 120 ? t("admin.sensors.lastSeen", { count: minutesSince(s.latest.measuredAt) }) : t("admin.sensors.lastAt", { when: dayAndTime(s.latest.measuredAt, i18n.language) })) : null].filter(Boolean).join(" · ")}
-                  lead={<Lead icon="sensor" tone={state.tone} />}
-                  labels={<Tag text={t(`admin.sensors.${state.text}`)} tone={state.tone} icon={state.icon} />}
-                  onPress={() => setOpenId(s.id)}
-                />
-              );
-            })}
-          </List>
-        )}
-      </FormScroll>
-      <BottomBar>
-        <Button label={t("admin.sensors.add")} icon="add" onPress={() => setAdding(true)} />
-      </BottomBar>
+  const parcelOf = (s: Sensor) => parcels.find((p) => p.id === s.parcelId);
+  const farmOf = (s: Sensor) => farms.find((f) => f.id === parcelOf(s)?.farmId);
+  const tag = (s: Sensor) => {
+    const state = stateOfBox(s);
+    return <Tag text={t(`admin.sensors.${state.text}`)} tone={state.tone} icon={state.icon} />;
+  };
+  const sheets = (
+    <>
       {adding ? (
         <AddSheet
           farms={farms}
@@ -87,6 +66,76 @@ export function SensorsScreen() {
       ) : null}
       {open ? <BoxSheet key={open.id} box={open} onClose={() => setOpenId(null)} onChanged={refresh} onKey={setSecret} /> : null}
       <SecretSheet title={t("admin.sensors.keyFor", { name: secret?.name ?? "" })} lines={secret && [{ label: t("admin.key"), value: secret.key }]} note={t("admin.sensors.keyNote")} onDone={() => setSecret(null)} />
+    </>
+  );
+  const states = sensors.isPending ? (
+    <Skeleton height={160} />
+  ) : sensors.isError ? (
+    <StateMessage icon="offline" title={t("admin.loadError")} body={t("admin.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void sensors.refetch()} />
+  ) : sensors.data.length === 0 ? (
+    <StateMessage icon="sensor" title={t("admin.sensors.emptyTitle")} body={t("admin.sensors.emptyBody")} />
+  ) : null;
+
+  if (wide) {
+    const quiet = sensors.data?.filter((s) => ["never", "notSending"].includes(stateOfBox(s).text)).length ?? 0;
+    return (
+      <>
+        <RolePage
+          title={!sensors.data?.length ? t("admin.sensors.title") : quiet ? t("admin.sensors.headQuiet", { count: quiet }) : t("admin.sensors.headWell")}
+          sub={t("admin.sensors.quietAfter", { count: SENSOR_QUIET_MINUTES })}
+          wideActions={<Button label={t("admin.sensors.add")} icon="add" small inline onPress={() => setAdding(true)} />}
+          refreshing={sensors.isRefetching}
+          onRefresh={() => void sensors.refetch()}
+        >
+          {states ?? (
+            <Table
+              rows={sensors.data ?? []}
+              keyOf={(s) => s.id}
+              nameOf={(s) => shown(s.name)}
+              onOpen={(s) => setOpenId(s.id)}
+              start={{ key: "name" }}
+              columns={[
+                { key: "name", title: t("table.box"), width: 1.4, sort: (s) => shown(s.name), cell: (s) => <AppText variant="bodyStrong">{s.name}</AppText> },
+                { key: "parcel", title: t("table.parcel"), sort: (s) => shown(parcelOf(s)?.name ?? ""), cell: (s) => parcelOf(s)?.name ?? "" },
+                { key: "farm", title: t("table.farm"), sort: (s) => shown(farmOf(s)?.name ?? ""), cell: (s) => farmOf(s)?.name ?? "" },
+                { key: "reading", title: t("table.lastReading"), sort: (s) => s.latest?.measuredAt ?? "", cell: (s) => (s.latest ? dayAndTime(s.latest.measuredAt, i18n.language) : "–") },
+                { key: "state", title: t("table.state"), sort: (s) => t(`admin.sensors.${stateOfBox(s).text}`), cell: tag },
+              ]}
+            />
+          )}
+        </RolePage>
+        {sheets}
+      </>
+    );
+  }
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.page }}>
+      <FormScroll
+        contentContainerStyle={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg }}
+        refreshControl={<RefreshControl refreshing={sensors.isRefetching} onRefresh={() => void sensors.refetch()} />}
+      >
+        {states ?? (
+          <List>
+            {(sensors.data ?? []).map((s) => {
+              const parcel = parcelOf(s);
+              return (
+                <ListRow
+                  key={s.id}
+                  title={s.name}
+                  sub={[parcel?.name, s.latest ? (minutesSince(s.latest.measuredAt) < 120 ? t("admin.sensors.lastSeen", { count: minutesSince(s.latest.measuredAt) }) : t("admin.sensors.lastAt", { when: dayAndTime(s.latest.measuredAt, i18n.language) })) : null].filter(Boolean).join(" · ")}
+                  lead={<Lead icon="sensor" tone={stateOfBox(s).tone} />}
+                  labels={tag(s)}
+                  onPress={() => setOpenId(s.id)}
+                />
+              );
+            })}
+          </List>
+        )}
+      </FormScroll>
+      <BottomBar>
+        <Button label={t("admin.sensors.add")} icon="add" onPress={() => setAdding(true)} />
+      </BottomBar>
+      {sheets}
     </View>
   );
 }

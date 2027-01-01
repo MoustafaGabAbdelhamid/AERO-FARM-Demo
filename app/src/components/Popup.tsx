@@ -10,6 +10,7 @@ import { AccessibilityInfo, KeyboardAvoidingView, Modal, Platform, Pressable, Sc
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { radius, space, touch } from "@/constants/theme";
+import { shown } from "@/lib/names";
 import { useSettings, useColors } from "@/lib/settings";
 import { AppText } from "./AppText";
 import { Button, type ButtonKind } from "./Button";
@@ -153,7 +154,7 @@ function Window({ visible, title, onClose, place, children }: { visible: boolean
         <View style={{ flex: 1, justifyContent: bottom ? "flex-end" : "center", padding: bottom ? 0 : space.xl, direction: rtl ? "rtl" : "ltr" }}>
           <View
             role="dialog"
-            aria-label={title}
+            aria-label={shown(title)}
             accessibilityViewIsModal
             style={{
               width: "100%",

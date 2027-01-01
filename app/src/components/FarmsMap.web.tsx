@@ -49,7 +49,7 @@ export function FarmsMap({ farms, onOpenParcel }: FarmsMapProps) {
 function Marker({ farm, x, y, onPress }: { farm: FarmOnMap; x: number; y: number; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={farm.says} style={{ position: "absolute", left: x, top: y, alignItems: "center", gap: 5, transform: [{ translateX: "-50%" }, { translateY: -20 }] }}>
-      <View style={{ minWidth: 40, height: 40, paddingHorizontal: 6, borderRadius: 20, borderWidth: 3, borderColor: mapStyle.line, alignItems: "center", justifyContent: "center", backgroundColor: farm.count ? mapStyle.care : mapStyle.quiet }}>
+      <View style={{ minWidth: 40, height: 40, paddingHorizontal: 6, borderRadius: 20, borderWidth: 3, borderColor: mapStyle.line, alignItems: "center", justifyContent: "center", backgroundColor: farm.count && !farm.calm ? mapStyle.care : mapStyle.quiet }}>
         {farm.count ? (
           <AppText variant="bodyStrong" color={mapStyle.tagText}>
             {String(farm.count)}

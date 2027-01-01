@@ -369,7 +369,12 @@
       "emptyBody": "Add the first farm from a KML file.",
       "parcels_one": "{{count}} parcel",
       "parcels_other": "{{count}} parcels",
-      "feddan": "{{value}} feddan"
+      "feddan": "{{value}} feddan",
+      "where": "Where they are",
+      "noOwner_one": "{{count}} without owner",
+      "noOwner_other": "{{count}} without owner",
+      "noModerator_one": "{{count}} without moderator",
+      "noModerator_other": "{{count}} without moderator"
     },
     "import": {
       "title": "Add a farm",
@@ -439,7 +444,8 @@
         "off": "Switched off"
       },
       "offApart_one": "{{count}} switched off, not counted",
-      "offApart_other": "{{count}} switched off, not counted"
+      "offApart_other": "{{count}} switched off, not counted",
+      "notCounted": "Admins and switched off people are not counted."
     },
     "person": {
       "notFound": "Person not found",
@@ -547,7 +553,12 @@
       "off": "Switched off",
       "rename": "Rename",
       "chooseParcel": "Which parcel?",
-      "lastAt": "Last reading {{when}}"
+      "lastAt": "Last reading {{when}}",
+      "headWell": "All boxes are sending",
+      "headQuiet_one": "{{count}} box is not sending",
+      "headQuiet_other": "{{count}} boxes are not sending",
+      "quietAfter_one": "A box is not sending after {{count}} minute without a reading",
+      "quietAfter_other": "A box is not sending after {{count}} minutes without a reading"
     },
     "username": "Username",
     "password": "Password",
@@ -1135,7 +1146,8 @@
       "sensor_off": "Sensor box switched off",
       "sensor_renamed": "Sensor box renamed"
     },
-    "short": "Activity"
+    "short": "Activity",
+    "newest": "Newest first."
   },
   "map": {
     "name": "Map. Move it with the arrow keys, and use + and - to come closer or go away.",
@@ -1187,7 +1199,10 @@
     "where": "Where",
     "when": "When",
     "made": "Made",
-    "notice": "To notice"
+    "notice": "To notice",
+    "missing": "Missing",
+    "box": "Box",
+    "lastReading": "Last reading"
   },
   "share": {
     "title": "One page to share",

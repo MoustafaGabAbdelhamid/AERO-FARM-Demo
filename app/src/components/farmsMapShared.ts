@@ -9,6 +9,7 @@ export type FarmOnMap = {
   count: number | null; // in the marker: a number that asks for care, 0 = all well, null = nothing is known
   says: string; // the marker's name for screen readers
   icon?: IconName; // instead of the check, when there is nothing to count
+  calm?: boolean; // the number is only a number: nothing there asks for care
 };
 
 export type FarmsMapProps = { farms: FarmOnMap[]; onOpenParcel: (parcel: string) => void };

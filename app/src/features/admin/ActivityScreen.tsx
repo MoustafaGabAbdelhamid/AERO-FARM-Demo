@@ -8,6 +8,7 @@ import { AppText } from "@/components/AppText";
 import { Lead, List, ListRow } from "@/components/List";
 import { Skeleton } from "@/components/Motion";
 import { PickField } from "@/components/PickField";
+import { RolePage } from "@/components/RolePage";
 import { StateMessage } from "@/components/StateMessage";
 import { space } from "@/constants/theme";
 import { Table } from "@/components/Table";
@@ -35,17 +36,13 @@ export function ActivityScreen() {
     const day = dayName(c.at, i18n.language, t("activity.today"), t("activity.yesterday"));
     days.set(day, [...(days.get(day) ?? []), c]);
   }
-  return (
-    <ScrollView
-      style={{ backgroundColor: colors.page }}
-      contentContainerStyle={{ width: "100%", maxWidth: wide ? 1240 : 720, alignSelf: "center", padding: space.lg, gap: space.lg }}
-      refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
-    >
+  const content = (
+    <>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
-        <View style={{ flexGrow: 1, flexBasis: 150 }}>
+        <View style={{ flexGrow: wide ? 0 : 1, flexBasis: wide ? undefined : 150, width: wide ? 260 : undefined }}>
           <PickField label={t("activity.person")} placeholder={t("activity.everyone")} value={person} onChange={setPerson} choices={[{ value: ALL, label: t("activity.everyone") }, ...people.map((p) => ({ value: p.id, label: p.fullName }))]} />
         </View>
-        <View style={{ flexGrow: 1, flexBasis: 150 }}>
+        <View style={{ flexGrow: wide ? 0 : 1, flexBasis: wide ? undefined : 150, width: wide ? 260 : undefined }}>
           <PickField label={t("admin.person.farm")} placeholder={t("activity.allFarms")} value={farm} onChange={setFarm} choices={[{ value: ALL, label: t("activity.allFarms") }, ...farms.map((f) => ({ value: f.id, label: f.name }))]} />
         </View>
       </View>
@@ -60,7 +57,9 @@ export function ActivityScreen() {
           <Table
             rows={list.data}
             keyOf={(c) => c.id}
+            start={{ key: "when", down: true }}
             columns={[
+              { key: "when", title: t("table.when"), width: 0.9, sort: (c) => c.at, cell: (c) => dayAndTime(c.at, i18n.language) },
               {
                 key: "what",
                 title: t("table.change"),
@@ -77,7 +76,6 @@ export function ActivityScreen() {
               },
               { key: "who", title: t("table.who"), sort: (c) => shown(c.who ?? ""), cell: (c) => c.who ?? "" },
               { key: "about", title: t("table.where"), width: 1.4, cell: (c) => c.about.join(" · ") },
-              { key: "when", title: t("table.when"), width: 0.9, sort: (c) => c.at, cell: (c) => dayAndTime(c.at, i18n.language) },
             ]}
           />
         ) : (
@@ -95,7 +93,22 @@ export function ActivityScreen() {
         ))
         )
       )}
-      <AppText variant="caption">{t("activity.locked")}</AppText>
+      {wide ? null : <AppText variant="caption">{t("activity.locked")}</AppText>}
+    </>
+  );
+  if (wide)
+    return (
+      <RolePage title={t("activity.title")} sub={`${t("activity.newest")} ${t("activity.locked")}`} refreshing={list.isRefetching} onRefresh={() => void list.refetch()}>
+        {content}
+      </RolePage>
+    );
+  return (
+    <ScrollView
+      style={{ backgroundColor: colors.page }}
+      contentContainerStyle={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg }}
+      refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
+    >
+      {content}
     </ScrollView>
   );
 }

@@ -27,7 +27,7 @@ import { shown } from "@/lib/names";
 import { useColors, useLooks } from "@/lib/settings";
 import { useActivity, useChangeText } from "./activity";
 import { adminRepo, managedPeople } from "./adminRepo";
-import { unfollowed } from "./attention";
+import { rolesLine, unfollowed } from "./attention";
 import { FirstThree } from "./FirstThree";
 import { ReportMarks } from "./ReportMarks";
 import { marksOf, otherCrop, useReports, waitsForAdmin } from "./reports";
@@ -48,7 +48,7 @@ export function AdminDashboard() {
   const suggested = suggestions.data?.filter((s) => s.state === "waiting");
   const open = requests?.filter((r) => r.status === "waiting" || r.status === "rejected");
   const managed = people && managedPeople(people);
-  const roles = managed && (["farm_owner", "inspector", "moderator"] as const).map((role) => t(`admin.dashboard.${role}`, { count: managed.filter((p) => p.role === role).length })).join(t("common.comma"));
+  const roles = managed && rolesLine(t, managed);
   const openFarms = farms?.filter((f) => !f.archivedAt);
   const empty = !!openFarms && !!managed && (openFarms.length === 0 || managed.length === 0);
   const oldest = waiting?.length ? Math.max(...waiting.map((r) => daysSince(r.receivedAt.slice(0, 10)))) : null;
