@@ -113,6 +113,11 @@ export const adminRepo = {
     return { deviceId: made.id, deviceKey: made.key };
   },
   newSensorKey: async (deviceId: string) => (await api.post<{ key: string }>(`/admin/sensors/${deviceId}/key`)).key,
+  /** Who else could take an open request. */
+  otherInspectors: async (request: string) =>
+    (await api.get<{ inspectors: { id: string; fullName: string; nameEn: string | null; open: number }[] }>(`/admin/requests/${request}/inspectors`)).inspectors.map(({ nameEn, fullName, ...p }) => ({ ...p, name: both(fullName, nameEn) })),
+  /** The same visit for another inspector. id: the new request; null: that square was already asked from them. */
+  moveRequest: (request: string, inspector: string) => api.post<{ id: string | null }>(`/admin/requests/${request}/inspector`, { inspector }),
   setSensorActive: (deviceId: string, isActive: boolean) => api.patch(`/admin/sensors/${deviceId}`, { active: isActive }),
   renameSensor: (deviceId: string, name: string, english: string) => api.patch(`/admin/sensors/${deviceId}`, { name: name.trim(), nameEn: ownEnglish(name, english) }),
 

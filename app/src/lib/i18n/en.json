@@ -564,7 +564,12 @@
       "cancelBody": "{{name}} sees “Cancelled by the Admin”. It stays in your list.",
       "photosNeeded": "Photos",
       "photosHint": "You can change this until a report is sent.",
-      "sent": "What was sent"
+      "sent": "What was sent",
+      "another": "Another inspector",
+      "moveTo": "Send to {{name}}",
+      "willSee": "{{name}} will see the request as cancelled.",
+      "nobodyElse": "No other inspector can see this parcel.",
+      "moved": "The request went to {{name}}"
     },
     "save": "Save",
     "saved": "Saved.",

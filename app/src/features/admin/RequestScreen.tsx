@@ -1,30 +1,34 @@
-// Admin: one request: its state, the inspector, what was sent for it. While nothing has been sent, the number
-// of photos can be changed; while it isn't approved, it can be cancelled.
-import { useQueryClient } from "@tanstack/react-query";
+// Admin: one request: its place on the map, its state, the inspector, what was sent for it. While nothing has been
+// sent, the number of photos can be changed; while it is open, it can go to another inspector or be cancelled.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { AppText } from "@/components/AppText";
-import { Button } from "@/components/Button";
+import { Button, ButtonRow } from "@/components/Button";
 import { Stepper } from "@/components/Form";
 import { FormScroll } from "@/components/FormScroll";
 import { Banner } from "@/components/Label";
-import { Card, Lead, List, ListRow } from "@/components/List";
-import { LoadingScreen } from "@/components/Motion";
+import { Card, ChoiceMark, Lead, List, ListRow } from "@/components/List";
+import { LoadingScreen, Skeleton } from "@/components/Motion";
 import { Thumbnail } from "@/components/Photo";
-import { askFirst } from "@/components/Popup";
+import { askFirst, showToast } from "@/components/Popup";
 import { StateMessage } from "@/components/StateMessage";
-import { space } from "@/constants/theme";
+import { radius, space } from "@/constants/theme";
+import { FieldMap } from "@/features/fields/components/FieldMap";
+import { useField } from "@/features/fields/hooks";
 import { inspectionsRepo, type ReportRequest } from "@/features/inspector/inspectionsRepo";
 import { isToDo, squareNumbers } from "@/features/inspector/requestStyle";
 import { StatusLabel } from "@/features/inspector/StatusLabel";
 import { dayAndTime, shortDate } from "@/lib/dates";
 import { shown } from "@/lib/names";
+import { adminRepo } from "./adminRepo";
 import { useReports } from "./reports";
 import { useAllRequests } from "./ReportsScreen";
-import { useColors } from "@/lib/settings";
+import { useColors, useLooks } from "@/lib/settings";
+import { useWide } from "@/lib/useWide";
 
 export function RequestScreen({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -38,8 +42,11 @@ export function RequestScreen({ id }: { id: string }) {
 
 function Request({ request, n }: { request: ReportRequest; n?: number }) {
   const colors = useColors();
+  const { NEEDS_REPORT } = useLooks();
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const wide = useWide();
+  const field = useField(request.parcelId).data;
   const queryClient = useQueryClient();
   const sent = (useReports().data ?? []).filter((r) => r.requestId === request.id);
   const [failed, setFailed] = useState(false);
@@ -69,7 +76,12 @@ function Request({ request, n }: { request: ReportRequest; n?: number }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.page }}>
       <Stack.Screen options={{ title: shown(request.parcelName) }} />
-      <FormScroll contentContainerStyle={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg }}>
+      <FormScroll contentContainerStyle={{ width: "100%", maxWidth: wide ? 1200 : 720, alignSelf: "center", flexDirection: wide ? "row" : "column", alignItems: wide ? "flex-start" : "stretch", padding: space.lg, gap: space.lg }}>
+        {/* The parcel and the square to visit. No crop health: the admin doesn't see it here. */}
+        <View style={{ flex: wide ? 3 : undefined, height: wide ? 560 : 240, borderRadius: radius.card, overflow: "hidden" }}>
+          {field ? <FieldMap field={field} squares={[]} selected={null} onSelect={() => {}} bottomInset={0} marks={request.square ? [{ key: "asked", corners: request.square, color: NEEDS_REPORT.solid }] : []} /> : <Skeleton height={wide ? 560 : 240} />}
+        </View>
+        <View style={{ flex: wide ? 2 : undefined, gap: space.lg }}>
         <View style={{ gap: space.sm }}>
           <AppText variant="secondary">{n ? t("admin.photos.squareOf", { farm: request.farmName, n }) : request.farmName}</AppText>
           <StatusLabel status={request.status} forAdmin />
@@ -129,8 +141,68 @@ function Request({ request, n }: { request: ReportRequest; n?: number }) {
           </View>
         ) : null}
         {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
+        {isToDo(request) ? <AnotherInspector request={request} /> : null}
         {isToDo(request) ? <Button label={t("admin.requests.cancel")} icon="close" kind="dangerQuiet" inline onPress={cancel} /> : null}
+        </View>
       </FormScroll>
+    </View>
+  );
+}
+
+/** The same visit for somebody else, when this inspector can't go. It needs internet. */
+function AnotherInspector({ request }: { request: ReportRequest }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const others = useQuery({ queryKey: ["admin", "inspectorsFor", request.id], queryFn: () => adminRepo.otherInspectors(request.id), enabled: open });
+  const to = others.data?.find((p) => p.id === chosen);
+
+  const move = async () => {
+    if (!to) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const { id } = await adminRepo.moveRequest(request.id, to.id);
+      showToast({ text: t("admin.requests.moved", { name: shown(to.name) }) });
+      await queryClient.invalidateQueries({ queryKey: ["requests"] });
+      if (id) router.replace({ pathname: "/admin/request/[id]", params: { id } });
+    } catch {
+      setFailed(true);
+      await queryClient.invalidateQueries({ queryKey: ["requests"] });
+    }
+    setBusy(false);
+  };
+
+  if (!open) return <Button label={t("admin.requests.another")} icon="people" kind="secondary" inline onPress={() => setOpen(true)} />;
+  return (
+    <View style={{ gap: space.md }}>
+      <AppText variant="section" accessibilityRole="header">
+        {t("admin.requests.another")}
+      </AppText>
+      {others.isPending ? (
+        <Skeleton height={64} />
+      ) : others.isError ? (
+        <Banner tone="warning" icon="offline" title={t("offline.needsInternet")} />
+      ) : others.data.length === 0 ? (
+        <Banner tone="warning" title={t("admin.requests.nobodyElse")} />
+      ) : (
+        <>
+          <List>
+            {others.data.map((p) => (
+              <ListRow key={p.id} role="radio" title={p.name} sub={t("suggest.openRequests", { count: p.open })} lead={<ChoiceMark on={chosen === p.id} one />} selected={chosen === p.id} onPress={() => setChosen(p.id)} />
+            ))}
+          </List>
+          <AppText variant="secondary">{t("admin.requests.willSee", { name: shown(request.inspectorName ?? "") })}</AppText>
+          <ButtonRow>
+            <Button label={to ? t("admin.requests.moveTo", { name: shown(to.name) }) : t("admin.requests.another")} onPress={() => void move()} disabled={busy || !to} />
+          </ButtonRow>
+        </>
+      )}
+      {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
     </View>
   );
 }

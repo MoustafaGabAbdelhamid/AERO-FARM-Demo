@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 
 import { build, onTop, open, readable } from "../lib/app.mjs";
+import { daysAgo, farmOfItsOwn } from "../lib/farm-of-its-own.mjs";
 import { farm, parcel, who } from "../lib/names.mjs";
 import { newRequest } from "../lib/requests.mjs";
 import { login } from "../lib/server.mjs";
@@ -22,6 +23,8 @@ async function admin(path, options) {
   if (path) await phone.go(path);
   return phone;
 }
+
+const press = (page, name) => onTop(page, page.getByRole("button", { name })).first().click();
 
 /** A new report of inspector.one that waits for the admin. */
 async function report(note, seen = "Onion", second = null) {
@@ -200,4 +203,22 @@ test("the pages with crop health don't open for the admin by address", async () 
     const { page } = await admin(path);
     await page.waitForURL((url) => url.pathname === now);
   }
+});
+
+test("a request shows its place, and can go to another inspector", async () => {
+  const farm = await farmOfItsOwn();
+  farm.picture(daysAgo(2), "not_healthy");
+  const first = await farm.person("inspector", null);
+  const second = await farm.person("inspector", null);
+  const [square] = await farm.squares(farm.parcels[0]);
+  await farm.visit(first.id, farm.parcels[0], [square]);
+  const request = (await first.requests()).find((r) => r.state === "waiting");
+  const { page } = await admin(`/admin/request/${request.id}`);
+  await page.getByRole("application").waitFor(); // its map
+  await press(page, "Another inspector");
+  await page.getByRole("radio", { name: /inspector for a test/ }).first().click();
+  await press(page, /^Send to inspector for a test/);
+  await page.getByText(/^The request went to/).waitFor();
+  assert.equal((await first.requests()).find((r) => r.id === request.id).state, "cancelled");
+  assert.equal((await second.requests()).filter((r) => r.state === "waiting").length, 1);
 });
