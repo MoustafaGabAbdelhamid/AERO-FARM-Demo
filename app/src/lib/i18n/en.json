@@ -523,7 +523,8 @@
       },
       "decidedBy": "{{name}} already decided",
       "decidedApproved": "Approved {{when}}. The first decision counts, so yours was not saved.",
-      "decidedRejected": "Rejected {{when}}. The first decision counts, so yours was not saved."
+      "decidedRejected": "Rejected {{when}}. The first decision counts, so yours was not saved.",
+      "mapKey": "Blue: the square asked for. White dot: where the photos were taken."
     },
     "sensors": {
       "title": "Sensor boxes",
@@ -1182,7 +1183,9 @@
     "change": "Change",
     "who": "Who",
     "where": "Where",
-    "when": "When"
+    "when": "When",
+    "made": "Made",
+    "notice": "To notice"
   },
   "share": {
     "title": "One page to share",

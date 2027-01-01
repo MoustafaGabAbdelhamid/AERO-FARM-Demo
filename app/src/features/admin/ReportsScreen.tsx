@@ -81,10 +81,50 @@ export function ReportsScreen() {
 function ToCheck() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const wide = useWide();
   const reports = (useReports().data ?? []).filter(waitsForAdmin);
   const crops = useCrops().data ?? [];
   const fields = useFields().data ?? [];
   if (reports.length === 0) return <StateMessage icon="report" title={t("admin.photos.emptyTitle")} body={t("admin.photos.empty")} />;
+  const marked = (i: (typeof reports)[number]) => {
+    const different = otherCrop(i, fields.find((f) => f.id === i.parcelId), crops);
+    return different || marksOf(i).length > 0 ? (
+      <>
+        {different ? <Tag tone="danger" icon="different" text={t("admin.photos.different")} /> : null}
+        <ReportMarks report={i} />
+      </>
+    ) : null;
+  };
+  const open = (id: string) => router.push({ pathname: "/admin/report/[id]", params: { id } });
+  if (wide)
+    return (
+      <Table
+        rows={reports}
+        keyOf={(i) => i.id}
+        nameOf={(i) => shown(i.parcelName)}
+        onOpen={(i) => open(i.id)}
+        columns={[
+          {
+            key: "parcel",
+            title: t("table.parcel"),
+            width: 1.6,
+            sort: (i) => shown(i.parcelName),
+            cell: (i) => (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+                <Thumbnail path={i.photoPaths[0]} />
+                <AppText variant="bodyStrong" style={{ flexShrink: 1 }}>
+                  {i.parcelName}
+                </AppText>
+              </View>
+            ),
+          },
+          { key: "farm", title: t("table.farm"), width: 1.2, sort: (i) => shown(i.farmName), cell: (i) => i.farmName },
+          { key: "inspector", title: t("table.inspector"), width: 1, sort: (i) => shown(i.inspectorName ?? ""), cell: (i) => i.inspectorName ?? "" },
+          { key: "made", title: t("table.made"), width: 1, sort: (i) => i.photoDate, cell: (i) => dayAndTime(i.photoDate, i18n.language) },
+          { key: "marks", title: t("table.notice"), width: 1.4, cell: (i) => <View style={{ alignItems: "flex-start", gap: 4 }}>{marked(i)}</View> },
+        ]}
+      />
+    );
   return (
     <List>
       {reports.map((i) => (
@@ -93,15 +133,8 @@ function ToCheck() {
           title={i.parcelName}
           sub={[i.farmName, i.inspectorName, t("admin.requests.photos", { count: i.photoPaths.length }), t("admin.photos.made", { when: dayAndTime(i.photoDate, i18n.language) })].filter(Boolean).join(" · ")}
           lead={<Thumbnail path={i.photoPaths[0]} />}
-          labels={
-            otherCrop(i, fields.find((f) => f.id === i.parcelId), crops) || marksOf(i).length > 0 ? (
-              <>
-                {otherCrop(i, fields.find((f) => f.id === i.parcelId), crops) ? <Tag tone="danger" icon="different" text={t("admin.photos.different")} /> : null}
-                <ReportMarks report={i} />
-              </>
-            ) : null
-          }
-          onPress={() => router.push({ pathname: "/admin/report/[id]", params: { id: i.id } })}
+          labels={marked(i)}
+          onPress={() => open(i.id)}
         />
       ))}
     </List>

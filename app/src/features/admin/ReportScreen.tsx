@@ -36,6 +36,7 @@ import { CropAfter, CropQuestion } from "./CropQuestion";
 import { ReportMarks } from "./ReportMarks";
 import { otherCrop, useReports } from "./reports";
 import { useColors, useLooks } from "@/lib/settings";
+import { useWide } from "@/lib/useWide";
 
 const READY = ["dark", "unclear", "place"] as const; // the usual reasons to reject
 type Ready = (typeof READY)[number];
@@ -56,6 +57,7 @@ function Report({ report }: { report: Inspection }) {
   const colors = useColors();
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const wide = useWide();
   const queryClient = useQueryClient();
   const crops = useCrops().data ?? [];
   const nameOf = useCropName();
@@ -109,66 +111,108 @@ function Report({ report }: { report: Inspection }) {
     await refresh();
   };
 
+  const about = (
+    <View style={{ gap: space.sm }}>
+      <AppText variant="secondary">{number ? t("admin.photos.squareOf", { farm: report.farmName, n: number }) : report.farmName}</AppText>
+      {waits || !report.requestId ? null : <StatusLabel status={report.review ?? "pending"} forAdmin />}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+        <ReportMarks report={report} />
+      </View>
+      {report.review === "rejected" && report.reviewNote ? <AppText variant="body" raw>{t("admin.photos.rejectedBecause", { reason: report.reviewNote })}</AppText> : null}
+    </View>
+  );
+  const photos = (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+      {report.photoPaths.map((path, n) => (
+        <Photo key={path} path={path} label={t("admin.photos.photoOf", { parcel: shown(report.parcelName), n: n + 1 })} />
+      ))}
+    </View>
+  );
+  const seen = (
+    <>
+      <View style={{ flexDirection: "row", gap: space.md }}>
+        <CropBox title={t("admin.photos.recorded")} crops={field ? [{ crop: field.crop, name: t(`crop.${field.crop}`) }] : []} />
+        <CropBox title={t("admin.photos.seen")} attention={different} crops={seenIds.map((c) => ({ crop: crops.find((x) => x.id === c)?.crop ?? "none", name: nameOf(crops, c) }))} />
+      </View>
+      {report.review === "approved" && report.requestId && field ? <CropAfter report={report} field={field} different={different} onAsk={() => setAsking("later")} /> : null}
+      {report.isMixed ? <AppText variant="secondary">{t("admin.photos.mixed")}</AppText> : null}
+    </>
+  );
+  const facts = (
+    <>
+      {report.inspectorName ? <Fact icon="account" text={report.inspectorName} /> : null}
+      <Fact
+        icon="oldData"
+        text={t("admin.photos.made", { when: dayAndTime(report.photoDate, i18n.language) })}
+        more={late ? t("admin.photos.arrived", { when: dayAndTime(report.receivedAt, i18n.language) }) : undefined}
+      />
+      <Fact icon="gps" text={t(`admin.photos.place.${place}`, { m: distance })} more={t("admin.photos.gps", { acc: Math.round(report.gpsAccuracyM) })} />
+      {report.note ? <Fact icon="note" text={report.note} written /> : null}
+    </>
+  );
+  // The asked square, and a dot where the photos were taken. No crop health.
+  const map = field ? (
+    <View style={{ height: wide ? 600 : 200, borderRadius: radius.card, overflow: "hidden" }}>
+      <FieldMap
+        field={field}
+        squares={[]}
+        selected={null}
+        onSelect={() => {}}
+        bottomInset={0}
+        marks={[
+          ...(request?.square ? [{ key: "asked", corners: request.square, color: NEEDS_REPORT.solid }] : []),
+          { key: "taken", corners: dotAt(report.lat, report.lng), color: mapStyle.line },
+        ]}
+      />
+    </View>
+  ) : null;
+  const end = (
+    <>
+      {waits ? <AppText variant="caption">{t("admin.photos.crops")}</AppText> : null}
+      {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
+    </>
+  );
+  const buttons = waits ? (
+    <>
+      <Button label={t("admin.photos.reject")} kind="dangerQuiet" onPress={() => setRejecting(true)} disabled={busy} />
+      <Button label={t("admin.photos.approve")} icon="gotIt" onPress={() => void answer(true)} disabled={busy} />
+    </>
+  ) : null;
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.page }}>
       <Stack.Screen options={{ title: shown(report.parcelName) }} />
-      <ScrollView contentContainerStyle={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
-        <View style={{ gap: space.sm }}>
-          <AppText variant="secondary">{number ? t("admin.photos.squareOf", { farm: report.farmName, n: number }) : report.farmName}</AppText>
-          {waits || !report.requestId ? null : <StatusLabel status={report.review ?? "pending"} forAdmin />}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-            <ReportMarks report={report} />
+      {wide ? (
+        // A computer shows the report and the map side by side, with the answer under the report.
+        <ScrollView contentContainerStyle={{ width: "100%", maxWidth: 1200, alignSelf: "center", flexDirection: "row", alignItems: "flex-start", padding: space.xl, gap: space.lg }}>
+          <View style={{ flex: 1, gap: space.lg }}>
+            <Card>
+              {about}
+              {facts}
+            </Card>
+            <Card>{photos}</Card>
+            {seen}
+            {end}
+            {buttons ? <ButtonRow>{buttons}</ButtonRow> : null}
           </View>
-          {report.review === "rejected" && report.reviewNote ? <AppText variant="body" raw>{t("admin.photos.rejectedBecause", { reason: report.reviewNote })}</AppText> : null}
-        </View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-          {report.photoPaths.map((path, n) => (
-            <Photo key={path} path={path} label={t("admin.photos.photoOf", { parcel: shown(report.parcelName), n: n + 1 })} />
-          ))}
-        </View>
-
-        <View style={{ flexDirection: "row", gap: space.md }}>
-          <CropBox title={t("admin.photos.recorded")} crops={field ? [{ crop: field.crop, name: t(`crop.${field.crop}`) }] : []} />
-          <CropBox title={t("admin.photos.seen")} attention={different} crops={seenIds.map((c) => ({ crop: crops.find((x) => x.id === c)?.crop ?? "none", name: nameOf(crops, c) }))} />
-        </View>
-        {report.review === "approved" && report.requestId && field ? <CropAfter report={report} field={field} different={different} onAsk={() => setAsking("later")} /> : null}
-        {report.isMixed ? <AppText variant="secondary">{t("admin.photos.mixed")}</AppText> : null}
-
-        <Card>
-          {report.inspectorName ? <Fact icon="account" text={report.inspectorName} /> : null}
-          <Fact
-            icon="oldData"
-            text={t("admin.photos.made", { when: dayAndTime(report.photoDate, i18n.language) })}
-            more={late ? t("admin.photos.arrived", { when: dayAndTime(report.receivedAt, i18n.language) }) : undefined}
-          />
-          <Fact icon="gps" text={t(`admin.photos.place.${place}`, { m: distance })} more={t("admin.photos.gps", { acc: Math.round(report.gpsAccuracyM) })} />
-          {report.note ? <Fact icon="note" text={report.note} written /> : null}
-        </Card>
-        {field ? (
-          <View style={{ height: 200, borderRadius: radius.card, overflow: "hidden" }}>
-            <FieldMap
-              field={field}
-              squares={[]}
-              selected={null}
-              onSelect={() => {}}
-              bottomInset={0}
-              marks={[
-                ...(request?.square ? [{ key: "asked", corners: request.square, color: NEEDS_REPORT.solid }] : []),
-                { key: "taken", corners: dotAt(report.lat, report.lng), color: mapStyle.line },
-              ]}
-            />
+          <View style={{ flex: 1, gap: space.sm }}>
+            {map}
+            <AppText variant="caption">{t("admin.photos.mapKey")}</AppText>
           </View>
-        ) : null}
-        {waits ? <AppText variant="caption">{t("admin.photos.crops")}</AppText> : null}
-        {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
-      </ScrollView>
-
-      {waits ? (
-        <BottomBar>
-          <Button label={t("admin.photos.reject")} kind="dangerQuiet" onPress={() => setRejecting(true)} disabled={busy} />
-          <Button label={t("admin.photos.approve")} icon="gotIt" onPress={() => void answer(true)} disabled={busy} />
-        </BottomBar>
-      ) : null}
+        </ScrollView>
+      ) : (
+        <>
+          <ScrollView contentContainerStyle={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
+            {about}
+            {photos}
+            {seen}
+            <Card>{facts}</Card>
+            {map}
+            {end}
+          </ScrollView>
+          {buttons ? <BottomBar>{buttons}</BottomBar> : null}
+        </>
+      )}
 
       <Sheet visible={rejecting} title={t("admin.photos.rejectTitle")} onClose={() => setRejecting(false)}>
         <ChoiceChips

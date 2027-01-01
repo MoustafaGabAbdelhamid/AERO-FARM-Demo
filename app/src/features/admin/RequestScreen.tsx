@@ -82,17 +82,19 @@ function Request({ request, n }: { request: ReportRequest; n?: number }) {
           {field ? <FieldMap field={field} squares={[]} selected={null} onSelect={() => {}} bottomInset={0} marks={request.square ? [{ key: "asked", corners: request.square, color: NEEDS_REPORT.solid }] : []} /> : <Skeleton height={wide ? 560 : 240} />}
         </View>
         <View style={{ flex: wide ? 2 : undefined, gap: space.lg }}>
-        <View style={{ gap: space.sm }}>
-          <AppText variant="secondary">{n ? t("admin.photos.squareOf", { farm: request.farmName, n }) : request.farmName}</AppText>
-          <StatusLabel status={request.status} forAdmin />
-          {request.status === "rejected" && request.lastReviewNote ? (
-            <AppText variant="body" raw>
-              {t("admin.photos.rejectedBecause", { reason: request.lastReviewNote })}
-            </AppText>
-          ) : null}
-        </View>
-        <Card>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+        <AppText variant="secondary">{n ? t("admin.photos.squareOf", { farm: request.farmName, n }) : request.farmName}</AppText>
+        {/* The request in one card: its state, who goes, how many photos, and the last answer. */}
+        <List>
+          <View style={{ alignItems: "flex-start", padding: space.lg }}>
+            <StatusLabel status={request.status} forAdmin />
+          </View>
+          <ListRow
+            title={request.inspectorName ?? ""}
+            sub={t("inspect.askedOn", { date: shortDate(request.requestedAt.slice(0, 10), 0, i18n.language) })}
+            lead={<Lead icon="account" />}
+            onPress={() => router.push({ pathname: "/admin/person/[id]", params: { id: request.inspectorId } })}
+          />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg }}>
             <View style={{ flex: 1 }}>
               <AppText variant="bodyStrong">{t("admin.requests.photosNeeded")}</AppText>
               {request.status === "waiting" ? <AppText variant="caption">{t("admin.requests.photosHint")}</AppText> : null}
@@ -113,14 +115,13 @@ function Request({ request, n }: { request: ReportRequest; n?: number }) {
               <AppText variant="section">{request.photosNeeded}</AppText>
             )}
           </View>
-        </Card>
-        <List>
-          <ListRow
-            title={request.inspectorName ?? ""}
-            sub={t("inspect.askedOn", { date: shortDate(request.requestedAt.slice(0, 10), 0, i18n.language) })}
-            lead={<Lead icon="account" />}
-            onPress={() => router.push({ pathname: "/admin/person/[id]", params: { id: request.inspectorId } })}
-          />
+          {request.status === "rejected" && request.lastReviewNote ? (
+            <View style={{ padding: space.lg }}>
+              <AppText variant="body" raw>
+                {t("admin.photos.rejectedBecause", { reason: request.lastReviewNote })}
+              </AppText>
+            </View>
+          ) : null}
         </List>
         {sent.length > 0 ? (
           <View style={{ gap: space.md }}>
@@ -142,7 +143,7 @@ function Request({ request, n }: { request: ReportRequest; n?: number }) {
         ) : null}
         {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
         {isToDo(request) ? <AnotherInspector request={request} /> : null}
-        {isToDo(request) ? <Button label={t("admin.requests.cancel")} icon="close" kind="dangerQuiet" inline onPress={cancel} /> : null}
+        {isToDo(request) ? <Button label={t("admin.requests.cancel")} icon="close" kind="dangerQuiet" onPress={cancel} /> : null}
         </View>
       </FormScroll>
     </View>
@@ -177,9 +178,9 @@ function AnotherInspector({ request }: { request: ReportRequest }) {
     setBusy(false);
   };
 
-  if (!open) return <Button label={t("admin.requests.another")} icon="people" kind="secondary" inline onPress={() => setOpen(true)} />;
+  if (!open) return <Button label={t("admin.requests.another")} icon="people" kind="secondary" onPress={() => setOpen(true)} />;
   return (
-    <View style={{ gap: space.md }}>
+    <Card>
       <AppText variant="section" accessibilityRole="header">
         {t("admin.requests.another")}
       </AppText>
@@ -203,6 +204,6 @@ function AnotherInspector({ request }: { request: ReportRequest }) {
         </>
       )}
       {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
-    </View>
+    </Card>
   );
 }
