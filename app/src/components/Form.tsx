@@ -17,9 +17,10 @@ export function TextField({
   error,
   icon,
   end,
+  ltr,
   ref,
   ...input
-}: { label: string; hint?: string; error?: string | null; icon?: IconName; end?: React.ReactNode; ref?: React.Ref<ComponentRef<typeof TextInput>> } & TextInputProps) {
+}: { label: string; hint?: string; error?: string | null; icon?: IconName; end?: React.ReactNode; ltr?: boolean; ref?: React.Ref<ComponentRef<typeof TextInput>> } & TextInputProps) {
   const colors = useColors();
   const { i18n } = useTranslation();
   const [focused, setFocused] = useState(false);
@@ -27,8 +28,12 @@ export function TextField({
   return (
     <View style={{ gap: 6 }}>
       <AppText variant="bodyStrong">{label}</AppText>
+      {/* ltr: usernames, passwords and numbers read from the left in both languages, and what ends the box
+          (the eye) stays on the right. */}
       <View
+        {...(ltr && Platform.OS === "web" ? ({ dir: "ltr" } as object) : null)}
         style={{
+          direction: ltr ? "ltr" : undefined,
           minHeight: touch.min + 4,
           flexDirection: "row",
           alignItems: "center",
@@ -72,6 +77,7 @@ export function TextField({
             },
             Platform.OS === "web" ? { outlineStyle: "none" as never } : null, // the box shows it
             input.multiline ? { minHeight: 96 } : null,
+            ltr ? { direction: "ltr", textAlign: "left", writingDirection: "ltr" } : null,
             input.style,
           ]}
         />
@@ -159,12 +165,13 @@ export function ChoiceChips<T extends string | number>({
 }
 
 /** One of two to four things: a row with the chosen one marked. */
-export function Segments<T extends string | number>({ label, choices, value, onChange }: { label?: string; choices: Choice<T>[]; value: T; onChange: (v: T) => void }) {
+/** fixed: the choices keep their places, the first on the left, also in Arabic. */
+export function Segments<T extends string | number>({ label, choices, value, onChange, fixed }: { label?: string; choices: Choice<T>[]; value: T; onChange: (v: T) => void; fixed?: boolean }) {
   const colors = useColors();
   return (
     <View style={{ gap: 6 }}>
       {label ? <AppText variant="bodyStrong">{label}</AppText> : null}
-      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, padding: 4, borderRadius: radius.card, backgroundColor: colors.sunk }}>
+      <View accessibilityRole="radiogroup" {...(fixed && Platform.OS === "web" ? ({ dir: "ltr" } as object) : null)} style={{ direction: fixed ? "ltr" : undefined, flexDirection: "row", flexWrap: "wrap", gap: 4, padding: 4, borderRadius: radius.card, backgroundColor: colors.sunk }}>
         {choices.map((c) => {
           const on = c.value === value;
           return (

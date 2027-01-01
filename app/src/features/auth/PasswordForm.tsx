@@ -10,7 +10,6 @@ import { ApiError, isOffline } from "@/lib/api";
 import { useAuth } from "./authStore";
 import { useColors } from "@/lib/settings";
 
-const LTR = { direction: "ltr", textAlign: "left", writingDirection: "ltr" } as const;
 export const SHORTEST = 8;
 
 export function PasswordForm({ askCurrent, submit, onDone }: { askCurrent: boolean; submit: string; onDone: () => void }) {
@@ -43,7 +42,7 @@ export function PasswordForm({ askCurrent, submit, onDone }: { askCurrent: boole
       setBusy(false);
     }
   };
-  const box = { secureTextEntry: !visible, autoCapitalize: "none", autoCorrect: false, maxLength: 72, style: LTR } as const;
+  const box = { secureTextEntry: !visible, autoCapitalize: "none", autoCorrect: false, maxLength: 72, ltr: true } as const;
   return (
     <>
       {askCurrent ? (

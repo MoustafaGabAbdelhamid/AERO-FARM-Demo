@@ -51,10 +51,10 @@ test("what is typed stays when the look or the language changes", async () => {
   await page.waitForTimeout(800);
   assert.equal(await behind(page, "No login, or forgot your password?"), "rgb(12, 23, 27)");
   assert.equal(await page.getByRole("textbox", { name: "Username" }).inputValue(), "somebody");
-  await page.getByRole("radio", { name: "العربية" }).click();
+  await page.getByRole("button", { name: "العربية" }).click();
   await readable(page, "دخول");
   assert.equal(await page.locator("input").first().inputValue(), "somebody");
-  await page.getByRole("radio", { name: "English" }).click();
+  await page.getByRole("button", { name: "English" }).click();
 
   await phone.logIn("admin.one");
   await page.getByRole("tab").first().waitFor();

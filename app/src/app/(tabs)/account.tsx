@@ -44,7 +44,7 @@ function PhoneSheet({ onClose }: { onClose: () => void }) {
   };
   return (
     <Sheet visible title={t("admin.person.phoneNumber")} onClose={onClose}>
-      <TextField label={t("account.yourPhone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" maxLength={20} error={error} style={{ direction: "ltr", textAlign: "left", writingDirection: "ltr" }} />
+      <TextField label={t("account.yourPhone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" maxLength={20} error={error} ltr />
       {profile?.role === "farm_owner" ? <AppText variant="secondary">{t("account.whoSeesPhone")}</AppText> : null}
       <AppText variant="caption">{t("account.onlyAdmin")}</AppText>
       <ButtonRow>

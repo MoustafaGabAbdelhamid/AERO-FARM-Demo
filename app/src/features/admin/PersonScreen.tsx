@@ -278,7 +278,7 @@ function DetailsSheet({ person, onClose, onSaved }: { person: Person; onClose: (
     <Sheet visible title={t("admin.person.edit")} onClose={onClose}>
       <TextField label={t("admin.people.name")} value={name} onChangeText={setName} maxLength={80} />
       <EnglishNameField value={shownEnglish} onChangeText={setEnglish} />
-      <TextField label={t("admin.people.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={20} style={{ direction: "ltr", textAlign: "left", writingDirection: "ltr" }} />
+      <TextField label={t("admin.people.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={20} ltr />
       <AppText variant="caption">{t("admin.person.lockedHint")}</AppText>
       {failed ? <Banner tone="danger" title={t("admin.person.failed")} /> : null}
       <ButtonRow>

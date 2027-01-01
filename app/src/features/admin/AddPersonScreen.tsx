@@ -20,7 +20,6 @@ import { useColors } from "@/lib/settings";
 
 const NEW_ROLES: Role[] = ["farm_owner", "moderator", "inspector"]; // roles the admin can give
 const USERNAME = /^[a-z0-9][a-z0-9._-]{2,29}$/;
-const LTR = { direction: "ltr", textAlign: "left", writingDirection: "ltr" } as const;
 // "Ahmed Ali" -> "ahmed.ali" (only a suggestion; the admin can change it)
 const suggestUsername = (name: string) =>
   name
@@ -79,9 +78,9 @@ export function AddPersonScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           maxLength={30}
-          style={LTR}
+          ltr
         />
-        <TextField label={t("admin.people.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={20} style={LTR} />
+        <TextField label={t("admin.people.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={20} ltr />
         {failed ? <Banner tone="danger" title={t("admin.people.addFailed")} /> : null}
       </FormScroll>
       <BottomBar>
