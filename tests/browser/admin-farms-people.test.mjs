@@ -197,3 +197,34 @@ test("a farm's page says who can see it, marks parcels without an owner, and giv
   for await (const c of await (await download).createReadStream()) chunks.push(c);
   assert.equal(Buffer.concat(chunks).toString("utf8"), kml);
 });
+
+test("the people card says how many of each role, and the People page has the same total", async () => {
+  const people = await (await login("admin.one")).people();
+  const managed = people.filter((p) => p.role !== "admin" && p.active);
+  const of = (role) => managed.filter((p) => p.role === role).length;
+  const off = people.filter((p) => !p.active).length;
+  const { page } = await admin();
+  await page.getByRole("button", { name: new RegExp(`^${managed.length} People\\. ${of("farm_owner")} farm owners?, ${of("inspector")} inspectors?, ${of("moderator")} moderators?$`) }).click();
+  await readable(page, `${managed.length} people`);
+  if (off) await readable(page, `${off} switched off, not counted`);
+});
+
+test("a page opened from a link has a back arrow that leads home", async () => {
+  const { page } = await admin("/admin/person/new");
+  await page.getByRole("button", { name: "Go back" }).click();
+  await page.getByRole("tab").first().waitFor();
+  assert.equal(new URL(page.url()).pathname, "/");
+});
+
+test("a switch is drawn inside its card in Arabic", async () => {
+  const owner = (await (await login("admin.one")).people()).find((p) => p.username === "owner.one");
+  const { page } = await admin(`/admin/person/${owner.id}`, { language: "ar" });
+  const toggle = page.getByRole("switch").first();
+  await toggle.scrollIntoViewIfNeeded();
+  // Everything that the switch draws (its line and its dot) is inside its own frame.
+  const outside = await toggle.evaluate((input) => {
+    const frame = input.parentElement.getBoundingClientRect();
+    return [...input.parentElement.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width && (r.left < frame.left - 1 || r.right > frame.right + 1)).length;
+  });
+  assert.equal(outside, 0);
+});

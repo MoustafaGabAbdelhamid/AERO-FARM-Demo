@@ -18,7 +18,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 
-import { Button, ButtonRow } from "@/components/Button";
+import { Button, ButtonRow, IconButton } from "@/components/Button";
 import { FullPage } from "@/components/FullPage";
 import { LoadingScreen } from "@/components/Motion";
 import { Banner } from "@/components/Label";
@@ -232,6 +232,7 @@ function AppStack({
 }) {
   const colors = useColors();
   const { t } = useTranslation();
+  const router = useRouter();
   // The navigation's own colours (behind and between screens) follow the app's palette too;
   // otherwise its light grey shows under short screens in dark mode.
   const base = dark ? DarkTheme : DefaultTheme;
@@ -250,7 +251,9 @@ function AppStack({
   return (
     <ThemeProvider value={navTheme}>
       <Stack
-        screenOptions={{
+        screenOptions={({ navigation }) => ({
+          // A page opened from a link has nothing behind it: its arrow leads home.
+          ...(navigation.canGoBack() ? null : { headerLeft: () => <IconButton icon="back" label={t("common.goBack")} color={colors.brand} onPress={() => router.replace("/")} /> }),
           // Until a screen knows its name (a farm, a parcel) its title is empty, never "field/[id]".
           title: "",
           // iPhones slide by themselves; Android gets the same slide, from the side the language reads.
@@ -268,7 +271,7 @@ function AppStack({
             direction: rtl ? "rtl" : "ltr",
           },
           headerBackButtonDisplayMode: "minimal",
-        }}
+        })}
       >
         <Stack.Protected guard={loggedIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "AERO-FARM", animation: "fade" }} />

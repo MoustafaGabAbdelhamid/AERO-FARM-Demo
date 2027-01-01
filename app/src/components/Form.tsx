@@ -301,7 +301,7 @@ export function SwitchRow({ label, value, onChange }: { label: string; value: bo
         {label}
       </AppText>
       {/* The browser draws the dot from the left in both languages, and needs its colour by another name. */}
-      <View style={Platform.OS === "web" ? { direction: "ltr" } : null}>
+      <View {...(Platform.OS === "web" ? ({ dir: "ltr" } as object) : null)} style={Platform.OS === "web" ? { direction: "ltr" } : null}>
         <Switch
           value={value}
           onValueChange={onChange}

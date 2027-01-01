@@ -27,6 +27,8 @@ export type PictureJob = {
 };
 /** What needs the admin's care: a farm without its pictures, a missing backup. */
 export type Warnings = { farmsWithoutPictures: { id: string; name: string }[]; backup: { missing: boolean; last: string | null } };
+/** The people the admin manages, on the dashboard and on the People page: switched on, and no admin. */
+export const managedPeople = (everyone: Person[]) => everyone.filter((p) => p.role !== "admin" && p.isActive);
 export type ArchiveInfo = { people: number; reports: number; openRequests: number; archivedAt: string | null; nameTaken: boolean };
 export type CropResult = "now" | "next";
 export type CropChange = { id: string; from: number | null; to: number | null; madeAt: string; madeBy: string | null; canUndo: boolean };

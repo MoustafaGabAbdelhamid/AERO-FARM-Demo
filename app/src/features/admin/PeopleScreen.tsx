@@ -21,7 +21,7 @@ import { shortDate } from "@/lib/dates";
 import { shown } from "@/lib/names";
 import { useWide } from "@/lib/useWide";
 import { AdminPage } from "./AdminPage";
-import { adminRepo, type Person } from "./adminRepo";
+import { adminRepo, type Person, managedPeople } from "./adminRepo";
 
 const GROUPS: Role[] = ["farm_owner", "inspector", "moderator", "admin"];
 const NEEDS = ["never", "nothing", "off"] as const;
@@ -59,7 +59,7 @@ export function PeopleScreen() {
   return (
     <AdminPage
       over={t("tabs.people")}
-      title={people.isPending ? t("top.loading") : people.isError ? t("tabs.people") : t("top.admin.people", { count: people.data.length })}
+      title={people.isPending ? t("top.loading") : people.isError ? t("tabs.people") : t("top.admin.people", { count: managedPeople(people.data).length })}
       refreshing={people.isRefetching}
       onRefresh={() => void people.refetch()}
       wideActions={<Button label={t("admin.people.add")} icon="addPerson" small inline onPress={() => router.push("/admin/person/new")} />}
@@ -75,11 +75,12 @@ export function PeopleScreen() {
         <StateMessage icon="offline" title={t("admin.loadError")} body={t("admin.loadErrorBody")} actionLabel={t("common.retry")} onAction={() => void people.refetch()} />
       ) : (
         <>
+          {count("off") > 0 ? <AppText variant="secondary">{t("admin.people.offApart", { count: count("off") })}</AppText> : null}
           {NEEDS.some((n) => count(n) > 0) ? (
             <ChoiceChips
               value={filter}
               onChange={setFilter}
-              choices={[{ value: "all" as const, label: `${t("admin.photos.all")} ${everyone.length}` }, ...NEEDS.filter((n) => count(n) > 0 || n === filter).map((n) => ({ value: n, label: `${t(`admin.people.need.${n}`)} ${count(n)}` }))]}
+              choices={[{ value: "all" as const, label: t("admin.photos.all") }, ...NEEDS.filter((n) => count(n) > 0 || n === filter).map((n) => ({ value: n, label: `${t(`admin.people.need.${n}`)} ${count(n)}` }))]}
             />
           ) : null}
           {wide ? (

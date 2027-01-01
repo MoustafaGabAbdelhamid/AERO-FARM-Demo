@@ -46,7 +46,7 @@ export function Button({ label, icon, onPress, kind = "primary", hint, disabled,
       accessibilityHint={hint}
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => ({
-        ...(inline ? { alignSelf: "flex-start" as const } : { flex: 1 }),
+        ...(inline ? { alignSelf: "flex-start" as const } : { flexGrow: 1, flexShrink: 1, flexBasis: "auto" as const }),
         minHeight: small ? touch.small : touch.min + 4,
         flexDirection: "row",
         alignItems: "center",
@@ -69,9 +69,9 @@ export function Button({ label, icon, onPress, kind = "primary", hint, disabled,
   );
 }
 
-/** Buttons beside each other, equally wide. */
+/** Buttons beside each other; when their words don't fit on one line, one under the other. */
 export function ButtonRow({ children }: { children: React.ReactNode }) {
-  return <View style={{ flexDirection: "row", gap: space.sm }}>{children}</View>;
+  return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>{children}</View>;
 }
 
 /** A button that is only a picture, for things everybody knows: back, close, my place. */

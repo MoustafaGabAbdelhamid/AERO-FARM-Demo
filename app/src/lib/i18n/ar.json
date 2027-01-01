@@ -26,6 +26,7 @@
     "none": "بدون محصول"
   },
   "common": {
+    "comma": "، ",
     "area": "{{feddan}} فدان ({{ha}} هكتار)",
     "retry": "حاول مرة أخرى",
     "close": "إغلاق",
@@ -485,7 +486,13 @@
         "never": "لم يسجل الدخول بعد",
         "nothing": "بدون أراضٍ",
         "off": "موقوف"
-      }
+      },
+      "offApart_zero": "لا أحد موقوف",
+      "offApart_one": "شخص واحد موقوف، لا يُحسب",
+      "offApart_two": "شخصان موقوفان، لا يُحسبان",
+      "offApart_few": "{{count}} أشخاص موقوفين، لا يُحسبون",
+      "offApart_many": "{{count}} شخصًا موقوفًا، لا يُحسبون",
+      "offApart_other": "{{count}} شخص موقوف، لا يُحسبون"
     },
     "person": {
       "notFound": "الشخص غير موجود",
@@ -612,7 +619,25 @@
       "quick": "إجراءات سريعة",
       "addPerson": "إضافة شخص",
       "addFarm": "إضافة مزرعة",
-      "toCheck": "تقارير للمراجعة"
+      "toCheck": "تقارير للمراجعة",
+      "farm_owner_zero": "لا ملاك",
+      "farm_owner_one": "مالك واحد",
+      "farm_owner_two": "مالكان",
+      "farm_owner_few": "{{count}} ملاك",
+      "farm_owner_many": "{{count}} مالكًا",
+      "farm_owner_other": "{{count}} مالك",
+      "inspector_zero": "لا مفتشين",
+      "inspector_one": "مفتش واحد",
+      "inspector_two": "مفتشان",
+      "inspector_few": "{{count}} مفتشين",
+      "inspector_many": "{{count}} مفتشًا",
+      "inspector_other": "{{count}} مفتش",
+      "moderator_zero": "لا مشرفين",
+      "moderator_one": "مشرف واحد",
+      "moderator_two": "مشرفان",
+      "moderator_few": "{{count}} مشرفين",
+      "moderator_many": "{{count}} مشرفًا",
+      "moderator_other": "{{count}} مشرف"
     },
     "requests": {
       "title": "التقارير المطلوبة",

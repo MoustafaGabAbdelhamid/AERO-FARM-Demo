@@ -17,7 +17,7 @@ import { useSuggestions } from "@/features/moderator/suggestionsRepo";
 import { dayAndTime, shortDate } from "@/lib/dates";
 import { useActivity, useChangeText } from "./activity";
 import { AdminPage } from "./AdminPage";
-import { adminRepo } from "./adminRepo";
+import { adminRepo, managedPeople } from "./adminRepo";
 import { useColors } from "@/lib/settings";
 
 export function AdminHomeScreen() {
@@ -32,8 +32,8 @@ export function AdminHomeScreen() {
   const changes = useActivity().data?.slice(0, 3) ?? [];
   const text = useChangeText();
   const warnings = useQuery({ queryKey: ["admin", "warnings"], queryFn: adminRepo.warnings }).data;
-  // The people the admin manages: the admin account itself isn't counted, nor who is switched off.
-  const managed = people.data?.filter((p) => p.role !== "admin" && p.isActive);
+  const managed = people.data && managedPeople(people.data);
+  const roles = managed && (["farm_owner", "inspector", "moderator"] as const).map((role) => t(`admin.dashboard.${role}`, { count: managed.filter((p) => p.role === role).length })).join(t("common.comma"));
 
   const openFarms = farms.data?.filter((f) => !f.archivedAt);
   const empty = !!openFarms && !!managed && (openFarms.length === 0 || managed.length === 0);
@@ -66,7 +66,7 @@ export function AdminHomeScreen() {
         </View>
         <View style={{ flexDirection: "row", gap: space.md }}>
           <Tile icon="fields" value={openFarms?.length} label={t("admin.dashboard.farms")} href="/farms" />
-          <Tile icon="people" value={managed?.length} label={t("admin.dashboard.people")} href="/people" />
+          <Tile icon="people" value={managed?.length} label={t("admin.dashboard.people")} sub={roles} href="/people" />
         </View>
       </View>
 
@@ -122,7 +122,7 @@ function FirstThree({ farm, person }: { farm: boolean; person: boolean }) {
   );
 }
 
-function Tile({ icon, value, label, href, attention = false }: { icon: IconName; value: number | undefined; label: string; href: Href; attention?: boolean }) {
+function Tile({ icon, value, label, sub, href, attention = false }: { icon: IconName; value: number | undefined; label: string; sub?: string; href: Href; attention?: boolean }) {
   const colors = useColors();
   const router = useRouter();
   const words = attention ? colors.warningText : colors.text;
@@ -131,7 +131,7 @@ function Tile({ icon, value, label, href, attention = false }: { icon: IconName;
     <Pressable
       onPress={() => router.push(href)}
       accessibilityRole="button"
-      accessibilityLabel={`${number} ${label}`}
+      accessibilityLabel={[`${number} ${label}`, sub].filter(Boolean).join(". ")}
       style={({ pressed }) => ({
         flex: 1,
         flexDirection: "row",
@@ -150,6 +150,7 @@ function Tile({ icon, value, label, href, attention = false }: { icon: IconName;
         <AppText variant="secondary" color={words} style={{ fontFamily: fonts.semibold }}>
           {label}
         </AppText>
+        {sub ? <AppText variant="caption">{sub}</AppText> : null}
       </View>
       <Icon name={icon} size={24} color={words} />
     </Pressable>
