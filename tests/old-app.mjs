@@ -20,6 +20,8 @@ let failed = true;
 try {
   // Today's made-up data: it is made the way the backend allows now (a visit starts from a suggestion).
   cpSync(join(ROOT, "tests", "made-up"), join(old, "tests", "made-up"), { recursive: true });
+  // And today's way of starting the copy, which knows BACKEND_TO_TEST (releases before 30 December 2026 don't).
+  cpSync(join(ROOT, "tests", "lib", "copy-ours.mjs"), join(old, "tests", "lib", "copy-ours.mjs"));
   for (const part of ["app", "tests"]) execFileSync("npm", ["ci", "--no-audit", "--no-fund"], { cwd: join(old, part), shell: true, stdio: "inherit" });
   console.log(`The app of ${tag} with today's backend`);
   failed = spawnSync(process.execPath, ["run.mjs", "browser"], { cwd: join(old, "tests"), stdio: "inherit", env: { ...process.env, BACKEND_TO_TEST: join(ROOT, "server") } }).status !== 0;
