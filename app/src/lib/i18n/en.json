@@ -756,7 +756,12 @@
       "noChanges": "No changes yet.",
       "isNew": "New",
       "andMore_one": "{{count}} more",
-      "andMore_other": "{{count}} more"
+      "andMore_other": "{{count}} more",
+      "allFarms": "All farms",
+      "where": "Where things wait",
+      "pressFarm": "Press a farm to see its parcels",
+      "farmWaits_one": "{{name}}: {{count}} thing waits",
+      "farmWaits_other": "{{name}}: {{count}} things wait"
     }
   },
   "farms": {

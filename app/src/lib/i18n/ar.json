@@ -946,7 +946,16 @@
       "andMore_two": "واثنان آخران",
       "andMore_few": "و{{count}} آخرين",
       "andMore_many": "و{{count}} آخرين",
-      "andMore_other": "و{{count}} آخرين"
+      "andMore_other": "و{{count}} آخرين",
+      "allFarms": "كل المزارع",
+      "where": "أين ينتظرك عمل",
+      "pressFarm": "اضغط على مزرعة لترى أراضيها",
+      "farmWaits_zero": "{{name}}: لا شيء ينتظر",
+      "farmWaits_one": "{{name}}: شيء واحد ينتظر",
+      "farmWaits_two": "{{name}}: شيئان ينتظران",
+      "farmWaits_few": "{{name}}: {{count}} أشياء تنتظر",
+      "farmWaits_many": "{{name}}: {{count}} شيئًا ينتظر",
+      "farmWaits_other": "{{name}}: {{count}} شيء ينتظر"
     }
   },
   "farms": {

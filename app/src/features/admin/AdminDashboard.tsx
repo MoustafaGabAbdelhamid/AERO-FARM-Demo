@@ -8,6 +8,7 @@ import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
+import { FarmsMap } from "@/components/FarmsMap";
 import { ChoiceChips } from "@/components/Form";
 import { Icon, type IconName } from "@/components/Icon";
 import { Tag } from "@/components/Label";
@@ -79,6 +80,7 @@ export function AdminDashboard() {
           <NeedsAttention />
         </View>
         <View style={{ flex: 5, minWidth: 0, gap: space.lg }}>
+          <Where />
           <Visits />
           <Changes />
         </View>
@@ -226,6 +228,32 @@ function Waiting() {
     >
       {!reports || !suggestions ? <Skeleton height={140} /> : rows.length === 0 ? <Empty text={t("admin.dash.noneWaits")} /> : rows.slice(0, SHOWN).map((r, i) => r.row(i === 0))}
       {rows.length > SHOWN ? <Empty text={t("admin.dash.more", { count: rows.length - SHOWN })} /> : null}
+    </Panel>
+  );
+}
+
+/** One marker for each farm, with what waits there. Parcels without crop health after a press. */
+function Where() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const farms = useQuery({ queryKey: ["admin", "farms"], queryFn: adminRepo.farms }).data?.filter((f) => !f.archivedAt);
+  const fields = useFields().data;
+  const reports = useReports().data;
+  const suggestions = useSuggestions().data;
+  const waitsOn = [...(reports?.filter(waitsForAdmin) ?? []), ...(suggestions?.filter((s) => s.state === "waiting") ?? [])].map((x) => fields?.find((f) => f.id === x.parcelId)?.farmId);
+  const onMap = (farms ?? []).map((farm) => {
+    const count = waitsOn.filter((id) => id === farm.id).length;
+    return {
+      id: farm.id,
+      name: farm.name,
+      parcels: (fields ?? []).filter((f) => f.farmId === farm.id).map((f) => ({ id: f.id, name: f.name, boundary: f.boundary, status: "noData" as const, outlineOnly: true })),
+      count,
+      says: t("admin.dash.farmWaits", { name: shown(farm.name), count }),
+    };
+  });
+  return (
+    <Panel title={t("admin.dash.where")} end={<AppText variant="secondary">{t("admin.dash.pressFarm")}</AppText>}>
+      <View style={{ height: 320 }}>{fields && farms ? <FarmsMap farms={onMap} onOpenParcel={(id) => router.push({ pathname: "/admin/parcel", params: { id } })} /> : <Skeleton height={320} />}</View>
     </Panel>
   );
 }

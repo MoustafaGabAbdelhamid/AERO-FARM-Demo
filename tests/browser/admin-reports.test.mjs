@@ -239,6 +239,18 @@ test("on a computer, the dashboard's numbers are the menu's and the lists', and 
   const open = await number(/^\d+ Open requests/);
   const requests = (await own.admin.requests()).filter((r) => r.state === "waiting" || r.state === "rejected");
   assert.equal(open, requests.length);
+  // The map of all farms: a farm's marker, its parcels (no crop health), back, and a parcel opens.
+  const where = page.getByRole("region", { name: "Where things wait" });
+  const marker = where.getByRole("button", { name: new RegExp(`${own.name.split(" ").at(-1)}: 0 things wait`) });
+  await marker.press("Enter"); // test farms lie close together, and their markers overlap
+  await where.getByRole("button", { name: "All farms" }).click();
+  await marker.press("Enter"); // test farms lie close together, and their markers overlap
+  const shapes = where.locator("polygon[data-testid^=shape-]");
+  assert.equal(await shapes.count(), 2);
+  assert.equal(new Set(await shapes.evaluateAll((all) => all.map((p) => p.getAttribute("fill")))).size, 1); // plain: one colour
+  await where.getByTestId(`shape-${own.parcels[0]}`).click({ position: { x: 20, y: 60 } });
+  await page.waitForURL(/\/admin\/parcel\?id=/);
+  await page.goBack();
   await page.getByRole("button", { name: /^\d+ Open requests/ }).click();
   await page.waitForURL(/part=requests/);
 });

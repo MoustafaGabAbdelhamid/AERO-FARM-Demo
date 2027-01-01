@@ -21,13 +21,14 @@ function PictureUnder({ picture: p, toScreen }: { picture: NonNullable<Props["pi
 
 type Props = {
   points: LatLng[]; // what must be visible at the start, and what the map stays near
+  farthest?: number; // how far out it can go; one farm needs less than a country
   bottomInset?: number; // covered by a panel
   endInset?: number; // covered by a panel at the side
   picture?: { uri: string; south: number; west: number; north: number; east: number } | null; // instead of the tiles, without internet
   children: (toScreen: ToScreen, size: { w: number; h: number }) => ReactNode;
 };
 
-export function TileMap({ points, bottomInset = 0, endInset = 0, picture, children }: Props) {
+export function TileMap({ points, farthest = FARTHEST, bottomInset = 0, endInset = 0, picture, children }: Props) {
   const colors = useColors();
   const { t, i18n } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
@@ -43,21 +44,21 @@ export function TileMap({ points, bottomInset = 0, endInset = 0, picture, childr
   const framed = useMemo<Look>(() => {
     const w = Math.max(size.w - endInset - 56, 40);
     const h = Math.max(size.h - bottomInset - 56, 40);
-    const zoom = between(Math.log2(Math.min(w / Math.max(area.east - area.west, 1e-9), h / Math.max(area.south - area.north, 1e-9)) / TILE), FARTHEST, CLOSEST);
+    const zoom = between(Math.log2(Math.min(w / Math.max(area.east - area.west, 1e-9), h / Math.max(area.south - area.north, 1e-9)) / TILE), farthest, CLOSEST);
     const scale = TILE * 2 ** zoom;
     return { zoom, middle: { x: (area.west + area.east) / 2 + ((rtl ? -1 : 1) * endInset) / 2 / scale, y: (area.north + area.south) / 2 + bottomInset / 2 / scale } };
-  }, [area, size, bottomInset, endInset, rtl]);
+  }, [area, size, bottomInset, endInset, rtl, farthest]);
   const look = moved ?? framed;
   const scale = TILE * 2 ** look.zoom;
 
   // The farm never gets lost: its middle stays within one window of the view.
   const go = (next: Look) => {
-    const zoom = between(next.zoom, FARTHEST, CLOSEST);
+    const zoom = between(next.zoom, farthest, CLOSEST);
     const [w, h] = [size.w / (TILE * 2 ** zoom) / 2, size.h / (TILE * 2 ** zoom) / 2];
     setMoved({ zoom, middle: { x: between(next.middle.x, area.west - w, area.east + w), y: between(next.middle.y, area.north - h, area.south + h) } });
   };
   const zoomBy = (steps: number, at: Place = { x: size.w / 2, y: size.h / 2 }) => {
-    const zoom = between(look.zoom + steps, FARTHEST, CLOSEST);
+    const zoom = between(look.zoom + steps, farthest, CLOSEST);
     const after = TILE * 2 ** zoom;
     const [dx, dy] = [at.x - size.w / 2, at.y - size.h / 2];
     // The place under the pointer stays under it.

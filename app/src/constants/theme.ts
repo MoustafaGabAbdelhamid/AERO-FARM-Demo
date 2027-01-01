@@ -140,6 +140,9 @@ export const mapStyle = {
   // Giving parcels: the chosen ones, and the ones that somebody has.
   chosen: "#1D6FB5",
   given: "#0B1A20",
+  // A farm's marker on the map of all farms: something to do there, or nothing.
+  care: "#B4500A",
+  quiet: "#4A5A60",
   // The sign of a state on a dark tag.
   sign: { healthy: "#8FE0B5", watch: "#F7CB22", stressed: "#FFA766", critical: "#FF9C9C", noData: "#C4CCD0", transition: "#D8C7A4" },
 } as const;
