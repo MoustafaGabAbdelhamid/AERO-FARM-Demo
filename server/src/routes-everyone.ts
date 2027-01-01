@@ -64,14 +64,15 @@ const STATE = `json_build_object('when', x.horizon, 'state', x.status, 'cause', 
 
 /**
  * The parcels a person sees, each with what that person may know:
- *   moderator, admin   states with their numbers, now and the forecasts
+ *   moderator          states with their numbers, now and the forecasts
+ *   admin              no crop health (ADR 0006)
  *   farm owner         only the current state, in one of two levels
  *   inspector          nothing of the model, and not the recorded crop
  */
 async function parcelsFor(ask: Ask, only: string | null) {
   const role = await roleOf(ask);
   const results =
-    role === "moderator" || role === "admin"
+    role === "moderator"
       ? `select x.parcel_id, json_agg(${STATE}) as states, bool_or(x.clouds) as clouds from public.current_states($1) x group by x.parcel_id`
       : role === "farm_owner"
         ? `select parcel_id, json_build_array(json_build_object('when', 'now', 'state', state, 'level', level, 'cause', cause, 'picture', picture, 'source', source)) as states, clouds from public.owner_states()`
@@ -115,7 +116,7 @@ everyone.get("/parcels/:id/squares", async (c) => {
 everyone.get("/parcels/:id/weeks", async (c) =>
   c.json({
     weeks: await as(c.var.person, async (ask) => {
-      if (!["moderator", "admin"].includes((await roleOf(ask)) ?? "")) no(403, "not_allowed");
+      if ((await roleOf(ask)) !== "moderator") no(403, "not_allowed");
       return ask(
         `select s.run_id as run, r.week_start as week, r.picture_date as picture, s.status::text as state, s.main_cause as cause, s.score
          from public.parcel_status s join public.weekly_runs r on r.id = s.run_id
@@ -168,7 +169,7 @@ everyone.get("/access", async (c) => {
   });
 });
 
-/** Did the owners act? For moderators and the admin. */
+/** Did the owners act? For moderators. */
 everyone.get("/parcels/:id/owners", async (c) =>
   c.json({
     owners: await as(c.var.person, (ask) => ask(`select name, name_en as "nameEn", since, done_at as "doneAt", better_at as "betterAt" from public.owner_actions($1)`, [id(c.req.param("id"))])),

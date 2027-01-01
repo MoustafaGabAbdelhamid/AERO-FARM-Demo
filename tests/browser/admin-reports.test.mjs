@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 
 import { build, onTop, open, readable } from "../lib/app.mjs";
-import { parcel, who } from "../lib/names.mjs";
+import { farm, parcel, who } from "../lib/names.mjs";
 import { newRequest } from "../lib/requests.mjs";
 import { login } from "../lib/server.mjs";
 
@@ -193,4 +193,11 @@ test("the last changes are on the dashboard, and all of them in a list by person
   await page.getByRole("button", { name: /^Farm:/ }).click();
   await page.getByRole("radio", { name: "Hill Farm" }).click();
   await onTop(page, page.getByText("Person switched on")).first().waitFor({ state: "detached" });
+});
+
+test("the pages with crop health don't open for the admin by address", async () => {
+  for (const [path, now] of [[`/field/${parcel.canal}`, "/admin/parcel"], [`/history?id=${parcel.canal}`, "/admin/parcel"], [`/share?id=${parcel.canal}`, "/admin/parcel"], [`/farm?id=${farm.green}`, "/admin/farm"]]) {
+    const { page } = await admin(path);
+    await page.waitForURL((url) => url.pathname === now);
+  }
 });

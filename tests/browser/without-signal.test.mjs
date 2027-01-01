@@ -259,3 +259,13 @@ test("a request cancelled while the inspector was away: the report still arrives
   assert.equal(report.afterCancelling, true);
   assert.equal((await login("admin.one")).constructor, Object);
 });
+
+test("the admin's phone keeps no squares and no weeks of a parcel", async () => {
+  const farm = await farmOfItsOwn();
+  farm.picture(daysAgo(2), "not_healthy");
+  const phone = await phoneOf("admin.one", { password: MADE_UP });
+  const kept = () => phone.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("aerofarm.safe.copy.")));
+  await phone.page.waitForFunction(() => Object.keys(localStorage).some((k) => k.includes('"admin","parcels"')));
+  await settle(phone.page);
+  assert.deepEqual((await kept()).filter((k) => /squares|history|suggestionHealth/.test(k)), []);
+});

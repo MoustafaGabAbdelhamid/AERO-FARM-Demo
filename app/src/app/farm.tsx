@@ -9,5 +9,6 @@ export default function FarmRoute() {
   const role = useAuth().profile?.role;
   if (role === "inspector") return <Redirect href={{ pathname: "/map", params: { farm: id } }} />;
   if (role === "farm_owner") return <Redirect href="/" />;
+  if (role === "admin") return <Redirect href={{ pathname: "/admin/farm", params: { id } }} />;
   return <FarmScreen farmId={id} />;
 }
