@@ -208,6 +208,16 @@ test("the people card says how many of each role, and the People page has the sa
   if (off) await readable(page, `${off} switched off, not counted`);
 });
 
+test("the home on a phone lists what needs attention, and has no farm map or charts", async () => {
+  const { page } = await admin();
+  const attention = page.getByRole("region", { name: "Needs attention" });
+  await attention.getByText(/^\d+ parcels? (has|have) no owner$/).waitFor();
+  assert.equal(await page.getByRole("region", { name: "Where things wait" }).count(), 0);
+  assert.equal(await page.getByRole("application").count(), 0);
+  await attention.getByRole("button", { name: "Give" }).first().click();
+  await page.waitForURL(/\/(admin\/farm|farms)/);
+});
+
 test("a page opened from a link has a back arrow that leads home", async () => {
   const { page } = await admin("/admin/person/new");
   await page.getByRole("button", { name: "Go back" }).click();

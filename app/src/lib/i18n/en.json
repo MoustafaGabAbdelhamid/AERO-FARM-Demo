@@ -989,8 +989,7 @@
     "backupLast": "The last good one is from {{date}}. Tell the project owner.",
     "backupNever": "There is none yet. Tell the project owner.",
     "pictures": "{{name}}: pictures failed",
-    "picturesBody": "The satellite job stopped. It tries again tonight.",
-    "openFarm": "Open the farm"
+    "picturesBody": "The satellite job stopped. It tries again tonight."
   },
   "suggest": {
     "squares_one": "{{count}} square",

@@ -260,7 +260,7 @@ function Where() {
 
 type Concern = { key: string; icon: IconName; tone: Tone; title: string; sub?: string; go?: { label: string; href: Href } };
 
-function NeedsAttention() {
+export function NeedsAttention() {
   const { t, i18n } = useTranslation();
   const colors = useColors();
   const router = useRouter();
