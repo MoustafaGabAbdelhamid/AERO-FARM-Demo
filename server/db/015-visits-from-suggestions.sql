@@ -29,4 +29,5 @@ end;
 $$;
 revoke all on function public.admin_accept_suggestion(uuid, uuid, integer, text) from public;
 grant execute on function public.admin_accept_suggestion(uuid, uuid, integer, text) to person;
-drop function public.admin_request_reports(uuid, jsonb);
+-- public.admin_request_reports stays, unused: the backend of the version before still calls it after a
+-- `release -- back`, and the database only grows.
