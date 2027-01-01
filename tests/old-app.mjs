@@ -1,7 +1,7 @@
 // People update the app late. So before a release: the app and the browser tests of the LAST release, against
 // the backend as it is now.   npm run test:old-app   (about 10 minutes; needs Docker and no running copy)
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +18,8 @@ const old = join(mkdtempSync(join(tmpdir(), "aerofarm-old-app-")), "code");
 git("worktree", "add", "--detach", old, tag);
 let failed = true;
 try {
+  // Today's made-up data: it is made the way the backend allows now (a visit starts from a suggestion).
+  cpSync(join(ROOT, "tests", "made-up"), join(old, "tests", "made-up"), { recursive: true });
   for (const part of ["app", "tests"]) execFileSync("npm", ["ci", "--no-audit", "--no-fund"], { cwd: join(old, part), shell: true, stdio: "inherit" });
   console.log(`The app of ${tag} with today's backend`);
   failed = spawnSync(process.execPath, ["run.mjs", "browser"], { cwd: join(old, "tests"), stdio: "inherit", env: { ...process.env, BACKEND_TO_TEST: join(ROOT, "server") } }).status !== 0;
