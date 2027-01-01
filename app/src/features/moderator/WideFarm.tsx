@@ -41,7 +41,10 @@ export function WideFarm({ farm, listed, period, onPeriod, filter, onFilter, bad
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md }}>
           <View style={{ flexGrow: 1 }}>
             <AppText variant="title" accessibilityRole="header">
-              {farm.name}
+              {t("top.moderator.bad", { count: bad })}
+            </AppText>
+            <AppText variant="secondary">
+              {[t("moderator.farmLine", { count: farm.parcels.length }), t("farms.feddan", { n: feddan(farm.parcels.reduce((sum, f) => sum + f.areaHa, 0)) })].join(t("common.comma"))}
             </AppText>
             {!picture ? (
               <AppText variant="caption">{t("moderator.noPicture")}</AppText>

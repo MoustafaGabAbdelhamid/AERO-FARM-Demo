@@ -138,7 +138,7 @@ test("the map can be dragged, zoomed and moved with keys; a drag is not a tap", 
   await map.focus();
   await page.keyboard.press("ArrowRight");
   assert.ok((await at()) < before - 60);
-  await page.mouse.click(box.x + 420, box.y + 420);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await onTop(page, page.getByRole("button", { name: "Close", exact: true })).waitFor(); // a tap still opens the square
 });
 
@@ -255,4 +255,20 @@ test("the admin's farms, people, sensor boxes and activity: what is missing, who
   await page.getByRole("dialog", { name: "Garden Box 1" }).waitFor({ state: "detached" });
   await menu(page).getByRole("link", { name: "Activity" }).click();
   await page.getByRole("button", { name: "Sort by When" }).click();
+});
+
+test("the moderator's farm, parcel and suggestions pages: the same facts, laid out for a computer", async () => {
+  const { page, go } = await computer("moderator.one", `/farm?id=${farm.green}`);
+  await page.getByRole("heading", { name: /^\d+ parcels? (is|are) not healthy$/ }).waitFor();
+  await readable(page, /^5 parcels, 17\.\d feddan$/);
+  await go(`/field/${parcel.south}`);
+  await page.getByRole("heading", { name: "South parcel" }).last().waitFor(); // the bar on top has the name too
+  await page.getByRole("button", { name: "Suggest a visit" }).waitFor();
+  await page.getByRole("heading", { name: "What comes next" }).waitFor();
+  await page.getByRole("heading", { name: "Measures, out of 100" }).waitFor();
+  await menu(page).getByRole("link", { name: "Suggestions" }).click();
+  await page.getByRole("button", { name: "Sort by Sent" }).waitFor();
+  await page.getByRole("radio", { name: /^Accepted/ }).click();
+  await page.getByRole("row").nth(1).click();
+  await page.waitForURL(/\/field\//);
 });

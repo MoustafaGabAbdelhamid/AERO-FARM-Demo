@@ -1033,6 +1033,11 @@
       "waiting": "Waiting for the Admin",
       "accepted": "Accepted: an Inspector goes",
       "declined": "Declined"
+    },
+    "filter": {
+      "waiting": "Waiting {{n}}",
+      "accepted": "Accepted {{n}}",
+      "declined": "Declined {{n}}"
     }
   },
   "password": {
@@ -1202,7 +1207,11 @@
     "notice": "To notice",
     "missing": "Missing",
     "box": "Box",
-    "lastReading": "Last reading"
+    "lastReading": "Last reading",
+    "sent": "Sent",
+    "squares": "Squares",
+    "why": "Why",
+    "answer": "Answer"
   },
   "share": {
     "title": "One page to share",
