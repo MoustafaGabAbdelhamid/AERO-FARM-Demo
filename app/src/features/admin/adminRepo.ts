@@ -84,6 +84,8 @@ export const adminRepo = {
 
   assignments: async (profileId: string): Promise<Assignment[]> =>
     (await api.get<{ access: { id: string; farm: string; parcel: string | null }[] }>(`/access?person=${profileId}`)).access.map((a) => ({ id: a.id, farmId: a.farm, parcelId: a.parcel })),
+  /** Every access there is: who follows which farm or parcel. */
+  everyAccess: async () => (await api.get<{ access: { person: string; farm: string; parcel: string | null }[] }>("/access")).access,
   /** How much each person can see: whole farms and single parcels. Who isn't in it sees nothing. */
   allAccess: async (): Promise<Map<string, { farms: number; parcels: number }>> => {
     const { access } = await api.get<{ access: { person: string; parcel: string | null }[] }>("/access");

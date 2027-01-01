@@ -1,4 +1,4 @@
-// Admin dashboard: what waits for the admin first, then the numbers and quick actions. No crop results
+// Admin dashboard on a phone: what waits for the admin first, then the numbers and quick actions. No crop results
 // here: those are for moderators and farm owners.
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, type Href } from "expo-router";
@@ -16,11 +16,19 @@ import { inspectionsRepo } from "@/features/inspector/inspectionsRepo";
 import { useSuggestions } from "@/features/moderator/suggestionsRepo";
 import { dayAndTime, shortDate } from "@/lib/dates";
 import { useActivity, useChangeText } from "./activity";
+import { AdminDashboard } from "./AdminDashboard";
 import { AdminPage } from "./AdminPage";
+import { FirstThree } from "./FirstThree";
 import { adminRepo, managedPeople } from "./adminRepo";
 import { useColors } from "@/lib/settings";
+import { useWide } from "@/lib/useWide";
 
+/** A computer has its own dashboard; a phone has this page. */
 export function AdminHomeScreen() {
+  return useWide() ? <AdminDashboard /> : <PhoneHome />;
+}
+
+function PhoneHome() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const { profile } = useAuth();
@@ -96,29 +104,6 @@ export function AdminHomeScreen() {
         </>
       ) : null}
     </AdminPage>
-  );
-}
-
-/** An empty system: what to do first, second and third. */
-function FirstThree({ farm, person }: { farm: boolean; person: boolean }) {
-  const { t } = useTranslation();
-  const router = useRouter();
-  const steps = [
-    { key: "farm", done: farm, href: "/admin/import" },
-    { key: "person", done: person, href: "/admin/person/new" },
-    { key: "give", done: false, href: "/people" },
-  ] as const;
-  return (
-    <View style={{ gap: space.md }}>
-      <AppText variant="section" accessibilityRole="header">
-        {t("admin.start.title")}
-      </AppText>
-      <List>
-        {steps.map((s, i) => (
-          <ListRow key={s.key} title={`${i + 1}. ${t(`admin.start.${s.key}`)}`} sub={t(`admin.start.${s.key}Body`)} lead={<Lead icon={s.done ? "gotIt" : s.key === "farm" ? "addFarm" : s.key === "person" ? "addPerson" : "fields"} tone={s.done ? "success" : "info"} />} onPress={() => router.push(s.href)} />
-        ))}
-      </List>
-    </View>
   );
 }
 

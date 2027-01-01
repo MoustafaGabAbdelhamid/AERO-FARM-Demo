@@ -222,3 +222,23 @@ test("a request shows its place, and can go to another inspector", async () => {
   assert.equal((await first.requests()).find((r) => r.id === request.id).state, "cancelled");
   assert.equal((await second.requests()).filter((r) => r.state === "waiting").length, 1);
 });
+
+test("on a computer, the dashboard's numbers are the menu's and the lists', and what needs care is listed", async () => {
+  const own = await farmOfItsOwn({ parcels: 2 }); // one owner, for the first parcel; no moderator
+  const window = await app.phone({ width: 1360, height: 900 });
+  await window.logIn("admin.one");
+  const { page } = window;
+  const menu = page.getByRole("navigation", { name: "Menu" });
+  await menu.waitFor();
+  const number = async (name) => Number((await page.getByRole("button", { name }).first().getAttribute("aria-label")).match(/^\d+/)[0]);
+  const care = page.getByRole("region", { name: "Needs attention" });
+  await care.getByText(/parcels? (has|have) no owner$/).waitFor();
+  await care.getByText(/parcels? (has|have) no moderator$/).waitFor();
+  await care.getByText(/No visit can start there\.$/).waitFor();
+  assert.equal(await page.getByRole("link", { name: /^Reports to check/ }).getAttribute("aria-label"), `Reports to check, ${await number(/^\d+ Reports to check/)}`);
+  const open = await number(/^\d+ Open requests/);
+  const requests = (await own.admin.requests()).filter((r) => r.state === "waiting" || r.state === "rejected");
+  assert.equal(open, requests.length);
+  await page.getByRole("button", { name: /^\d+ Open requests/ }).click();
+  await page.waitForURL(/part=requests/);
+});
