@@ -6,6 +6,7 @@ import { Platform, StyleSheet, Text, type TextProps } from "react-native";
 import { fonts, fontSize, lineHeight, maxFontScale } from "@/constants/theme";
 import { shown } from "@/lib/names";
 import { useColors } from "@/lib/settings";
+import { useWide } from "@/lib/useWide";
 
 type Variant = "title" | "section" | "body" | "bodyStrong" | "secondary" | "caption" | "small";
 
@@ -19,6 +20,9 @@ const VARIANTS: Record<Variant, { size: number; font: string; color: "text" | "t
   caption: { size: fontSize.caption, font: fonts.regular, color: "textSecondary" },
   small: { size: fontSize.small, font: fonts.regular, color: "textSecondary" },
 };
+
+// A computer is read from a desk, and shows more at once.
+const WIDE_SIZE: Record<Variant, number> = { title: 27, section: 17, body: 15, bodyStrong: 15, secondary: 14, caption: 13, small: 13 };
 
 // raw: show the text exactly as given (no Arabic digits, no English names), e.g. the word "العربية"
 // on the language button, which must read the same in both languages.
@@ -37,14 +41,15 @@ export function AppText({ variant = "body", color, style, children, raw, ...rest
   const v = VARIANTS[variant];
   const { i18n } = useTranslation();
   const rtl = i18n.language === "ar";
-  const size = StyleSheet.flatten(style)?.fontSize ?? v.size;
+  const plain = useWide() ? WIDE_SIZE[variant] : v.size;
+  const size = StyleSheet.flatten(style)?.fontSize ?? plain;
   return (
     <Text
       maxFontSizeMultiplier={maxFontScale}
       style={[
         {
           fontFamily: v.font,
-          fontSize: v.size,
+          fontSize: plain,
           lineHeight: lineHeight(size, rtl),
           ...(rtl && size >= 22 ? { paddingBottom: 4 } : null), // the tail of a last ع or ج
           color: color ?? colors[v.color],

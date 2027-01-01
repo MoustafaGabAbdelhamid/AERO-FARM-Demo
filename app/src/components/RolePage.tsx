@@ -39,7 +39,7 @@ export function RolePage({ over, title, sub, end, action, wideActions, children,
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: space.lg }}>
           <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 260 }}>
             {over ? <AppText variant="secondary">{over}</AppText> : null}
-            <AppText accessibilityRole="header" variant="title" style={{ fontSize: 30 }}>
+            <AppText accessibilityRole="header" variant="title">
               {title}
             </AppText>
             {sub ? <AppText variant="secondary">{sub}</AppText> : null}

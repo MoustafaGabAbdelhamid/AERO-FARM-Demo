@@ -33,6 +33,8 @@ import { OwnersAndReports } from "./components/OwnersAndReports";
 import { TrialNote } from "./components/TrialNote";
 import { feddan } from "./farms";
 import { dayOf } from "./scoreTrend";
+import { useWide } from "@/lib/useWide";
+import { shown } from "@/lib/names";
 import { useColors, useLooks } from "@/lib/settings";
 import { useTapHint } from "@/lib/tapHint";
 
@@ -50,6 +52,7 @@ export function ModeratorParcelScreen({ id, week }: { id: string; week?: string 
 
 function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
   const colors = useColors();
+  const wide = useWide();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const panel = useRef<ComponentRef<typeof BottomSheet>>(null);
@@ -73,7 +76,8 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
 
   return (
     <View onLayout={onLayout} style={{ flex: 1, backgroundColor: colors.page }}>
-      <Stack.Screen options={{ headerShown: false }} />
+      {/* On a computer the bar on top has the name and the way back. */}
+      <Stack.Screen options={{ headerShown: wide, title: shown(field.name) }} />
       <FieldMap
         field={field}
         squares={shownSquares}
@@ -87,7 +91,7 @@ function ParcelDetail({ field, runId }: { field: Field; runId?: string }) {
         bottomInset={inset}
         endInset={endInset}
       />
-      <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
+      {wide ? null : <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />}
       {hint && squares.length > 0 ? <MapNote icon="tapHint" text={t("moderator.tapHint")} bottom={inset} end={endInset} /> : null}
 
       <MapPanel ref={panel}>

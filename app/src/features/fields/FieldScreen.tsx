@@ -31,6 +31,8 @@ import { PictureDate } from "./components/PictureDate";
 import { OwnerSensorTips } from "@/features/sensors/SensorCard";
 import { useField, useFieldSquares } from "./hooks";
 import type { Field, FieldSquare } from "./types";
+import { useWide } from "@/lib/useWide";
+import { shown } from "@/lib/names";
 import { useColors, useLooks } from "@/lib/settings";
 import { useTapHint } from "@/lib/tapHint";
 
@@ -46,6 +48,7 @@ export function FieldScreen({ id, focusProblem = false }: { id: string; focusPro
 
 function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: boolean }) {
   const colors = useColors();
+  const wide = useWide();
   const { t } = useTranslation();
   const router = useRouter();
   const panel = useRef<ComponentRef<typeof BottomSheet>>(null);
@@ -64,7 +67,8 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
 
   return (
     <View onLayout={onLayout} style={{ flex: 1, backgroundColor: colors.page }}>
-      <Stack.Screen options={{ headerShown: false }} />
+      {/* On a computer the bar on top has the name and the way back. */}
+      <Stack.Screen options={{ headerShown: wide, title: shown(field.name) }} />
       <FieldMap
         field={field}
         squares={squares}
@@ -80,7 +84,7 @@ function FieldDetail({ field, focusProblem }: { field: Field; focusProblem: bool
         frameOn={problemArea}
         showMe={showMe}
       />
-      <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
+      {wide ? null : <MapButton icon="back" label={t("common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />}
       {/* The browser's drawing has no place to show yet. */}
       {Platform.OS === "web" ? null : <MapButton icon="gps" label={t("owner.myPlace")} side="end" onPress={() => void findMe()} />}
       {hint && squares.length > 0 ? <MapNote icon="tapHint" text={t("field.tapHint")} bottom={inset} end={endInset} /> : null}

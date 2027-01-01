@@ -11,6 +11,7 @@ import { radius, space, touch, type Palette } from "@/constants/theme";
 import { AppText } from "./AppText";
 import { Icon, type IconName } from "./Icon";
 import { useColors } from "@/lib/settings";
+import { useWide } from "@/lib/useWide";
 
 export type ButtonKind = "primary" | "secondary" | "soft" | "danger" | "dangerQuiet" | "quiet";
 
@@ -37,6 +38,7 @@ type Props = {
 
 export function Button({ label, icon, onPress, kind = "primary", hint, disabled, small, inline }: Props) {
   const colors = useColors();
+  const wide = useWide();
   const c = disabled ? { fill: colors.sunk, edge: colors.sunk, words: colors.textSecondary } : look(colors, kind);
   return (
     <Pressable
@@ -47,7 +49,7 @@ export function Button({ label, icon, onPress, kind = "primary", hint, disabled,
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => ({
         ...(inline ? { alignSelf: "flex-start" as const } : { flexGrow: 1, flexShrink: 1, flexBasis: "auto" as const }),
-        minHeight: small ? touch.small : touch.min + 4,
+        minHeight: wide ? (small ? 38 : 42) : small ? touch.small : touch.min + 4,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",

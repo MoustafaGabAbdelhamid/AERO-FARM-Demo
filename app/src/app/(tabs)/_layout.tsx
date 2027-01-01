@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
 import { Icon, type IconName } from "@/components/Icon";
+import { TopBar } from "@/components/TopBar";
 import { fonts } from "@/constants/theme";
 import { useAuth } from "@/features/auth/authStore";
 import { usePlaces } from "@/features/places";
@@ -45,7 +46,8 @@ export default function TabsLayout() {
     <Tabs
       backBehavior="history"
       screenOptions={{
-        headerShown: false,
+        headerShown: wide, // on a computer, one slim bar is on top of every page
+        header: () => <TopBar />,
         animation: "fade",
         // Each tab is its own native container: Arabic lays it out right to left too.
         sceneStyle: { direction: rtl ? "rtl" : "ltr" },

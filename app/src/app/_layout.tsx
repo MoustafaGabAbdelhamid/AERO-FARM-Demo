@@ -26,6 +26,7 @@ import { OfflineLine, useOfflineLine } from "@/components/OfflineLine";
 import { PopupHost, showToast } from "@/components/Popup";
 import { PushAsk } from "@/components/PushAsk";
 import { SideMenu } from "@/components/SideMenu";
+import { TopBar } from "@/components/TopBar";
 import { WebOffline } from "@/components/WebOffline";
 import { UpdateNeeded } from "@/components/UpdateNeeded";
 import { fonts } from "@/constants/theme";
@@ -233,6 +234,7 @@ function AppStack({
   const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
+  const wide = useWide();
   // The navigation's own colours (behind and between screens) follow the app's palette too;
   // otherwise its light grey shows under short screens in dark mode.
   const base = dark ? DarkTheme : DefaultTheme;
@@ -252,6 +254,8 @@ function AppStack({
     <ThemeProvider value={navTheme}>
       <Stack
         screenOptions={({ navigation }) => ({
+          // On a computer, one slim bar is on top of every page.
+          ...(wide && loggedIn ? { header: ({ options }: { options: { title?: string } }) => <TopBar title={options.title} under /> } : null),
           // A page opened from a link has nothing behind it: its arrow leads home.
           ...(navigation.canGoBack() ? null : { headerLeft: () => <IconButton icon="back" label={t("common.goBack")} color={colors.brand} onPress={() => router.replace("/")} /> }),
           // Until a screen knows its name (a farm, a parcel) its title is empty, never "field/[id]".

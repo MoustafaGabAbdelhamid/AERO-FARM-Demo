@@ -1056,7 +1056,11 @@
     "farther": "Zoom out"
   },
   "menu": {
-    "name": "Menu"
+    "name": "Menu",
+    "visits": "Visits",
+    "farmsAndPeople": "Farms and people",
+    "toDark": "Dark look",
+    "toLight": "Light look"
   },
   "offline": {
     "web": "No internet. The web app can’t save changes until it is back.",

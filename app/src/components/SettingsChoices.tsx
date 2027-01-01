@@ -31,12 +31,15 @@ export function LanguageChoice({ label, onChosen }: { label?: string; onChosen?:
 }
 
 /** A small button with only the other language, for the login page. */
-export function OtherLanguage({ color, fill }: { color: string; fill: string }) {
+export function OtherLanguage({ color, fill, onChosen }: { color: string; fill: string; onChosen?: (l: Lang) => void }) {
   const { language, setLanguage } = useSettings();
   const other = language === "ar" ? "en" : "ar";
   return (
     <Pressable
-      onPress={() => setLanguage(other)}
+      onPress={() => {
+        setLanguage(other);
+        onChosen?.(other);
+      }}
       accessibilityRole="button"
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 7, minHeight: touch.small, paddingHorizontal: space.md, borderRadius: radius.card, backgroundColor: fill, opacity: pressed ? 0.7 : 1 })}
     >

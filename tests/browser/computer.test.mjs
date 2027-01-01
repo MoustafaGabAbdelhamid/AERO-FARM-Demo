@@ -23,10 +23,10 @@ const menu = (page) => page.getByRole("navigation", { name: "Menu" });
 
 test("every role has its places in the side menu, with the numbers; a narrow window has the phone's menu", async () => {
   const places = {
-    "owner.one": ["My farm", /^Alerts/, "Account"],
-    "moderator.one": ["Farms", "Suggestions", "Account"],
-    "inspector.one": [/^Reports, \d+$/, "Map", "Account"],
-    "admin.one": ["Dashboard", /^Reports to check/, "All requests", /^Suggestions/, "Farms", "People", "Sensor boxes", "Activity", "Account"],
+    "owner.one": ["My farm", /^Alerts/],
+    "moderator.one": ["Farms", "Suggestions"],
+    "inspector.one": [/^Reports, \d+$/, "Map"],
+    "admin.one": ["Dashboard", /^Reports to check/, /^Suggestions/, "All requests", "Farms", "People", "Sensor boxes", "Activity"],
   };
   for (const [who, names] of Object.entries(places)) {
     const { page, close } = await computer(who);
@@ -52,6 +52,31 @@ test("the menu shows where you are, works with the keyboard, and stands on the r
   await readable(page, /people$/);
   const arabic = await computer("admin.one", null, { language: "ar" });
   assert.ok((await arabic.page.getByRole("navigation", { name: "القائمة" }).boundingBox()).x > 1000);
+});
+
+test("the bar on top names the page, changes language and look, and has Account and Log out under the name", async () => {
+  const { page } = await computer("owner.one");
+  const bar = onTop(page, page.getByRole("banner"));
+  await bar.getByRole("heading", { name: "My farm" }).waitFor();
+  await bar.getByRole("button", { name: "Dark look" }).click();
+  await bar.getByRole("button", { name: "Light look" }).click();
+  await bar.getByRole("button", { name: "العربية" }).click();
+  await page.getByRole("navigation", { name: "القائمة" }).waitFor();
+  await bar.getByRole("button", { name: "English" }).click();
+  await menu(page).waitFor();
+  const me = bar.getByRole("button", { name: /owner\.one/ });
+  await me.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Account", exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Account", exact: true }).waitFor({ state: "detached" });
+  await me.click();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await page.waitForURL(/\/account$/);
+  await bar.getByRole("heading", { name: "Account" }).waitFor();
+  await me.click();
+  await page.getByRole("button", { name: "Log out" }).last().click();
+  await readable(page, "Log out?");
 });
 
 test("tables sort by a column, both ways, and a row opens with the keyboard", async () => {
